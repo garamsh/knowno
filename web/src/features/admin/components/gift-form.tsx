@@ -8,6 +8,7 @@ import {
   giftDayLabel,
   type GiftKind,
   giftLimits,
+  giftUnanswered,
   lastGiftDay,
   offersNextMonth,
 } from "../gift-terms";
@@ -17,7 +18,7 @@ import { ReauthButton } from "./reauth-button";
 
 /** A call that never reached the web server, which may have given. */
 const unanswered: GiveGiftState = {
-  message: "하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  message: giftUnanswered,
   outcome: "unsettled",
 };
 

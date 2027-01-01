@@ -12,8 +12,8 @@ const earlyRepeatMax = Duration(minutes: 30);
 /// The cards answered in a study day that wait to be shown again in it, each at
 /// the time the engine sets (ADR 0292, ADR 0329).
 ///
-/// It reads no clock: the session passes the time, how many answers it has
-/// taken, and whether the day's study minutes are used up.
+/// It reads no clock: the session passes the time and how many answers it has
+/// taken.
 final class WaitingCards {
   final _waiting = <_Waiting>[];
 
@@ -56,24 +56,12 @@ final class WaitingCards {
   /// - with [nothingElse] still, the known card due first, when its time has
   ///   come, or comes within [earlyRepeatMax] and it was not shown early today.
   ///
-  /// Once the day's minutes are used up, [timeLeft] is false and only the cards
-  /// not known today are shown.
-  ///
   /// A clock set back before a card's answer would hold it for as long as the
   /// clock moved, so its time counts as come.
-  Card? next(
-    DateTime now, {
-    required int answered,
-    required bool nothingElse,
-    required bool timeLeft,
-  }) {
-    final shown = [
-      for (final waiting in _waiting)
-        if (timeLeft || !waiting.repeat.known) waiting,
-    ];
-    final missed = shown.where((waiting) => waiting.missed);
+  Card? next(DateTime now, {required int answered, required bool nothingElse}) {
+    final missed = _waiting.where((waiting) => waiting.missed);
     // List.sort is not stable, so equal times keep the order answered in.
-    final known = shown.indexed.where((entry) => !entry.$2.missed).toList()
+    final known = _waiting.indexed.where((entry) => !entry.$2.missed).toList()
       ..sort((a, b) {
         final byTime = a.$2.repeat.at.compareTo(b.$2.repeat.at);
         return byTime != 0 ? byTime : a.$1.compareTo(b.$1);

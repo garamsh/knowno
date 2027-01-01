@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart' hide Card;
@@ -23,29 +21,10 @@ import 'package:knowno/photo_import/photo_import.dart';
 import 'package:knowno/study/study.dart';
 
 import '../contrast.dart';
-import '../find_glyph.dart';
 import '../photo_import/fakes.dart';
 import 'home_data.dart';
-import '../study/minutes_sheet.dart';
 import '../study/study_storage.dart';
 import '../word_breaks.dart';
-
-/// Opens a screen over 홈 holding the daily study minutes' row, as
-/// the account screen holds it (`widget_test.dart` opens that screen itself),
-/// and the picker the row opens, waiting for it.
-Future<void> _openMinutes(WidgetTester tester) async {
-  unawaited(
-    Navigator.of(tester.element(find.byType(HomeTab))).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            Scaffold(appBar: AppBar(), body: const DailyMinutesRow()),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-  await tester.tap(shownText('Daily study time'));
-  await waitForPicker(tester);
-}
 
 class _List {
   _List(this.tester, this.db, this.repository, this.ids)
@@ -74,6 +53,16 @@ class _List {
     await tester.ensureVisible(shownText(text));
     await tester.pumpAndSettle();
     await tester.tap(shownText(text));
+    // What it opens reads in turns of the real event loop, the seeding's.
+    for (var i = 0; i < 50; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (i > 4 && find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
     await tester.pumpAndSettle();
   }
 
@@ -88,15 +77,6 @@ class _List {
     await tester.tap(tab(name));
     await tester.pumpAndSettle();
   }
-
-  /// The daily study minutes stored, null while none is.
-  Future<int?> storedMinutes() async => (await tester.runAsync<int?>(
-    () =>
-        // Offstage too, under a screen opened over it.
-        ProviderScope.containerOf(
-          tester.element(find.byType(HomeScreen, skipOffstage: false)),
-        ).read(studyRepositoryProvider).dailyMinutes(),
-  ));
 
   /// Shows the 노트 tab and taps its "새 노트", which opens 새 노트.
   Future<void> newDeck() async {
@@ -124,7 +104,7 @@ class _List {
 /// a 30-day interval and due in ten days.
 /// [unreadable] names the decks
 /// whose cards cannot be read. The first-run daily minutes step has shown
-/// unless [minutesAsked] is false. The screen is a phone's unless [screen]
+/// The screen is a phone's unless [screen]
 /// says otherwise, in the light theme unless [theme] is another, with
 /// [dailyMinutes] stored when given. [photoImport] stands in for the photo import
 /// when given: a screen it pushes, which pops with what photo import resolves
@@ -142,7 +122,6 @@ Future<_List> _open(
   Widget Function(DeckId? deck)? photoImport,
   SpreadsheetPick? spreadsheet,
   List<String> decks = const ['Alpha', 'Beta', 'Gamma'],
-  bool minutesAsked = true,
   Locale locale = const Locale('en'),
   Size screen = const Size(390, 844),
   ThemeData? theme,
@@ -177,10 +156,7 @@ Future<_List> _open(
   );
   final created = (await tester.runAsync(() async {
     if (dailyMinutes != null) {
-      await StudyRepository(
-        db,
-        newId: () => 'setting',
-      ).setDailyMinutes(dailyMinutes, at: homeNow);
+      await storeDailyMinutes(db, dailyMinutes, at: homeNow);
     }
     final created = {
       for (final name in decks) name: (await repository.createDeck(name)).id,
@@ -258,7 +234,7 @@ Future<_List> _open(
       : null;
   await tester.runAsync(() async => imports?.openFor(testUser));
   list.imports = imports;
-  final storage = await openStudyStorage(tester, minutesAsked: minutesAsked);
+  final storage = await openStudyStorage(tester);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -284,6 +260,13 @@ Future<_List> _open(
     ),
   );
   await tester.pumpAndSettle();
+  // 홈 reads in turns of the real event loop, the seeding's.
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pumpAndSettle();
+  }
   return list;
 }
 
@@ -392,7 +375,7 @@ void main() {
         await list.decks();
         expect(find.byType(DeckScreen), findsOneWidget);
 
-        await list.tap('Study this note · 1');
+        await list.tap('Study this note');
         expect(find.byType(StudyScreen), findsOneWidget);
         expect(list.tab('Notes'), findsNothing);
         await tester.binding.handlePopRoute();
@@ -443,7 +426,7 @@ void main() {
 
   group('홈', () {
     testWidgets(
-      'today\'s cards fill the sky with Today, the count and the minutes over the thinking mascot, and Start on the ground studies every deck',
+      'today\'s cards fill the sky with Today\'s goal, the count and the minutes over the thinking mascot, and Start on the ground studies every deck',
       (tester) async {
         final list = await _open(
           tester,
@@ -460,9 +443,9 @@ void main() {
               .first,
         );
         expect(sky.color, colors.hero);
-        expect(shownText('Today'), findsWidgets);
+        expect(shownText("Today's goal"), findsWidgets);
         expect(
-          tester.getRect(shownText('Today').first).bottom,
+          tester.getRect(shownText("Today's goal").first).bottom,
           lessThanOrEqualTo(tester.getRect(shownText('7 cards')).top),
         );
         final count = tester.widget<Text>(shownText('7 cards'));
@@ -476,19 +459,19 @@ void main() {
         expect(mascot.expression, MascotExpression.thinking);
         // Start, the one primary, on the ground under the mascot.
         final start = tester.widget<AppButton>(
-          widgetWithShownText(AppButton, 'Start'),
+          widgetWithShownText(AppButton, 'Study'),
         );
         expect(start.variant, AppButtonVariant.primary);
         expect(start.size, AppButtonSize.cta);
         expect(
-          tester.getRect(shownText('Start')).top,
+          tester.getRect(shownText('Study')).top,
           greaterThan(tester.getRect(find.byType(Mascot).first).bottom),
         );
         // No week chart and no other chart: they are 분석's.
         expect(find.textContaining('Last 7 days'), findsNothing);
         expect(find.textContaining('Retention'), findsNothing);
 
-        await list.tap('Start');
+        await list.tap('Study');
         expect(list.session, list.ids.values.toSet());
         await list.close();
       },
@@ -501,7 +484,7 @@ void main() {
         // cards still left today.
         final list = await _open(
           tester,
-          fresh: {'Alpha': 3},
+          due: {'Alpha': 3},
           answeredToday: {'Alpha': 2},
           answeredBefore: {4: 3},
         );
@@ -515,7 +498,7 @@ void main() {
         );
         expect(
           tester.getRect(heading).bottom,
-          lessThan(tester.getRect(shownText('Start')).top),
+          lessThan(tester.getRect(shownText('Study')).top),
         );
         final spans = <(String, Color?)>[];
         tester.widget<RichText>(heading).text.visitChildren((span) {
@@ -572,33 +555,6 @@ void main() {
     );
 
     testWidgets(
-      'in a backlog that fills the day the hero says so and Start studies every deck',
-      (tester) async {
-        // Of 130 reviews at 11.2 s, 115% of the 20 minutes take 123.
-        final list = await _open(
-          tester,
-          fresh: {'Gamma': 1},
-          due: {'Alpha': 80, 'Beta': 50},
-          dueDays: 30,
-        );
-        expect(shownText('Pick up where you left off'), findsOneWidget);
-        expect(
-          shownText(
-            '123 overdue reviews, most urgent first. New cards wait for now.',
-          ),
-          findsOneWidget,
-        );
-        expect(
-          tester.widget<Mascot>(find.byType(Mascot).first).expression,
-          MascotExpression.thinking,
-        );
-        await list.tap('Start');
-        expect(list.session, list.ids.values.toSet());
-        await list.close();
-      },
-    );
-
-    testWidgets(
       'in a backlog that leaves room for new cards the hero counts the day',
       (tester) async {
         final list = await _open(
@@ -614,16 +570,16 @@ void main() {
     );
 
     testWidgets(
-      'once today\'s cards are done the sky says so with the cards done over the sleepy mascot, today is met and Study is secondary',
+      'once today\'s cards are done the sky says so with the cards done over the happy mascot, today is met and Study stays primary',
       (tester) async {
         final list = await _open(tester, answeredToday: {'Alpha': 2});
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
-        expect(shownText('All done'), findsOneWidget);
+        expect(shownText('Studied today'), findsOneWidget);
         expect(shownText('2 cards'), findsOneWidget);
         expect(find.textContaining('Next review'), findsNothing);
         expect(
           tester.widget<Mascot>(find.byType(Mascot).first).expression,
-          MascotExpression.sleepy,
+          MascotExpression.happy,
         );
         final week = find.bySemanticsLabel(RegExp(r'Today: goal met$'));
         final today = tester.widget<Text>(
@@ -633,7 +589,7 @@ void main() {
         final study = tester.widget<AppButton>(
           widgetWithShownText(AppButton, 'Study'),
         );
-        expect(study.variant, AppButtonVariant.secondary);
+        expect(study.variant, AppButtonVariant.primary);
         await list.tap('Study');
         expect(list.session, list.ids.values.toSet());
         await tester.binding.handlePopRoute();
@@ -643,19 +599,36 @@ void main() {
     );
 
     testWidgets(
-      'with nothing due today and nothing studied, the sky says the day is done with the next review in place of the cards done',
+      'with nothing due today and nothing studied, the sky says there is nothing to review in place of a count',
       (tester) async {
         final list = await _open(tester, later: {'Alpha': 2});
-        expect(shownText('All done'), findsOneWidget);
-        expect(
-          shownText('Next review Tomorrow · 2, about 1 min'),
-          findsOneWidget,
-        );
+        expect(shownText('No cards to\nreview today'), findsOneWidget);
+        expect(shownText('Resting keeps your streak'), findsOneWidget);
         // Control: no count of cards done stands in its place.
         expect(shownText('0 cards'), findsNothing);
         expect(
           tester.widget<Mascot>(find.byType(Mascot).first).expression,
           MascotExpression.sleepy,
+        );
+        // Today, with nothing to review, is ringed and named as any other day.
+        final colors = AppColors.of(tester.element(find.byType(HomeTab)));
+        final week = find.bySemanticsLabel(
+          RegExp(r'Today: no cards to study$'),
+        );
+        expect(
+          find.descendant(of: week, matching: find.byType(CustomPaint)).last,
+          paints
+            ..circle()
+            ..circle(color: colors.dayRing, style: PaintingStyle.stroke),
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.descendant(of: week, matching: shownText('Today')),
+              )
+              .style
+              ?.color,
+          colors.dayText,
         );
         await list.close();
       },
@@ -707,7 +680,7 @@ void main() {
             "Couldn't read or write the device's storage. Please try again.";
         final problem = shownText(why);
         expect(problem, findsOneWidget);
-        final start = shownText('Start');
+        final start = shownText('Study');
         final row = tester.getRect(problem);
         expect(row.bottom, lessThan(tester.getRect(start).top));
         expect(
@@ -748,7 +721,7 @@ void main() {
     testWidgets(
       'the 노트 tab holds its title, the new-note picture alone and no primary, the search field, every deck and no public decks without sharing',
       (tester) async {
-        final list = await _open(tester, fresh: {'Alpha': 1});
+        final list = await _open(tester, due: {'Alpha': 1});
         await list.decks();
         expect(
           tester.getSemantics(shownText('Notes').first),
@@ -771,7 +744,7 @@ void main() {
         expect(find.byType(DeckRow), findsNWidgets(3));
         // Alpha alone has a card for today; the others say nothing of it.
         expect(
-          find.textContaining('Today', findRichText: true),
+          find.textContaining('To review', findRichText: true),
           findsOneWidget,
         );
         expect(
@@ -827,7 +800,7 @@ void main() {
 
         expect(inRow('Alpha', shownText('1 of 4 mastered')), findsOneWidget);
         expect(painted('Alpha'), closeTo((1 + 1 / 21) / 4, 0.001));
-        expect(inRow('Alpha', shownText('Today 3')), findsOneWidget);
+        expect(inRow('Alpha', shownText('To review 1')), findsOneWidget);
         expect(inRow('Beta', shownText('0 cards')), findsOneWidget);
         expect(painted('Beta'), 0);
         expect(inRow('Gamma', shownText('2 of 2 in progress')), findsOneWidget);
@@ -835,7 +808,7 @@ void main() {
         expect(inRow('Delta', shownText('0 of 3 mastered')), findsOneWidget);
         expect(painted('Delta'), 0);
         // A deck with nothing for today says nothing of it.
-        expect(inRow('Beta', shownTextContaining('Today')), findsNothing);
+        expect(inRow('Beta', shownTextContaining('To review')), findsNothing);
         await list.close();
       },
     );
@@ -1030,197 +1003,17 @@ void main() {
     );
   }
 
-  group('daily study minutes', () {
+  for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
     testWidgets(
-      'settings\' screen shows the minutes as one number between − and +, typed in place on the keypad, its tiles following it, and saving updates today\'s count',
+      'in the $name theme the today card meets the tap target and contrast guidelines',
       (tester) async {
-        final list = await _open(
-          tester,
-          decks: ['Alpha'],
-          fresh: {'Alpha': 22},
-          // Wide enough for the sheet's tiles in the test font.
-          screen: const Size(800, 844),
-        );
-        // 20 minutes at the default pace: 19 new cards.
-        expect(shownText('19 cards'), findsOneWidget);
-        await _openMinutes(tester);
-        AppButton save() =>
-            tester.widget<AppButton>(widgetWithShownText(AppButton, 'Save'));
-        Finder tile(String text) => find.descendant(
-          of: find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics && widget.properties.liveRegion == true,
-          ),
-          matching: shownText(text),
-        );
-
-        // No choices to pick from: the number, its steps and two tiles.
-        expect(shownText('10 min'), findsNothing);
-        expect(shownText('Custom'), findsNothing);
-        final number = find.bySemanticsLabel('20 minutes a day, tap to type');
-        expect(number, findsOneWidget);
-        expect(tile('New cards a day'), findsOneWidget);
-        expect(tile('About 19'), findsOneWidget);
-        // 19 today, the other 3 tomorrow.
-        expect(tile('Day every new card is started'), findsOneWidget);
-        expect(tile('Oct 16'), findsOneWidget);
-
-        // The number opens the keypad in its place; the tiles follow what is
-        // typed before it is committed.
-        await tester.tap(number);
-        await tester.pumpAndSettle();
-        expect(find.byType(TextField), findsOneWidget);
-        await tester.enterText(find.byType(TextField), '10');
-        await tester.pumpAndSettle();
-        expect(tile('About 9'), findsOneWidget);
-        // 9 today, then 9 and 4.
-        expect(tile('Oct 17'), findsOneWidget);
-
-        // Outside 5 to 180: a line says so and saving waits for a fix.
-        await tester.enterText(find.byType(TextField), '200');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(shownText('Enter 5 to 180 minutes'), findsOneWidget);
-        expect(find.byType(TextField), findsOneWidget);
-        expect(save().onPressed, isNull);
-
-        // An empty field keeps the minutes as they were.
-        await tester.enterText(find.byType(TextField), '');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(find.byType(TextField), findsNothing);
-        expect(number, findsOneWidget);
-        expect(save().onPressed, isNotNull);
-
-        // Any whole number in the bounds, committed with Done.
-        await tester.tap(number);
-        await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField), '5');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(
-          find.bySemanticsLabel('5 minutes a day, tap to type'),
-          findsOneWidget,
-        );
-        expect(tile('About 4'), findsOneWidget);
-        // Five is the floor.
-        expect(
-          tester
-              .widget<IconButton>(
-                find.ancestor(
-                  of: findGlyph(AppGlyph.minus),
-                  matching: find.byType(IconButton),
-                ),
-              )
-              .onPressed,
-          isNull,
-        );
-        // Nothing is stored until Save.
-        expect(await list.storedMinutes(), isNull);
-
-        await list.tap('Save');
-
-        // Back on the row's screen, it shows the minutes saved.
-        expect(find.byType(DailyMinutesRow), findsOneWidget);
-        expect(await list.storedMinutes(), 5);
-        expect(shownText('5 min'), findsOneWidget);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        expect(shownText('4 cards'), findsOneWidget);
+        final list = await _open(tester, fresh: {'Alpha': 3}, theme: theme);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        expectScreenTextReadable(tester);
         await list.close();
       },
     );
-
-    testWidgets('leaving the typed number commits it, as Done does', (
-      tester,
-    ) async {
-      final list = await _open(tester, decks: ['Alpha'], fresh: {'Alpha': 3});
-      await _openMinutes(tester);
-      await tester.tap(find.bySemanticsLabel('20 minutes a day, tap to type'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '37');
-      await tester.pumpAndSettle();
-
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tester.pumpAndSettle();
-
-      expect(find.byType(TextField), findsNothing);
-      expect(
-        find.bySemanticsLabel('37 minutes a day, tap to type'),
-        findsOneWidget,
-      );
-      await list.close();
-    });
-
-    testWidgets(
-      'once a deck has cards, the sheet shows once as a first-run step whose Skip keeps the default',
-      (tester) async {
-        final list = await _open(
-          tester,
-          decks: ['Alpha'],
-          fresh: {'Alpha': 3},
-          minutesAsked: false,
-        );
-
-        expect(
-          shownText('How many minutes a day will you study?'),
-          findsOneWidget,
-        );
-        await waitForPicker(tester);
-        await list.tap('Skip');
-        expect(find.byType(BottomSheet), findsNothing);
-        expect(await list.storedMinutes(), isNull);
-        // 20 minutes take all three new cards.
-        expect(shownText('3 cards'), findsOneWidget);
-
-        // Shown once: back on the tab, it does not show again.
-        await list.tap('Analysis');
-        await list.tap('Home');
-        expect(find.byType(BottomSheet), findsNothing);
-        await list.close();
-      },
-    );
-
-    for (final (name, theme) in [('light', lightTheme), ('dark', darkTheme)]) {
-      testWidgets(
-        'in the $name theme the today card, settings\' screen and its typed number meet the tap target and contrast guidelines',
-        (tester) async {
-          Future<void> meetsGuidelines() async {
-            await expectLater(
-              tester,
-              meetsGuideline(labeledTapTargetGuideline),
-            );
-            await expectLater(
-              tester,
-              meetsGuideline(androidTapTargetGuideline),
-            );
-            await expectLater(tester, meetsGuideline(textContrastGuideline));
-            expectScreenTextReadable(tester);
-          }
-
-          final list = await _open(tester, fresh: {'Alpha': 3}, theme: theme);
-          await meetsGuidelines();
-          await _openMinutes(tester);
-          await meetsGuidelines();
-          // With the keypad's field and a number outside the bounds.
-          await tester.tap(
-            find.bySemanticsLabel('20 minutes a day, tap to type'),
-          );
-          await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField), '200');
-          await tester.pumpAndSettle();
-          await meetsGuidelines();
-          await list.close();
-        },
-      );
-    }
-
-    testWidgets('without a card the first-run step waits', (tester) async {
-      final list = await _open(tester, decks: ['Alpha'], minutesAsked: false);
-
-      expect(shownText('Make your first card?'), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-      await list.close();
-    });
-  });
+  }
 }

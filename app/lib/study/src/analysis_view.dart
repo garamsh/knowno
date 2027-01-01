@@ -54,6 +54,9 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
       DeckSelection.of([for (final deck in widget.all) deck.id])!;
 
   @override
+  Future<Object?> get shown => _read;
+
+  @override
   void read() => _read = _readAll();
 
   Future<AnalysisRead> _readAll() => readAnalysis(
@@ -67,10 +70,11 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
 
   /// Studies [deck] where it has cards left today, else opens it.
   Future<void> _study(Deck deck) async {
-    final count = (await readToday(DeckSelection(deck.id), ref)).count;
+    final due = await readDueCount(DeckSelection(deck.id), ref);
     if (!mounted) return;
-    if (count.review + count.fresh > 0) {
-      await openStudy(context, DeckSelection(deck.id));
+    if (due > 0) {
+      final noteDone = await openStudy(context, DeckSelection(deck.id));
+      if (noteDone && mounted) widget.onOpenDeck(deck);
     } else {
       widget.onOpenDeck(deck);
     }

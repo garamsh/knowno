@@ -7,7 +7,7 @@ The app's `assistant` domain: the chat with 말랑이 on the phone, its client o
 ### Whether it is offered
 
 - The app does not offer the chat ([ADR 0313](adr/0313-put-the-chat-away-and-keep-what-was-said-for-one-release.md)). `assistantOfferedProvider` says so, false everywhere but in a test of the chat: 홈 draws its mascot with no button and no bubble, and its first run makes a note by hand ([`home.md`](home.md)). What the sections below say of 홈, the field, the reply and the photos holds where that provider is true.
-- For one release, 설정 shows "지난 대화" under "말랑이" while the device keeps the signed-in account's conversation with at least one turn (`pastConversationProvider`); `home/`'s `PastConversationGroup` draws the row and opens `AssistantChatScreen`.
+- For one release, 설정's 학습 shows "말랑이와 지난 대화" while the device keeps the signed-in account's conversation with at least one turn (`pastConversationProvider`); `home/`'s `PastConversationRow` draws the row and opens `AssistantChatScreen`.
 - `AssistantChatScreen` is then "지난 대화": the turns as they were, with no field, no share left, no question's options, no "다른 형식으로", no "다시 시도" and no ending told. Each proposal not added has its checks and "n장 추가" under it, in the last turn that shows it, since one shown again stands in place of the one before; why adding it failed is told over its button. A photo job still reading is neither drawn nor asked after, since the answer would send a message. "대화 지우기" clears the conversation and closes the screen.
 
 ### Surface and location

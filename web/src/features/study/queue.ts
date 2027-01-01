@@ -8,14 +8,11 @@ import type { Random } from "./random";
 /** The daily study minutes while the user has set none (ADR 0085). */
 export const defaultDailyMinutes = 20;
 
-/** The fewest daily study minutes the user can set. */
+/** The fewest daily study minutes a stored setting holds. */
 export const minDailyMinutes = 5;
 
-/** The most daily study minutes the user can set. */
+/** The most daily study minutes a stored setting holds. */
 export const maxDailyMinutes = 180;
-
-/** The step the daily minutes' − and + move them by. */
-export const dailyMinuteStep = 5;
 
 /** How many of the latest study days before today the pace is read from. */
 export const studyDayWindow = 30;

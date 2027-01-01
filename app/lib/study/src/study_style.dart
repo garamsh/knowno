@@ -21,6 +21,10 @@ abstract final class StudyStyle {
   /// above the screen's safe area.
   static const currentBottomGap = 6.0;
 
+  /// The current card's own height in what [StudyScreen]'s layout asks of it,
+  /// which it keeps as the previous card gives up height to what is under it.
+  static const currentMinHeight = 96.0;
+
   /// Space between the current card and the guide's row under it, over what
   /// shows of the next card.
   static const guideGap = 42.0;
@@ -174,6 +178,43 @@ abstract final class StudyStyle {
 
   /// Where in its cycle the coach holds under reduce motion: the card out.
   static const coachStill = 0.54;
+
+  /// The card of a session's moment rising into the next card's place, and the
+  /// mascot after it: the whole time, and each one's part of it.
+  static const momentDuration = Duration(milliseconds: 820);
+  static const momentCardRise = Interval(
+    60 / 820,
+    520 / 820,
+    curve: Cubic(0.2, 0.85, 0.25, 1),
+  );
+  static const momentMascotRise = Interval(
+    momentPeekStart,
+    1,
+    curve: Cubic(0.25, 1.2, 0.45, 1),
+  );
+  static const momentPeekStart = 400 / 820;
+
+  /// How far below its place the mascot starts to rise.
+  static const momentPeek = 92.0;
+
+  /// The screen height under which the moment takes its small sizes.
+  static const momentSmallScreen = 700.0;
+
+  /// What a title written on two lines is drawn at, of its style's size, where
+  /// the screen is small, and where its text is large too: either keeps the
+  /// longer line within the card of the narrowest screen.
+  static const momentTwoLineScale = 0.8;
+  static const momentTwoLineScaleLarge = 0.7;
+
+  /// The room kept above a title and under the words below it, on a small
+  /// screen where the title is on two lines or the text is large.
+  static const momentTightRoom = AppSpace.s20;
+
+  /// The mascot's size, its top from the card's, and the room above the card,
+  /// for the screen, a small one and a large text size.
+  static const momentMascot = (148.0, -86.0, 72.0);
+  static const momentMascotSmall = (112.0, -65.0, 50.0);
+  static const momentMascotLarge = (120.0, -70.0, 56.0);
 
   /// The edge of a card that is pressed or swiped.
   static List<BoxShadow> currentShadow(AppColors colors) =>

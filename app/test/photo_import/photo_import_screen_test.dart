@@ -97,6 +97,15 @@ class _Import {
   var _ids = 0;
   var _edits = false;
 
+  /// Whether a plan higher than the user's is left to offer.
+  final _higherPlan = ValueNotifier(true);
+
+  /// Makes the user's plan the highest, which lets through [allowance].
+  void buy(ExtractionAllowance allowance) {
+    client.todayAllowance = allowance;
+    _higherPlan.value = false;
+  }
+
   /// Semantics, on for the import's life, so rows are found by what a
   /// screen reader hears.
   late final SemanticsHandle _semantics = tester.ensureSemantics();
@@ -119,6 +128,7 @@ class _Import {
     MemoryImportJobStore? restoring,
     void Function(_Import import)? before,
     Future<void> Function(BuildContext context)? limitOffer,
+    Future<int?> Function()? offeredPdf,
     ReportMadeCards? report,
     CardEditing? editing,
     RefineAllowance? standing,
@@ -170,7 +180,14 @@ class _Import {
       ProviderScope(
         overrides: [
           deckRepositoryProvider.overrideWithValue(repository),
-          photoLimitOfferProvider.overrideWithValue(limitOffer),
+          photoLimitOfferProvider.overrideWith((ref) {
+            import._higherPlan.addListener(ref.invalidateSelf);
+            ref.onDispose(
+              () => import._higherPlan.removeListener(ref.invalidateSelf),
+            );
+            return import._higherPlan.value ? limitOffer : null;
+          }),
+          offeredPdfProvider.overrideWithValue(offeredPdf ?? () async => 20),
           cardReportProvider.overrideWithValue(report),
           cardEditingProvider.overrideWithValue(editing),
         ],
@@ -1010,7 +1027,7 @@ void main() {
         expect(bar(), closeTo(1 / 3, 1e-9));
 
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        expect(_shown('No cards from photos: 1'), findsOneWidget);
         expect(find.byType(LinearProgressIndicator), findsNothing);
         await import.close();
       },
@@ -1025,7 +1042,7 @@ void main() {
         await import.frames();
         import.calls(1).answer.completeError(const ModelFailed());
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('No cards from photos: 1, 2'), findsOneWidget);
         expect(_shown('Try again'), findsOneWidget);
         expect(_shownContaining("It didn't use up a photo"), findsNothing);
         await import.close();
@@ -1042,7 +1059,7 @@ void main() {
         expect(import.client.calls, hasLength(3), reason: 'the rest go on');
         await import.answerCall(1, {'chien': 'dog'});
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        expect(_shown('No cards from photos: 1'), findsOneWidget);
         expect(_shown("It didn't use up a photo"), findsOneWidget);
 
         await tester.tap(_shown('Try again'));
@@ -1078,7 +1095,7 @@ void main() {
             .answer
             .completeError(ExtractionOffline(Exception('down')));
         await import.frames();
-        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('No cards from photos: 1, 3'), findsOneWidget);
 
         await import.tap(_shown('Try again'));
         expect(
@@ -1107,7 +1124,7 @@ void main() {
         import.calls(0).answer.completeError(const NoCardsFound());
         import.calls(1).answer.completeError(const ModelFailed());
         await import.answerCall(2, {'oiseau': 'bird'});
-        expect(_shown("Couldn't read 2 photos"), findsOneWidget);
+        expect(_shown('No cards from photos: 1, 2'), findsOneWidget);
 
         await import.tap(_shown('Try again'));
         expect(
@@ -1122,7 +1139,10 @@ void main() {
         await import.tap(_shown('Try again'));
         await import.answerCall(4, {'chien': 'dog'});
         await tester.pumpAndSettle();
-        expect(_shown("Couldn't read 1 photo"), findsOneWidget);
+        // By its place among those picked, and so are the groups of the rest.
+        expect(_shown('No cards from photos: 1'), findsOneWidget);
+        expect(_shown('Photo 2'), findsOneWidget);
+        expect(_shown('Photo 3'), findsOneWidget);
         expect(_shownContaining('No cards found'), findsOneWidget);
         expect(_shown('Try again'), findsNothing);
         expect(_shown('Remove'), findsOneWidget);
@@ -1875,10 +1895,12 @@ void main() {
       WidgetTester tester,
       ExtractionAllowance allowance, {
       Future<void> Function(BuildContext context)? limitOffer,
+      Future<int?> Function()? offeredPdf,
     }) => _Import.open(
       tester,
       before: (import) => import.client.todayAllowance = allowance,
       limitOffer: limitOffer,
+      offeredPdf: offeredPdf,
     );
 
     /// Whether each page of [pages] can be chosen or left.
@@ -2021,28 +2043,45 @@ void main() {
     );
 
     testWidgets(
-      'on a plan of one page, another takes the place of the one chosen, and the plan with more is offered',
+      'on a plan of one page a second is not chosen and that is said; the one chosen left, another can be',
       (tester) async {
-        var offers = 0;
-        final import = await open(
-          tester,
-          free,
-          limitOffer: (_) async => offers++,
-        );
-        await import.openPdf([FakePdf()]);
-        expect(
-          _shown('You can choose 1 page, 1 left this month'),
-          findsOneWidget,
-        );
-        await import.page(2);
-        expect(pressable(tester, [1, 5]), {1: true, 5: true});
-        await import.page(5);
-        await import.tap(_shown('Learn about Plus'));
-        expect(offers, 1);
-        await tester.tap(_shown('Make cards'));
-        await import.frames();
-        expect(import.client.calls.single.photo.width, 105);
-        await import.close();
+        for (final sold in [true, false]) {
+          var offers = 0;
+          final import = await open(
+            tester,
+            free,
+            limitOffer: sold ? (_) async => offers++ : null,
+          );
+          final says = sold
+              ? 'The free plan takes one PDF page'
+              : 'You can choose one PDF page';
+          await import.openPdf([FakePdf()]);
+          expect(
+            _shown('You can choose 1 page, 1 left this month'),
+            findsOneWidget,
+          );
+          expect(_shown('Learn about Plus'), findsNothing);
+          await import.page(2);
+          expect(pressable(tester, [1, 5]), {1: true, 5: true});
+          await import.page(5);
+          expect(_shown(says), findsOneWidget);
+          if (sold) {
+            await import.tap(_shown('Learn about Plus'));
+            expect(offers, 1);
+            await import.page(5);
+          } else {
+            expect(_shown('Learn about Plus'), findsNothing);
+          }
+          await import.tap(_shown('Close'));
+          expect(_shown(says), findsNothing);
+          await import.page(2);
+          await import.page(5);
+          expect(_shown(says), findsNothing);
+          await tester.tap(_shown('Make cards'));
+          await import.frames();
+          expect(import.client.calls.single.photo.width, 105);
+          await import.close();
+        }
       },
     );
 
@@ -2104,9 +2143,10 @@ void main() {
           FakePdf(name: 'whole.pdf', bytes: 20 * megabyte),
         ]);
         expect(_shown('This file is too large'), findsOneWidget);
-        expect(_shown("It's 21 MB. You can open up to 20 MB"), findsOneWidget);
+        expect(_shown("It's 21 MB.\nYou can open up to 20 MB"), findsOneWidget);
+        await import.tap(_shown('Close'));
         expect((large.opened, large.forgotten), (0, 1));
-        await import.tap(_shown('Choose another file'));
+        await import.tap(_shown('open a PDF'));
         expect(_shown('This PDF has a password'), findsOneWidget);
         await import.tap(_shown('Choose another file'));
         expect(_shown("Couldn't open the file"), findsOneWidget);
@@ -2125,19 +2165,87 @@ void main() {
           free,
           limitOffer: (_) async => offers++,
         );
-        await import.openPdf([
-          FakePdf(refused: PdfRefusal.password),
-          FakePdf(bytes: 18 * 1024 * 1024),
-        ]);
+        final large = FakePdf(bytes: 18 * 1024 * 1024);
+        await import.openPdf([FakePdf(refused: PdfRefusal.password), large]);
         expect(_shown('Learn about Plus'), findsNothing);
         await import.tap(_shown('Choose another file'));
         expect(
-          _shown("It's 18 MB. The free plan opens up to 10 MB"),
+          _shown("It's 18 MB.\nThe free plan opens up to 10 MB"),
           findsOneWidget,
         );
         await import.tap(_shown('Learn about Plus'));
         expect(offers, 1);
         expect(import.popped, isNull);
+        expect((large.opened, large.forgotten), (0, 1));
+        await import.close();
+      },
+    );
+
+    testWidgets(
+      'a file too large for the free plan opens once the plan that takes it is bought, and one too large for that too, or of a size not known, is offered none',
+      (tester) async {
+        late _Import import;
+        Future<void> buys(BuildContext _) async => import.buy(plus);
+        import = await open(tester, free, limitOffer: buys);
+        final file = FakePdf(name: 'large.pdf', bytes: 18 * 1024 * 1024);
+        await import.openPdf([file]);
+        await import.tap(_shown('Learn about Plus'));
+        expect(_shown('large.pdf, 6 pages'), findsOneWidget);
+        expect((file.opened, file.forgotten), (1, 0));
+        await import.close();
+
+        import = await open(tester, free, limitOffer: buys);
+        var larger = FakePdf(bytes: 21 * 1024 * 1024);
+        await import.openPdf([larger]);
+        expect(_shown("It's 21 MB.\nYou can open up to 20 MB"), findsOneWidget);
+        expect(_shown('Learn about Plus'), findsNothing);
+        await import.tap(_shown('Close'));
+        expect((larger.opened, larger.forgotten), (0, 1));
+        expect(import.popped, isNull);
+        await import.close();
+
+        for (final notKnown in <Future<int?> Function()>[
+          () async => null,
+          () => Completer<int?>().future,
+        ]) {
+          import = await open(
+            tester,
+            free,
+            limitOffer: buys,
+            offeredPdf: notKnown,
+          );
+          larger = FakePdf(bytes: 18 * 1024 * 1024);
+          await import.openPdf([larger]);
+          await tester.pump(const Duration(seconds: 5));
+          await tester.pumpAndSettle();
+          expect(
+            _shown("It's 18 MB.\nYou can open up to 10 MB"),
+            findsOneWidget,
+          );
+          expect(_shown('Learn about Plus'), findsNothing);
+          await import.tap(_shown('Close'));
+          expect((larger.opened, larger.forgotten), (0, 1));
+          await import.close();
+        }
+      },
+    );
+
+    testWidgets(
+      'once the plan with more is bought, the page chosen stays and the one pressed is chosen too',
+      (tester) async {
+        late _Import import;
+        import = await open(
+          tester,
+          free,
+          limitOffer: (_) async => import.buy(plus),
+        );
+        await import.openPdf([FakePdf()]);
+        await import.page(5);
+        await import.page(2);
+        await import.tap(_shown('Learn about Plus'));
+        await tester.tap(_shown('Make cards from 2 pages'));
+        await import.frames();
+        expect(import.client.calls.map((call) => call.photo.width), [102, 105]);
         await import.close();
       },
     );
@@ -2343,7 +2451,7 @@ void main() {
     );
 
     testWidgets(
-      'on a plan of one photo at a time, one is picked and the plan with more is offered where one is sold',
+      'on a plan of one photo at a time, one is picked, and + says so, with the plan with more where one is sold',
       (tester) async {
         var offers = 0;
         final import = await _Import.open(
@@ -2361,9 +2469,13 @@ void main() {
         expect(import.photos.libraryLimits, [1]);
         expect(_shown('1 photo'), findsOneWidget);
         expect(_shown('1 left this month'), findsOneWidget);
-        expect(find.bySemanticsLabel('Add photos'), findsNothing);
+        expect(_shown('Learn about Plus'), findsNothing);
+        await import.tap(find.bySemanticsLabel('Add photos'));
+        expect(_shown('The free plan takes one photo'), findsOneWidget);
+        expect(_shown('Plus lets you choose several'), findsOneWidget);
         await import.tap(_shown('Learn about Plus'));
         expect(offers, 1);
+        expect(import.photos.libraryLimits, [1]);
         expect(_shown('Make cards'), findsOneWidget);
         await import.close();
 
@@ -2377,8 +2489,11 @@ void main() {
               ),
         );
         await unsold.gather(1);
-        expect(_shown('Make cards'), findsOneWidget);
+        await unsold.tap(find.bySemanticsLabel('Add photos'));
+        expect(_shown('You can choose one photo'), findsOneWidget);
         expect(_shown('Learn about Plus'), findsNothing);
+        await unsold.tap(_shown('Close'));
+        expect(_shown('Make cards'), findsOneWidget);
         await unsold.close();
       },
     );
@@ -2612,9 +2727,50 @@ void main() {
         expect(_shown('Made 1 card'), findsOneWidget);
         expect(_shown('Undo'), findsNothing);
         expect(_shown('Read again'), findsNothing);
+        expect(
+          _shown('This photo was already read again'),
+          findsOneWidget,
+          reason: 'the panel says why it is gone',
+        );
+        await import.tap(_shown('Original photo'));
+        expect(underPhoto, findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(RereadFooter),
+            matching: _shown('This photo was already read again'),
+          ),
+          findsOneWidget,
+        );
         await import.close();
       },
     );
+
+    testWidgets('brings the first of the new cards into sight', (tester) async {
+      final import = await _Import.open(tester);
+      import.client.rereads = (
+        open: true,
+        leftMonth: 10,
+        done: const <String>{},
+        available: const {'set'},
+      );
+      tester.view.physicalSize = const Size(400, 640);
+      await import.shoot();
+      import.calls(0)
+        ..setId = 'set'
+        ..unread = const [UnreadPlace(line: 'a note', kind: 'note')];
+      import.client.answer({for (var i = 0; i < 8; i++) 'old$i': 'o'});
+      await tester.pumpAndSettle();
+      // The panel, which goes with the place it tells of, at the top.
+      await tester.drag(find.byType(ListView), const Offset(0, -60));
+      await tester.pumpAndSettle();
+
+      await import.tap(_shown('Read again'));
+      import.client.answer({for (var i = 0; i < 8; i++) 'new$i': 'n'});
+      await tester.pumpAndSettle();
+
+      expect(_shown('new0').hitTestable(), findsOneWidget);
+      await import.close();
+    });
 
     testWidgets(
       'over the cards only beside a place not read, with refining closed too, and gone once refused for good',
@@ -2838,6 +2994,34 @@ void main() {
       await import.close();
     });
 
+    testWidgets('a new note with photos not to be read names no other way '
+        'to add cards', (tester) async {
+      final import = await _Import.open(tester, deck: (_) => null);
+      await import.shoot();
+      import.client.fail(const ExtractionUnavailable());
+      await tester.pumpAndSettle();
+
+      expect(_shown("Can't make cards from photos right now."), findsOneWidget);
+      await import.close();
+    });
+
+    testWidgets('no card of a photo for a new note asks for none to be '
+        'typed, having no way to', (tester) async {
+      final import = await _Import.open(tester, deck: (_) => null);
+      await import.shoot();
+      import.client.fail(const NoCardsFound(unread: [note]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel(
+          "Retake it so the writing is clear\nIt didn't use up a photo",
+        ),
+        findsOneWidget,
+      );
+      expect(_shown('Enter by hand'), findsNothing);
+      await import.close();
+    });
+
     testWidgets('one of several that gave no card says so in its notice', (
       tester,
     ) async {
@@ -2878,6 +3062,11 @@ void main() {
         await import.tap(_shown('Unread writing in photos: 5, 6'));
 
         expect(_shown(l10n.unreadPlaces(1)).hitTestable(), findsWidgets);
+        expect(
+          _shown('Photo 5').hitTestable(),
+          findsOneWidget,
+          reason: 'its heading says which photo this is',
+        );
         await import.close();
       },
     );
@@ -4689,6 +4878,114 @@ void main() {
       },
     );
 
+    group('once a plan with more is bought', () {
+      const limit = PhotoLimitReached(limit: 3, period: LimitPeriod.month);
+      ExtractionAllowance free(int used) => ExtractionAllowance(
+        limit: 3,
+        period: LimitPeriod.month,
+        used: used,
+        photosAtOnce: 1,
+      );
+      ExtractionAllowance plus(int used) => ExtractionAllowance(
+        limit: 100,
+        period: LimitPeriod.month,
+        used: used,
+      );
+
+      Future<_Import> open(
+        WidgetTester tester,
+        ExtractionAllowance allowance, {
+        ExtractionAllowance? bought,
+      }) async {
+        late _Import import;
+        return import = await _Import.open(
+          tester,
+          before: (import) => import.client.todayAllowance = allowance,
+          limitOffer: (_) async {
+            if (bought != null) import.buy(bought);
+          },
+        );
+      }
+
+      testWidgets('the photo gathered stays and others are asked for', (
+        tester,
+      ) async {
+        final import = await open(tester, free(0), bought: plus(0));
+        await import.gather(1);
+        expect(import.imports.pickable, 1);
+        await import.tap(find.bySemanticsLabel('Add photos'));
+        await import.tap(_shown('Learn about Plus'));
+        expect(_shown('Learn about Plus'), findsNothing);
+        expect(import.imports.pickable, 10);
+        expect(_shown('Choose from album'), findsOneWidget);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+        expect(find.byType(GatherView), findsOneWidget);
+        await import.make();
+        expect(import.client.calls.single.photo.width, 8);
+        await import.close();
+      });
+
+      testWidgets(
+        'the photo the limit stopped is read at once, and is not while the plan stays',
+        (tester) async {
+          for (final bought in [plus(3), null]) {
+            final import = await open(tester, free(2), bought: bought);
+            await import.shoot();
+            import.client
+              ..todayAllowance = free(3)
+              ..fail(limit);
+            await tester.pumpAndSettle();
+            await tester.tap(_shown('Learn about Plus'));
+            await import.frames();
+            if (bought == null) {
+              expect(import.client.calls, hasLength(1));
+              expect(_shown('Learn about Plus'), findsOneWidget);
+            } else {
+              expect(import.client.calls, hasLength(2));
+              await import.answerCall(1, {'chat': 'cat'});
+              await tester.pumpAndSettle();
+              expect(import.imports.job!.list!.cardCount, 1);
+            }
+            await import.close();
+          }
+        },
+      );
+
+      testWidgets(
+        'the photos no job was made of, as another device used up the month, are read in their order',
+        (tester) async {
+          final import = await open(tester, plus(90), bought: plus(0));
+          await import.gather(2);
+          import.client.todayAllowance = plus(100);
+          await import.make();
+          await tester.pumpAndSettle();
+          expect(import.imports.job, isNull);
+          expect(import.client.calls, isEmpty);
+          await tester.tap(_shown('Learn about Plus'));
+          await import.frames();
+          expect(import.client.calls.map((call) => call.photo.width), [8, 9]);
+          await import.close();
+        },
+      );
+
+      testWidgets(
+        'a purchase that ends after its offer was left goes on as well',
+        (tester) async {
+          final import = await open(tester, free(2));
+          await import.shoot();
+          import.client.fail(limit);
+          await tester.pumpAndSettle();
+          await import.tap(_shown('Learn about Plus'));
+          expect(import.client.calls, hasLength(1));
+          import.buy(plus(3));
+          await import.frames();
+          expect(import.client.calls, hasLength(2));
+          await import.close();
+        },
+      );
+    });
+
     testWidgets('an unreadable album photo is shown with a retake', (
       tester,
     ) async {
@@ -4817,7 +5114,7 @@ void main() {
         );
         expect(_shown('chat'), findsOneWidget);
         await import.tap(_shown('Remove'));
-        expect(_shown("Couldn't read 1 photo"), findsNothing);
+        expect(_shownContaining('No cards from photos'), findsNothing);
         expect(import.hasPopped, isFalse);
         expect(import.imports.job?.list?.cardCount, 1);
         await import.close();

@@ -1,63 +1,63 @@
-import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { AppIcon } from "@/design/app-icon";
 import { ReadFailureMessage, unreachableMessage } from "@/design/read-failure";
-import { Section } from "@/design/section";
-import { ThemeChoice } from "@/design/theme-choice";
-import {
-  DeleteAccountForm,
-  getSession,
-  mcpLocked,
-  MyPlan,
-  readMyPlan,
-  SignOutForm,
-} from "@/features/account";
-import { PastConversationSection, readOwner } from "@/features/assistant";
-import { parseTimeZone, timeZoneCookie } from "@/features/study";
-
-import { AiConnection } from "./ai-connection";
-import { readStudySetting, StudySetting } from "./study-setting";
+import { SettingsGroup, SettingsLink } from "@/design/settings-list";
+import { getSession, mcpLocked, planName, readMyPlan } from "@/features/account";
+import { KeptConversation, readOwner } from "@/features/assistant";
+import { readExamOpen } from "@/features/study";
 
 /**
- * The settings read on the server, each section one group under its label, as the phone's 설정
- * draws them: "내 플랜", the plan read-only; "계정", the signed-in email and sign-out; "학습", the daily study minutes; "AI 연결",
- * the MCP server's address, or on 무료 why it is locked; "말랑이", the conversation kept from before, where there is one; and "화면", the theme the web is drawn in; then account deletion. While the server cannot be
- * reached, "다시 시도", AI 연결 and the theme.
+ * 설정's first page, as the phone's (ADR 0369): the account, then 내 플랜 and AI 연결, then 학습,
+ * 화면 and 앱 정보, each opening a page of its own. While the server cannot be reached, "다시 시도"
+ * takes the place of the rows that need it.
  */
 export async function Profile() {
   const session = await getSession();
   switch (session.kind) {
     case "signed-in": {
-      const [study, plan, jar, owner] = await Promise.all([
-        readStudySetting(),
-        readMyPlan(),
-        cookies(),
-        readOwner(),
-      ]);
+      // 학습 holds the study time for an account its day is counted for, as exam mode is open.
+      const [plan, owner, timed] = await Promise.all([readMyPlan(), readOwner(), readExamOpen()]);
+      const locked = mcpLocked(plan);
+      const study = <SettingsLink href="/account/study" icon="stack" title="학습" />;
       return (
         <>
-          {plan !== null && (
-            <MyPlan
-              plan={plan}
-              timeZone={parseTimeZone(
-                jar.getAll().find((cookie) => cookie.name === timeZoneCookie)?.value,
-              )}
-            />
-          )}
-          <Section label="계정" id="account-section">
-            <div className="flex flex-col divide-y divide-hairline rounded-group bg-surface">
-              <p className="min-w-0 px-4 py-3 text-body-strong break-all">{session.email}</p>
-              <SignOutForm />
-            </div>
-          </Section>
-          <StudySetting setting={study} />
-          <AiConnection locked={mcpLocked(plan)} />
-          {owner !== null && <PastConversationSection owner={owner} />}
-          <Display />
-          {/* Alone in the last group, away from sign-out, as on the phone. */}
-          <div className="flex flex-col rounded-group bg-surface">
-            <DeleteAccountForm storePlan={plan?.source === "store"} />
+          <div className="rounded-settings-group bg-surface">
+            <Link
+              href="/account/me"
+              className="pressable flex min-h-settings-account items-center gap-4 rounded-settings-group px-4 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+            >
+              <span
+                aria-hidden
+                className="flex size-avatar shrink-0 items-center justify-center rounded-full bg-hairline text-settings-bar"
+              >
+                {session.email.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-settings-bar">{session.email}</span>
+              <AppIcon name="chevron-right" className="size-4 text-muted" />
+            </Link>
           </div>
+          <SettingsGroup>
+            <SettingsLink
+              href="/account/plan"
+              icon="star"
+              title="내 플랜"
+              value={plan === null ? "불러오지 못함" : planName(plan)}
+            />
+            <SettingsLink
+              href="/account/connect"
+              icon="plug"
+              title="AI 연결"
+              value={locked ? "플러스 전용" : undefined}
+            />
+          </SettingsGroup>
+          <SettingsGroup>
+            {timed
+              ? study
+              : owner !== null && <KeptConversation owner={owner}>{study}</KeptConversation>}
+            <Rest />
+          </SettingsGroup>
         </>
       );
     }
@@ -65,8 +65,10 @@ export async function Profile() {
       return (
         <>
           <ReadFailureMessage message={unreachableMessage} next="retry" />
-          <AiConnection />
-          <Display />
+          <SettingsGroup>
+            <SettingsLink href="/account/connect" icon="plug" title="AI 연결" />
+            <Rest />
+          </SettingsGroup>
         </>
       );
     case "signed-out":
@@ -74,11 +76,12 @@ export async function Profile() {
   }
 }
 
-/** "화면": the theme the web is drawn in, which needs no server. */
-function Display() {
+/** The rows that need no server. */
+function Rest() {
   return (
-    <Section label="화면" id="display-section">
-      <ThemeChoice labelledBy="display-section" />
-    </Section>
+    <>
+      <SettingsLink href="/account/display" icon="contrast" title="화면" />
+      <SettingsLink href="/account/about" icon="info" title="앱 정보" />
+    </>
   );
 }

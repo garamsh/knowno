@@ -585,7 +585,7 @@ Deno.test("a local stack's metadata names its own SUPABASE_URL as the resource's
     authorization_servers: ["http://kong:8000/auth/v1"],
     scopes_supported: ["email"],
     bearer_methods_supported: ["header"],
-    resource_name: "knowno",
+    resource_name: "알아몰라",
   });
 });
 
@@ -615,7 +615,7 @@ Deno.test("with MCP_PUBLIC_URL set the 401 and the metadata name it as the resou
     authorization_servers: [`${PROJECT}/auth/v1`],
     scopes_supported: ["email"],
     bearer_methods_supported: ["header"],
-    resource_name: "knowno",
+    resource_name: "알아몰라",
   });
 });
 
@@ -698,7 +698,7 @@ Deno.test("a SUPABASE_URL that is not an http(s) URL leaves the function unconfi
   assert.equal(configured.status, 200);
 });
 
-Deno.test("initialize names the server knowno", async () => {
+Deno.test("initialize names the server 알아몰라 to a user and knowno to a machine", async () => {
   const run = await send({
     body: {
       jsonrpc: "2.0",
@@ -710,10 +710,13 @@ Deno.test("initialize names the server knowno", async () => {
   const result = (run.json as { result: Row }).result;
   assert.deepEqual(result.serverInfo, {
     name: "knowno",
-    title: "knowno",
+    title: "알아몰라",
     version: "1",
   });
-  assert.match(String(result.instructions), /^knowno is a flashcard app\./);
+  assert.match(String(result.instructions), /^알아몰라 is a flashcard app\./);
+  assert.match(String(result.instructions), /read_card_guide/);
+  assert.match(String(result.instructions), /call a deck 노트 and a card 카드/);
+  assert.doesNotMatch(String(result.instructions), /knowno:\/\//);
 });
 
 Deno.test("initialize answers the offered version when served and the newest otherwise, with the tools capability", async () => {
@@ -791,6 +794,7 @@ Deno.test("a protocol version header this server does not speak is refused with 
     "delete_cards",
     "update_deck",
     "delete_deck",
+    "read_card_guide",
   ]);
 });
 
@@ -1404,6 +1408,67 @@ Deno.test("a resource read is refused at another uri before the database is aske
   );
 });
 
+/** The result of calling `read_card_guide` with [args] over [fake]. */
+async function readGuideTool(args: unknown, fake = seed()) {
+  const run = await send({
+    fake,
+    body: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "read_card_guide", arguments: args },
+    },
+  });
+  const { result } = run.json as {
+    result: { isError?: boolean; content: { text: string }[] };
+  };
+  return {
+    text: result.content[0]!.text,
+    isError: result.isError,
+    logs: run.logs,
+  };
+}
+
+Deno.test("tools/list titles the card guide in Korean and takes a form of the fixed list alone", async () => {
+  const run = await send({
+    body: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+  });
+  const guide = (run.json as {
+    result: { tools: Row[] };
+  }).result.tools.find((tool) => tool.name === "read_card_guide")!;
+  assert.equal(guide.title, "카드 만드는 법 보기");
+  assert.deepEqual(
+    (guide.inputSchema as { properties: { form: { enum: string[] } } })
+      .properties.form.enum,
+    FORMS,
+  );
+});
+
+Deno.test("the card guide lists every form without a uri, and answers a form with its resource's text", async () => {
+  const index = await readGuideTool({});
+  for (const form of FORMS) {
+    assert.ok(
+      index.text.includes(`- **${form}** — ${SEED[form].summary}\n`),
+      form,
+    );
+    assert.equal((await readGuideTool({ form })).text, SEED[form].text, form);
+  }
+  assert.ok(!index.text.includes("knowno://"));
+  assert.equal(index.isError, undefined);
+});
+
+Deno.test("the card guide refuses a form it does not have before the database is asked", async () => {
+  const fake = seed();
+  const refused = await readGuideTool({ form: "flip" }, fake);
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /text, senses, cloze, table, image, mixed/);
+  assert.equal(refused.logs[0]?.outcome, "tool_refused");
+  assert.ok(!fake.calls.some((one) => one.url.includes("card_form_skills")));
+  // Control: a form it has is read from the database.
+  await readGuideTool({ form: "cloze" }, fake);
+  assert.ok(fake.calls.some((one) => one.url.includes("card_form_skills")));
+});
+
 Deno.test("add_cards skips a front already in the deck or earlier in the call, ignoring case and width, and never overwrites", async () => {
   const { result, fake } = await call("add_cards", {
     deck_id: ADA_DECK,
@@ -1525,7 +1590,7 @@ Deno.test("an unknown tool is refused with the names of the tools", async () => 
   assert.equal(result.isError, true);
   assert.match(
     result.content[0]!.text,
-    /list_decks, list_cards, search_cards, create_deck, add_cards, update_cards, delete_cards, update_deck, delete_deck/,
+    /list_decks, list_cards, search_cards, create_deck, add_cards, update_cards, delete_cards, update_deck, delete_deck, read_card_guide/,
   );
 });
 
@@ -2153,7 +2218,7 @@ Deno.test("update_cards fetches ten photos a call, an eleventh card refused with
   assert.match(refused[0]!.reason, /at most 10 photos per call/);
 });
 
-Deno.test("tools/list marks the read tools read-only, the writes not destructive and the deletions destructive", async () => {
+Deno.test("tools/list marks the read tools read-only, the additions not destructive and the changes and deletions destructive", async () => {
   const run = await send({
     body: { jsonrpc: "2.0", id: 1, method: "tools/list" },
   });
@@ -2172,10 +2237,11 @@ Deno.test("tools/list marks the read tools read-only, the writes not destructive
     search_cards: [true, undefined],
     create_deck: [false, false],
     add_cards: [false, false],
-    update_cards: [false, false],
-    update_deck: [false, false],
+    update_cards: [false, true],
+    update_deck: [false, true],
     delete_cards: [false, true],
     delete_deck: [false, true],
+    read_card_guide: [true, undefined],
   });
 });
 
@@ -2542,9 +2608,9 @@ Deno.test("a write to a private note says nothing of a check", async () => {
   assert.equal(result.structuredContent?.notice, undefined);
 });
 
-const FREE_SENTENCE = /플러스/;
+const FREE_SENTENCE = "AI 연결은 지금 요금제에서 쓸 수 없어요.";
 
-Deno.test("a 무료 user's connection is refused with a sentence naming 플러스, and a paid user's is not", async () => {
+Deno.test("a 무료 user's connection is refused with the sentence, and a paid user's is not", async () => {
   const initialize = {
     jsonrpc: "2.0",
     id: 1,
@@ -2558,7 +2624,7 @@ Deno.test("a 무료 user's connection is refused with a sentence naming 플러�
   const error = (refused.json as { error: { code: number; message: string } })
     .error;
   assert.equal(error.code, -32001);
-  assert.match(error.message, FREE_SENTENCE);
+  assert.equal(error.message, FREE_SENTENCE);
   assert.deepEqual(refused.logs.map((entry) => entry.outcome), [
     "plan_refused",
   ]);
@@ -2590,17 +2656,25 @@ Deno.test("every tool call of a 무료 user is refused with the sentence and wri
   })
     .result;
   assert.equal(result.isError, true);
-  assert.match(result.content[0]!.text, FREE_SENTENCE);
+  assert.equal(result.content[0]!.text, FREE_SENTENCE);
   assert.equal(free.decks.length, decks, "nothing is written");
   assert.deepEqual(refused.logs.map((entry) => [entry.tool, entry.outcome]), [
     ["create_deck", "plan_refused"],
   ]);
-  for (const name of ["list_decks", "list_cards", "delete_deck", "nope"]) {
+  for (
+    const name of [
+      "list_decks",
+      "list_cards",
+      "delete_deck",
+      "read_card_guide",
+      "nope",
+    ]
+  ) {
     const run = await send({
       body: { ...call, params: { name, arguments: {} } },
       fake: free,
     });
-    assert.match(
+    assert.equal(
       (run.json as { result: { content: { text: string }[] } }).result
         .content[0]!.text,
       FREE_SENTENCE,

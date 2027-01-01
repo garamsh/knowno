@@ -92,7 +92,7 @@ The app's release, and the version numbers of the app and the cluster images: th
 - **Tracking.** None, and no tracking domain.
 - **Linked to the account**: name, email address, user ID, photos, audio, other user content (notes, cards, public profile text, reports, blocks and the messages to 말랑이), product interaction (study and usage records), purchase history (RevenueCat's app user ID is the account's ID) and other diagnostic data (IP address and user agent in sessions and server logs, and the request records).
 - **Not linked**: search history, the web searches 말랑이 makes. They reach the search provider with no account identifier, and it uses them beyond the request, hence the purpose "other".
-- **Purposes.** App functionality for every type. Product interaction also personalises (the next review of each card) and is analytics (the admin area's counts of sign-ups and of users who studied).
+- **Purposes.** App functionality for every type. Product interaction also personalises (the next review of each card) and is analytics (the admin area's counts of sign-ups and of users who studied). Purchase history is analytics too: RevenueCat draws its charts and customer history from it.
 - **Not declared**:
   - device ID, location, contacts, payment information, advertising data, crash and performance data: the app's own code and server take none;
   - the public note search and the time zone: used for the request alone;

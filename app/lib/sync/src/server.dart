@@ -63,6 +63,25 @@ abstract interface class SyncServer {
   /// absent; the later edit wins, as a review's rating does.
   Future<void> pushStudySettings(UserId owner, StudySettingsRow row);
 
+  /// [owner]'s picked study time, or null while [owner] has picked none.
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner);
+
+  /// Stores [row] as [owner]'s picked study time where the server's is older or
+  /// absent; the later pick wins. A pick the server does not allow, such as one
+  /// made before it opens to the account, is refused as [SyncRefused].
+  Future<void> pushStudyTimeChoice(UserId owner, StudyTimeChoiceRow row);
+
+  /// Whether exam mode is open to [owner].
+  Future<bool> examModeOpen(UserId owner);
+
+  /// [owner]'s exam, or null while [owner] has saved none.
+  Future<ExamRow?> pullExam(UserId owner);
+
+  /// Stores [row] as [owner]'s exam where the server's is older or absent; the
+  /// later edit wins. A change the server does not allow, such as turning it
+  /// on without a paid plan, is refused as [SyncRefused].
+  Future<void> pushExam(UserId owner, ExamRow row);
+
   /// Inserts [rows] as [owner]'s. A review the server already holds keeps
   /// every column but its rating and edit time, which take the pushed ones
   /// when the pushed edit time is later. A review whose card the server does

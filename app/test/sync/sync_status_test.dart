@@ -8,6 +8,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:knowno/account/account.dart';
 import 'package:knowno/design/app_icon.dart';
+import 'package:knowno/design/settings_list.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/design/theme_choice.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -79,9 +80,10 @@ void main() {
           locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const AccountScreen(
-            syncStatus: SyncStatusView(),
-            studySettings: [],
+          home: AccountScreen(
+            syncSummary: const SyncStatusView(),
+            syncRow: const SyncStatusRow(),
+            studyRows: (_) => const [],
           ),
         ),
       ),
@@ -94,6 +96,12 @@ void main() {
     await tester.pump();
   }
 
+  /// Opens 계정, which holds the row on sync and its retry.
+  Future<void> openAccount(WidgetTester tester) async {
+    await tester.tap(shownText('ada@example.com'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('a run under way shows syncing', (tester) async {
     final (controller, server) = await pumpScreen(tester);
     server.stall = true;
@@ -101,14 +109,7 @@ void main() {
     unawaited(controller.sync());
     await tester.pump();
 
-    expect(find.text('Syncing'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(SyncStatusView),
-        matching: find.byType(CircularProgressIndicator),
-      ),
-      findsOneWidget,
-    );
+    expect(shownText('Syncing'), findsOneWidget);
   });
 
   testWidgets('a finished run shows synced, in Korean', (tester) async {
@@ -116,11 +117,11 @@ void main() {
       tester,
       locale: const Locale('ko'),
     );
-    expect(find.text('동기화됨'), findsNothing);
+    expect(shownText('동기화됨'), findsNothing);
 
     await runSync(tester, controller);
 
-    expect(find.text('동기화됨'), findsOneWidget);
+    expect(shownText('동기화됨'), findsOneWidget);
     // The word says the state; no mark beside it.
     expect(
       find.descendant(
@@ -131,6 +132,28 @@ void main() {
     );
   });
 
+  testWidgets('계정 has a row on sync, with where it stands, in Korean', (
+    tester,
+  ) async {
+    final (controller, _) = await pumpScreen(
+      tester,
+      locale: const Locale('ko'),
+    );
+    await runSync(tester, controller);
+    await openAccount(tester);
+
+    final row = find.byType(SyncStatusRow);
+    expect(
+      find.descendant(of: row, matching: shownText('동기화')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: shownText('동기화됨')),
+      findsOneWidget,
+    );
+    expect(shownText('다시 시도'), findsNothing);
+  });
+
   testWidgets('an offline run shows offline, with no retry button', (
     tester,
   ) async {
@@ -139,8 +162,7 @@ void main() {
 
     await runSync(tester, controller);
 
-    expect(find.text('Offline · syncs when connected'), findsOneWidget);
-    expect(shownText('Try again'), findsNothing);
+    expect(shownText('Offline · syncs when connected'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(SyncStatusView),
@@ -148,6 +170,9 @@ void main() {
       ),
       findsNothing,
     );
+    await openAccount(tester);
+    expect(shownText('Offline · syncs when connected'), findsOneWidget);
+    expect(shownText('Try again'), findsNothing);
   });
 
   testWidgets(
@@ -161,14 +186,15 @@ void main() {
       server.refuses = (row) => '23514';
       await runSync(tester, controller);
       expect(shownText('일부 변경을 동기화하지 못했어요'), findsOneWidget);
-      expect(find.text('동기화됨'), findsNothing);
+      expect(shownText('동기화됨'), findsNothing);
+      await openAccount(tester);
 
       server.refuses = null;
       await tester.tap(shownText('다시 시도'));
       await tester.runAsync(controller.sync);
       await tester.pump();
 
-      expect(find.text('동기화됨'), findsOneWidget);
+      expect(shownText('동기화됨'), findsOneWidget);
     },
   );
 
@@ -182,7 +208,7 @@ void main() {
       final (controller, server) = await pumpScreen(tester);
       server.failure = failure;
       await runSync(tester, controller);
-      expect(find.text("Couldn't sync"), findsOneWidget);
+      expect(shownText("Couldn't sync"), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(SyncStatusView),
@@ -190,14 +216,15 @@ void main() {
         ),
         findsNothing,
       );
+      await openAccount(tester);
 
       server.failure = null;
       await tester.tap(shownText('Try again'));
       await tester.runAsync(controller.sync);
       await tester.pump();
 
-      expect(find.text('Synced'), findsOneWidget);
-      expect(find.text("Couldn't sync"), findsNothing);
+      expect(shownText('Synced'), findsOneWidget);
+      expect(shownText("Couldn't sync"), findsNothing);
     });
   }
 
@@ -210,7 +237,9 @@ void main() {
       );
       server.failure = const SyncFailed(FormatException('bad row'));
       await runSync(tester, controller);
+      await openAccount(tester);
       expect(shownText('Try again'), findsOneWidget);
+      expect(find.byType(SettingsPage), findsOneWidget);
 
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

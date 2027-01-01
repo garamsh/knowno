@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantChat } from "../components/assistant-chat";
-import { PastConversationSection } from "../components/past-conversation-section";
+import { KeptConversation } from "../components/past-conversation-section";
 import {
   type AssistantTurn,
   loadConversation,
@@ -93,7 +93,7 @@ describe("지난 대화", () => {
     });
     open(client);
     expect(screen.getByRole("heading", { name: "지난 대화" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "뒤로" })).toHaveAttribute("href", "/account");
+    expect(screen.getByRole("link", { name: "뒤로" })).toHaveAttribute("href", "/account/study");
     expect(screen.getByText("만들어 줘")).toBeInTheDocument();
     expect(screen.getByText("형식")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -149,19 +149,22 @@ describe("지난 대화", () => {
 });
 
 describe("설정's way to 지난 대화", () => {
+  const way = (who: string) => (
+    <KeptConversation owner={who}>
+      <span>학습</span>
+    </KeptConversation>
+  );
+
   it("is there for the account whose conversation this browser keeps, and for no other", () => {
-    const { rerender } = render(<PastConversationSection owner={owner} />);
-    expect(screen.getByRole("link", { name: "지난 대화" })).toHaveAttribute(
-      "href",
-      "/account/conversation",
-    );
-    rerender(<PastConversationSection owner="user-bob" />);
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    const { rerender } = render(way(owner));
+    expect(screen.getByText("학습")).toBeInTheDocument();
+    rerender(way("user-bob"));
+    expect(screen.queryByText("학습")).not.toBeInTheDocument();
   });
 
   it("is not there where nothing was said", () => {
     storeConversation({ turns: [], draft: "쓰던 말" }, owner);
-    render(<PastConversationSection owner={owner} />);
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    render(way(owner));
+    expect(screen.queryByText("학습")).not.toBeInTheDocument();
   });
 });

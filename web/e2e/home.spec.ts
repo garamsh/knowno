@@ -389,7 +389,7 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   for (const deck of decks) await addDeck(db, userId, deck, time);
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "오늘 5장", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘의 목표 5장", exact: true })).toBeVisible();
   // At a phone's width 홈 holds no note: the streak above the tab bar, on the one screen.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("region", { name: "노트 목록" })).toHaveCount(0);
@@ -401,10 +401,28 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   expect(week.y + week.height).toBeLessThan(tabBar.y);
   await expectEdge(
     page,
-    page.getByRole("link", { name: "시작", exact: true }),
+    page.getByRole("link", { name: "공부하기", exact: true }),
     "--color-primary-edge",
   );
   await capture(page, "home");
+  // A card of each note due since yesterday, so its row counts the cards to review.
+  const firstCards = await db.from("cards").select("id, deck_id").eq("user_id", userId);
+  const firsts = new Map((firstCards.data ?? []).map((card) => [card.deck_id, card.id as string]));
+  const overdue = await db.from("card_memories").insert(
+    [...firsts.values()].map((id) => ({
+      user_id: userId,
+      card_id: id,
+      model: 7,
+      stability: 1,
+      stability_fast: 1,
+      difficulty: 5,
+      last_review: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+      due: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      review_count: 1,
+      updated_at: time,
+    })),
+  );
+  expect(overdue.error).toBeNull();
   // 노트 from the tab bar: every note under the 노트 검색 field, open from the first.
   await untilReacted(
     () =>
@@ -422,7 +440,7 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
   expect(
     await fieldHeight(page.getByRole("searchbox", { name: "노트 검색" }).locator("xpath=..")),
   ).toBe(48);
-  // "오늘 n" ends at the row's inner end, as the phone's row does: the row is padded 16 at its end.
+  // "볼 카드 n" ends at the row's inner end, as the phone's row does: the row is padded 16 at its end.
   // Saved with the shots, in px, when E2E_SCREENSHOTS names a directory.
   const measures: Record<string, { today: number; inner: number }[]> = {};
   for (const width of [390, 1280]) {
@@ -433,9 +451,9 @@ test("draws the first-run home, 홈 with its streak, the 노트 page, a note, it
       const row = rows.nth(at);
       const [box, today] = await Promise.all([
         row.boundingBox(),
-        row.getByText(/^오늘 \d+$/).boundingBox(),
+        row.getByText(/^볼 카드 \d+$/).boundingBox(),
       ]);
-      if (!box || !today) throw new Error("the row draws its count of today");
+      if (!box || !today) throw new Error("the row draws its count of cards to review");
       found.push({ today: today.x + today.width, inner: box.x + box.width - 16 });
     }
     expect(found.length).toBeGreaterThan(0);
@@ -593,7 +611,7 @@ function themeColor(page: Page): Promise<string | null> {
   );
 }
 
-test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19-day streak: the sky from the top over the ground, the mascot at 140 on the hill, the streak and 시작 whole on its edge above the tab bar, with nothing to scroll", async ({
+test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19-day streak: the sky from the top over the ground, the mascot at 140 on the hill, the streak and 공부하기 whole on its edge above the tab bar, with nothing to scroll", async ({
   page,
   context,
   baseURL,
@@ -644,7 +662,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }));
   }).flat();
   expect((await db.from("reviews").insert(reviews)).error).toBeNull();
-  // Due an hour ago after a day's interval: today's reviews, a day's load, so not a backlog.
+  // Due two days ago: far more reviews than the user's usual day, so the goal is twice the usual.
   // Each covers its card's answers, so the page reads it as it stands.
   const states = await db.from("card_memories").insert(
     cards.map((card) => ({
@@ -655,22 +673,19 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
       stability_fast: 1,
       difficulty: 5,
       last_review: new Date(Date.now() - day).toISOString(),
-      due: new Date(Date.now() - 3_600_000).toISOString(),
+      due: new Date(Date.now() - 2 * day).toISOString(),
       review_count: Math.max(1, reviews.filter((review) => review.card_id === card.id).length),
       updated_at: time,
     })),
   );
   expect(states.error).toBeNull();
-  // At three seconds a card, 20 minutes would take 460 of them and let the rest wait (ADR 0289).
-  const settings = await db.rpc("save_study_settings", { daily_minutes: 30, updated_at: time });
-  expect(settings.error).toBeNull();
-
   await page.goto("/");
-  const sky = page.getByRole("region", { name: "오늘 481장" });
-  await expect(sky.getByRole("heading", { name: "오늘 481장", exact: true })).toBeVisible();
+  // The usual day is 10 cards, the median of the last 14.
+  const sky = page.getByRole("region", { name: "오늘의 목표 20장" });
+  await expect(sky.getByRole("heading", { name: "오늘의 목표 20장", exact: true })).toBeVisible();
   const week = page.getByRole("region", { name: "19일 연속" });
   await expect(week.getByRole("img")).toBeVisible();
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   const mascot = sky.locator('img[src*="/brand/knowno-"], svg.mascot').first();
   await untilMascotSettled(mascot);
   // At 140 the thinking mascot breathes as well as blinks.
@@ -706,10 +721,10 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
       ]);
       if (!panel || !button || !drawn || !streak || !tabBar)
         throw new Error(
-          `홈 is drawn ${at}, but not: ${undrawn({ sky: panel, 시작: button, mascot: drawn, "the streak": streak, "the tab bar": tabBar })}`,
+          `홈 is drawn ${at}, but not: ${undrawn({ sky: panel, 공부하기: button, mascot: drawn, "the streak": streak, "the tab bar": tabBar })}`,
         );
       // One screen: nothing to scroll; the sky from the top, about 58% of the screen; the
-      // mascot at 140 under the sky's words and over the streak, which is over 시작, whose edge
+      // mascot at 140 under the sky's words and over the streak, which is over 공부하기, whose edge
       // is whole above the tab bar. Each size is checked, and shot, whatever an earlier one found.
       expect
         .soft(
@@ -768,13 +783,13 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
   ]);
   if (!panel || !button || !column || !dots)
     throw new Error(
-      `홈 is drawn at 1280, but not: ${undrawn({ sky: panel, 시작: button, column, "the day dots": dots })}`,
+      `홈 is drawn at 1280, but not: ${undrawn({ sky: panel, 공부하기: button, column, "the day dots": dots })}`,
     );
   expect(panel.x).toBeGreaterThanOrEqual(column.x);
   expect(button.y + button.height).toBeLessThanOrEqual(800);
-  // The ground's dots and 시작 as wide as on a phone, centred under the sky.
+  // The ground's dots and 공부하기 as wide as on a phone, centred under the sky.
   for (const [what, box] of [
-    ["시작", button],
+    ["공부하기", button],
     ["the day dots", dots],
   ] as const) {
     expect(box.width, what).toBeLessThanOrEqual(400);
@@ -786,7 +801,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
   ).toBeLessThanOrEqual(0);
   // Shown at 200% on a phone (a 195 px viewport at twice the pixels), the words cannot fit:
-  // the page scrolls, nothing is cut, and 시작 is reached whole.
+  // the page scrolls, nothing is cut, and 공부하기 is reached whole.
   await page.setViewportSize({ width: 195, height: 422 });
   await page.emulateMedia({ colorScheme: "light" });
   expect(
@@ -853,7 +868,7 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
   const sky = page.getByRole("region", { name: "오늘 할 카드" });
   const mascot = sky.locator('img[src*="/brand/knowno-"], svg.mascot').first();
   await untilMascotSettled(mascot);
-  const start = page.getByRole("link", { name: "시작", exact: true });
+  const start = page.getByRole("link", { name: "공부하기", exact: true });
   const [panel, drawn, why, button, tabBar] = await Promise.all([
     sky.boundingBox(),
     mascot.boundingBox(),
@@ -863,12 +878,12 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
   ]);
   if (!panel || !drawn || !why || !button || !tabBar)
     throw new Error(
-      `홈 is drawn, but not: ${undrawn({ sky: panel, mascot: drawn, why, 시작: button, "the tab bar": tabBar })}`,
+      `홈 is drawn, but not: ${undrawn({ sky: panel, mascot: drawn, why, 공부하기: button, "the tab bar": tabBar })}`,
     );
   const directory = process.env.E2E_SCREENSHOTS;
   if (directory) await page.screenshot({ path: `${directory}/light/web-home-uncounted-667.png` });
   // The ground needs more than the 42% the sky leaves it, so the sky gives way: nothing to
-  // scroll, the mascot whole at 140 over why, which is over 시작, its edge whole above the tab bar.
+  // scroll, the mascot whole at 140 over why, which is over 공부하기, its edge whole above the tab bar.
   expect
     .soft(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
     .toBeLessThanOrEqual(0);
@@ -881,7 +896,7 @@ test("keeps 홈 one screen at 375 × 667 with its tallest ground, a day that can
   expect.soft(await clipped(page)).toEqual([]);
 });
 
-test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200%, in both themes, with nothing cut", async ({
+test("draws 홈 with nothing to review and with reviews left over at 390 and 1280 px and at 200%, in both themes, with nothing cut", async ({
   page,
   context,
   baseURL,
@@ -921,7 +936,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
     updated_at: time,
   });
 
-  // The day done: one card answered an hour ago, due again tomorrow.
+  // Nothing to review: the one card was answered yesterday and is due in two days.
   const done = card("ephemeral");
   expect((await db.from("cards").insert(done)).error).toBeNull();
   expect(
@@ -931,7 +946,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
         card_id: done.id,
         user_id: userId,
         rating: "good",
-        reviewed_at: new Date(Date.now() - 3_600_000).toISOString(),
+        reviewed_at: new Date(Date.now() - day).toISOString(),
         duration_ms: 6000,
         updated_at: time,
       })
@@ -941,19 +956,19 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
     (
       await db
         .from("card_memories")
-        .insert(state(done.id, Date.now() - 3_600_000, Date.now() + day, 1))
+        .insert(state(done.id, Date.now() - day, Date.now() + 2 * day, 1))
     ).error,
   ).toBeNull();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "학습하기", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘은 복습할 카드가 없어요" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeVisible();
   // At 140 the sleepy mascot breathes.
   await expect
     .soft(page.locator('svg.mascot[data-expression="sleepy"]'))
     .toHaveAttribute("data-motion", "full");
-  await capture(page, "home-done");
+  await capture(page, "home-rest");
 
-  // A backlog, another account's: three cards a month overdue and nothing else, against a
-  // load of well under one a day.
+  // Another account's three cards, a month old and overdue, and nothing else.
   const backlog = await signUp(context, baseURL, "backlog");
   const notes = { ...deck, id: randomUUID(), user_id: backlog.userId };
   expect(
@@ -976,7 +991,7 @@ test("draws 홈 with the day done and in a backlog at 390 and 1280 px and at 200
     ).error,
   ).toBeNull();
   await page.goto("/");
-  await expect(page.getByText("다시 시작하면 돼요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "오늘의 목표 3장", exact: true })).toBeVisible();
   await capture(page, "home-backlog");
 });
 
@@ -1148,14 +1163,14 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
     {
       name: "home",
       path: "/",
-      ready: page.getByRole("heading", { name: "오늘 1장", exact: true }),
+      ready: page.getByRole("heading", { name: "오늘의 목표 1장", exact: true }),
     },
     { name: "notes", path: "/decks", ready: page.getByRole("region", { name: "노트 목록" }) },
     { name: "record", path: "/record", ready: page.getByText("아직 공부한 기록이 없어요") },
     {
       name: "settings",
       path: "/account",
-      ready: page.getByRole("button", { name: "로그아웃", exact: true }),
+      ready: page.getByRole("link", { name: "화면", exact: true }),
     },
   ]) {
     await page.goto(path);
@@ -1207,16 +1222,16 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
   }
 });
 
-test("tells on 홈's sky what a session finished: a note alone, with the way on to the others, then the day's goal", async ({
+test("leaves a finished session at once: a note with no card left, then the day's goal met", async ({
   page,
   context,
   baseURL,
 }) => {
   if (!baseURL) throw new Error("skipped without local stack");
-  // Two screens at three sizes in two themes each.
+  // A screen at three sizes in two themes.
   test.setTimeout(90_000);
 
-  const { userId, db } = await signUp(context, baseURL, "finish");
+  const { userId, db } = await signUp(context, baseURL, "leave");
   const time = new Date(Date.now() - 86_400_000).toISOString();
   const studied = { id: randomUUID(), name: "영단어 기본", color: "blue", words: ["ephemeral"] };
   await addDeck(db, userId, studied, time);
@@ -1256,32 +1271,22 @@ test("tells on 홈's sky what a session finished: a note alone, with the way on 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "오늘 3장", exact: true })).toBeVisible();
-  const mascot = page.locator(".size-mascot-hero").first();
-  await untilMascotSettled(mascot);
-  const standing = await mascot.boundingBox();
+  await expect(page.getByRole("heading", { name: "오늘의 목표 3장", exact: true })).toBeVisible();
 
   await page.goto(`/study?decks=${studied.id}&from=deck`);
   const front = page.getByRole("group", { name: "앞면", exact: true });
   await expect(front).toHaveText("ephemeral");
+  const seen = page.getByRole("heading", { name: "카드를 모두 봤어요!" });
   await untilReacted(
     () => page.keyboard.press("ArrowRight"),
-    async () => (await page.getByRole("heading", { name: "이 노트는 다 했어요" }).count()) > 0,
+    async () => (await seen.count()) > 0,
   );
-  await expect(page.getByText("오늘 2장 남았어요")).toBeVisible();
-  // The mascot stands where 홈 has it.
-  await untilMascotSettled(mascot);
-  expect(await mascot.boundingBox()).toEqual(standing);
-  await capture(page, "finish-note");
+  await page.getByRole("button", { name: "완료", exact: true }).click();
+  // Back at the note the session was opened from.
+  await expect(page).toHaveURL(`/decks/${studied.id}`);
 
-  await page.getByRole("link", { name: "이어서 학습" }).click();
-  // A session over every note, in the finished one's place.
-  await expect(page).toHaveURL(
-    ({ pathname, searchParams }) =>
-      pathname === "/study" &&
-      searchParams.get("from") === null &&
-      [studied.id, other.id].every((id) => searchParams.get("decks")?.split(",").includes(id)),
-  );
+  await page.goto("/");
+  await page.getByRole("link", { name: "공부하기", exact: true }).click();
   await expect(front).toHaveText(/^(고려|조선)$/);
   const first = (await front.textContent()) ?? "";
   await untilReacted(
@@ -1289,13 +1294,15 @@ test("tells on 홈's sky what a session finished: a note alone, with the way on 
     async () => (await front.textContent()) !== first,
   );
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
-  // Read once the answers are stored.
-  await expect(page.getByText(/^내일은 \d+장, 약 \d+분이에요$/)).toBeVisible();
-  await capture(page, "finish-goal");
+  await expect(page.getByRole("heading", { name: "오늘 목표 달성!" })).toBeVisible();
+  await capture(page, "study-goal");
+
+  await page.getByRole("link", { name: "오늘은 여기까지", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "오늘 공부한 카드 3장" })).toBeVisible();
 });
 
-test("a session finished and left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
+test("a session left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
   page,
   context,
   baseURL,
@@ -1305,15 +1312,12 @@ test("a session finished and left for 홈 asks the next cards when 홈 opens it 
   const time = new Date(Date.now() - 86_400_000).toISOString();
   const words = ["w0", "w1", "w2", "w3", "w4", "w5"];
   await addDeck(db, userId, { id: randomUUID(), name: "영단어", color: "blue", words }, time);
-  // Five minutes take four new cards at the pace while too few answers are stored.
-  const settings = await db.rpc("save_study_settings", { daily_minutes: 5, updated_at: time });
-  expect(settings.error).toBeNull();
   await page.addInitScript(() => {
     window.localStorage.setItem("studyCoachShown", "true");
   });
 
   await page.goto("/");
-  await page.getByRole("link", { name: "시작", exact: true }).click();
+  await page.getByRole("link", { name: "공부하기", exact: true }).click();
   const front = page.getByRole("group", { name: "앞면", exact: true });
   const asked = new Set<string>();
   for (let count = 0; count < 4; count += 1) {
@@ -1326,12 +1330,10 @@ test("a session finished and left for 홈 asks the next cards when 홈 opens it 
     );
   }
   expect(asked.size).toBe(4);
-  await expect(page.getByRole("heading", { name: "오늘 목표를 채웠어요" })).toBeVisible();
-
-  await page.getByRole("link", { name: "완료", exact: true }).click();
+  // Left with cards left.
+  await page.keyboard.press("Escape");
   await expect(page).toHaveURL("/");
-  // The router keeps the page just left, and shows it again.
-  await page.getByRole("link", { name: "학습하기", exact: true }).click();
+  await page.getByRole("link", { name: "공부하기", exact: true }).click();
   await expect(front).toBeVisible();
   expect(asked).not.toContain(await front.innerText());
 });

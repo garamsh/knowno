@@ -175,7 +175,7 @@ export async function homeSceneFiles(root, parse, prettier) {
   const data = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
   const parts = read(folder, data, parse);
   return {
-    "app/lib/design/home_scene_drawings.dart": dartScene(parts, data),
+    "app/lib/home/src/home_scene_drawings.dart": dartScene(parts, data),
     "web/src/design/home-scene-drawings.ts": await prettier.format(webScene(parts, data), { parser: "typescript", printWidth: 100 }),
     "web/src/styles/home-scene.css": await prettier.format(webColours(data.colours, "tools/brand/home-scene"), { parser: "css", printWidth: 100 }),
   };

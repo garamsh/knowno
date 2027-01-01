@@ -11,7 +11,7 @@ import {
   uuidV7,
 } from "./cards.ts";
 import { blocksOut, cellsOf, searchText, type StoredSides } from "./frame.ts";
-import { GUIDE_URI } from "./card_forms.ts";
+import { GUIDE_TOOL } from "./card_forms.ts";
 import {
   keptOf,
   MAX_BLOCKS,
@@ -368,7 +368,7 @@ export const TOOLS = [
     name: "list_decks",
     title: "List decks",
     description:
-      "Lists the signed-in user's knowno flashcard decks, oldest first, each with its id, name and number of cards. Call it first to find the deck_id the other tools take.",
+      "Lists the signed-in user's 알아몰라 flashcard decks, oldest first, each with its id, name and number of cards. Call it first to find the deck_id the other tools take.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -516,7 +516,7 @@ export const TOOLS = [
     name: "add_cards",
     title: "Add cards to a deck",
     description:
-      `Adds up to ${MAX_CARDS} new cards to one of the signed-in user's decks; send more in several calls. Each card is {"blocks":[...]}, a list of text, senses, cloze, table and image blocks, or the plain front (the word or question) and back (its meaning or answer) with optional labels and examples. Read the resource ${GUIDE_URI} for which form fits. A card needs something shown first and something added at the reveal; a cloze, a table or an image with boxes counts for both. At most ${MAX_PHOTOS} photos are fetched per call. It never changes or deletes a card. A card whose first-shown text matches a card already in the deck, or an earlier card in the same call (ignoring case, spacing and width), is skipped as a duplicate unless allow_duplicates is true. The answer lists the cards added, those skipped as duplicates and those refused, each with its index in the request and why, and the media ids of photos stored for refused cards that could not be deleted now. The cards appear on the user's phone and on the web at their next sync.`,
+      `Adds up to ${MAX_CARDS} new cards to one of the signed-in user's decks; send more in several calls. Each card is {"blocks":[...]}, a list of text, senses, cloze, table and image blocks, or the plain front (the word or question) and back (its meaning or answer) with optional labels and examples. Call ${GUIDE_TOOL} for which form fits. A card needs something shown first and something added at the reveal; a cloze, a table or an image with boxes counts for both. At most ${MAX_PHOTOS} photos are fetched per call. It never changes or deletes a card. A card whose first-shown text matches a card already in the deck, or an earlier card in the same call (ignoring case, spacing and width), is skipped as a duplicate unless allow_duplicates is true. The answer lists the cards added, those skipped as duplicates and those refused, each with its index in the request and why, and the media ids of photos stored for refused cards that could not be deleted now. The cards appear on the user's phone and on the web at their next sync.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -650,7 +650,7 @@ export const TOOLS = [
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       openWorldHint: false,
     },
   },
@@ -716,7 +716,7 @@ export const TOOLS = [
     },
     annotations: {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: false,
     },

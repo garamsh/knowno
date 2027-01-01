@@ -162,62 +162,66 @@ class _CurrentCardState extends State<CurrentCard>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Semantics(
-            container: true,
-            label: l10n.currentCardSemantics(
-              spokenCells(l10n, drawnCellsOf(widget.card), revealed: false),
-            ),
-            customSemanticsActions: {
-              CustomSemanticsAction(label: l10n.know): () =>
-                  _commit(Answer.know),
-              CustomSemanticsAction(label: l10n.dontKnow): () =>
-                  _commit(Answer.dontKnow),
-              if (_sound case final sound?)
-                CustomSemanticsAction(label: l10n.playAudio): () =>
-                    playAudio(context, sound),
-            },
-            excludeSemantics: true,
-            child: GestureDetector(
-              // The card follows the finger from where it touched down.
-              dragStartBehavior: DragStartBehavior.down,
-              onHorizontalDragStart: (_) => widget.onDragStart?.call(),
-              onHorizontalDragUpdate: _onDragUpdate,
-              onHorizontalDragEnd: _onDragEnd,
-              onHorizontalDragCancel: _springBack,
-              child: Stack(
-                clipBehavior: Clip.none,
-                fit: StackFit.expand,
-                children: [
-                  if (widget.next)
-                    const Positioned(
-                      left: StudyStyle.nextInset,
-                      right: StudyStyle.nextInset,
-                      top: StudyStyle.nextDrop,
-                      bottom: -StudyStyle.nextDrop,
-                      child: _NextCard(key: Key('nextCard')),
-                    ),
-                  AnimatedBuilder(
-                    animation: _drag,
-                    builder: (context, child) => Transform.translate(
-                      offset: Offset(_drag.value, 0),
-                      child: Transform.rotate(
-                        angle: _drag.value * StudyStyle.tiltPerPixel,
-                        child: _DragFeedback(
-                          offset: _drag.value,
-                          child: child!,
+          // Its content says nothing of the height the card asks for.
+          child: SizedBox(
+            height: StudyStyle.currentMinHeight,
+            child: Semantics(
+              container: true,
+              label: l10n.currentCardSemantics(
+                spokenCells(l10n, drawnCellsOf(widget.card), revealed: false),
+              ),
+              customSemanticsActions: {
+                CustomSemanticsAction(label: l10n.know): () =>
+                    _commit(Answer.know),
+                CustomSemanticsAction(label: l10n.dontKnow): () =>
+                    _commit(Answer.dontKnow),
+                if (_sound case final sound?)
+                  CustomSemanticsAction(label: l10n.playAudio): () =>
+                      playAudio(context, sound),
+              },
+              excludeSemantics: true,
+              child: GestureDetector(
+                // The card follows the finger from where it touched down.
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: (_) => widget.onDragStart?.call(),
+                onHorizontalDragUpdate: _onDragUpdate,
+                onHorizontalDragEnd: _onDragEnd,
+                onHorizontalDragCancel: _springBack,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    if (widget.next)
+                      const Positioned(
+                        left: StudyStyle.nextInset,
+                        right: StudyStyle.nextInset,
+                        top: StudyStyle.nextDrop,
+                        bottom: -StudyStyle.nextDrop,
+                        child: _NextCard(key: Key('nextCard')),
+                      ),
+                    AnimatedBuilder(
+                      animation: _drag,
+                      builder: (context, child) => Transform.translate(
+                        offset: Offset(_drag.value, 0),
+                        child: Transform.rotate(
+                          angle: _drag.value * StudyStyle.tiltPerPixel,
+                          child: _DragFeedback(
+                            offset: _drag.value,
+                            child: child!,
+                          ),
                         ),
                       ),
+                      child: switch (widget.demo) {
+                        final answer? => _Demo(
+                          answer: answer,
+                          progress: widget.demoProgress,
+                          child: CardFace.of(widget.card),
+                        ),
+                        null => CardFace.of(widget.card),
+                      },
                     ),
-                    child: switch (widget.demo) {
-                      final answer? => _Demo(
-                        answer: answer,
-                        progress: widget.demoProgress,
-                        child: CardFace.of(widget.card),
-                      ),
-                      null => CardFace.of(widget.card),
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -227,7 +231,7 @@ class _CurrentCardState extends State<CurrentCard>
               ? StudyStyle.guideGap
               : StudyStyle.coachGap,
         ),
-        widget.coach ?? _GuideButton(onGuide: widget.onGuide),
+        widget.coach ?? GuideButton(onGuide: widget.onGuide),
       ],
     );
   }
@@ -350,8 +354,8 @@ class _Demo extends StatelessWidget {
 }
 
 /// "안내 다시 보기", alone and centred under the card: the coach again.
-class _GuideButton extends StatelessWidget {
-  const _GuideButton({required this.onGuide});
+class GuideButton extends StatelessWidget {
+  const GuideButton({super.key, required this.onGuide});
 
   final VoidCallback onGuide;
 
@@ -427,7 +431,7 @@ class _DragFeedback extends StatelessWidget {
 /// sizes at which it fits, from the one its length starts at
 /// ([StudyStyle.frontStart]), scrolling inside where it is taller than the
 /// card at the last (ADR 0123, #635); a whole card's 칸, [cells], in place,
-/// unrevealed, each blank a box on the hatch. The card editor's preview
+/// unrevealed, each blank an empty box. The card editor's preview
 /// draws it too (ADR 0168).
 class CardFace extends StatelessWidget {
   const CardFace({super.key, required this.cells, required this.front});

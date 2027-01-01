@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { CardId } from "@/features/decks";
 
-import { dailyMinuteStep, defaultDailyMinutes, maxDailyMinutes, minDailyMinutes } from "../queue";
+import { defaultDailyMinutes, maxDailyMinutes, minDailyMinutes } from "../queue";
 import {
   dailyNewCards,
   dailyReviews,
   dayLoad,
-  daysToStartAll,
-  type MinutesPlan,
-  minutesPreview,
   paceOf,
   sessionMinutes,
   type StudyDayTotal,
@@ -64,28 +61,11 @@ describe("the figure", () => {
     expect(paceOf([studyDay()], "fsrs7")).toEqual({ reviewMs: 7412, firstMs: 10927 });
   });
 
-  it("defaults to 20 minutes, offers 5 to 180 in steps of 5, and takes 19 new cards on the first day", () => {
+  it("defaults to 20 minutes, offers 5 to 180, and takes 19 new cards on the first day", () => {
     expect(defaultDailyMinutes).toBe(20);
-    expect(dailyMinuteStep).toBe(5);
     expect([minDailyMinutes, maxDailyMinutes]).toEqual([5, 180]);
     expect(paceOf([], "fsrs7")).toEqual({ reviewMs: 11176, firstMs: 15506 });
     expect(dailyNewCards(dayLoad([], 0, "fsrs7"), defaultDailyMinutes)).toBe(19);
-  });
-
-  it("counts the days after today until the new cards are all started: none when today takes them all, by the daily figure after, and never with none a day", () => {
-    const days = (remaining: number, today: number, perDay: number) =>
-      daysToStartAll({ remaining, today, perDay });
-
-    expect(days(10, 15, 15)).toBe(0);
-    expect(days(15, 15, 15)).toBe(0);
-    // 85 left after today, 15 a day: six more days.
-    expect(days(100, 15, 15)).toBe(6);
-    expect(days(16, 15, 15)).toBe(1);
-    // 30 left after today, 15 a day: exactly two more days.
-    expect(days(45, 15, 15)).toBe(2);
-    // Control: none a day after today never takes them all.
-    expect(days(16, 15, 0)).toBeNull();
-    expect(days(15, 15, 0)).toBe(0);
   });
 
   it("lets a recent fast week outweigh an older slow month in the review pace", () => {
@@ -123,42 +103,6 @@ describe("the figure", () => {
     // 30 reviews at 4 s and 15 new cards at 8 s: 4 minutes.
     expect(sessionMinutes(30, 15, { reviewMs: 4000, firstMs: 8000 })).toBe(4);
     expect(sessionMinutes(30, 16, { reviewMs: 4000, firstMs: 8000 })).toBe(5);
-  });
-});
-
-// The same plans as app/test/study/daily_minutes_test.dart, with the same figures.
-describe("what a choice of minutes means", () => {
-  const plan = ({
-    due = 0,
-    ...fields
-  }: Partial<MinutesPlan> & { due?: number; unstarted: number }): MinutesPlan => ({
-    today: Date.UTC(2026, 0, 15),
-    load: dayLoad([], due, "fsrs7"),
-    started: 0,
-    ...fields,
-  });
-
-  it("takes today the new cards the minutes leave room for, less those started today", () => {
-    // 20 min take 19 a day, of which 8 were started today; 69 left after today: four more days.
-    expect(minutesPreview(plan({ started: 8, unstarted: 80 }), 20)).toEqual({
-      fresh: 11,
-      after: 4,
-    });
-  });
-
-  it("puts due reviews first, so a backlog of them leaves no new card", () => {
-    // 60 due reviews at 11.2 s take over 11 minutes.
-    expect(minutesPreview(plan({ due: 60, unstarted: 50 }), 10)).toEqual({
-      fresh: 0,
-      after: null,
-    });
-    // Control: five more minutes leave room for more.
-    expect(minutesPreview(plan({ due: 60, unstarted: 50 }), 15).fresh).toBe(14);
-  });
-
-  it("takes no more than the cards left, and with none left counts no day", () => {
-    expect(minutesPreview(plan({ unstarted: 7 }), 20)).toEqual({ fresh: 7, after: 0 });
-    expect(minutesPreview(plan({ unstarted: 0 }), 20)).toEqual({ fresh: 0, after: null });
   });
 });
 

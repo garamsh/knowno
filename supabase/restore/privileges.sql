@@ -262,6 +262,8 @@ values
   ('function card_form_skills()', 'service_role', 'execute'),
   ('function deck_removed_from_sharing(uuid)', 'authenticated', 'execute'),
   ('function deck_removed_from_sharing(uuid)', 'service_role', 'execute'),
+  ('function exam_mode_open()', 'authenticated', 'execute'),
+  ('function exam_mode_open()', 'service_role', 'execute'),
   ('function extraction_allowance()', 'authenticated', 'execute'),
   ('function extraction_allowance()', 'service_role', 'execute'),
   ('function finish_assistant_job_step(bigint, text, integer, integer, integer, integer, text, integer, integer, integer)', 'service_role', 'execute'),
@@ -295,12 +297,15 @@ values
   ('function next_assistant_job_step()', 'service_role', 'execute'),
   ('function open_card_set(bigint)', 'service_role', 'execute'),
   ('function photo_read_on(uuid)', 'service_role', 'execute'),
+  ('function plan_photo_limits()', 'authenticated', 'execute'),
   ('function prompt_version(bigint)', 'service_role', 'execute'),
   ('function provider_key(text)', 'service_role', 'execute'),
   ('function record_deck_copy(uuid)', 'authenticated', 'execute'),
   ('function record_deck_copy(uuid)', 'service_role', 'execute'),
   ('function record_resumed_extraction(bigint, integer, integer, boolean, uuid, integer, integer, integer, boolean)', 'service_role', 'execute'),
   ('function record_screening(uuid, text, text, text, text, jsonb)', 'service_role', 'execute'),
+  ('function record_store_payments(uuid, jsonb)', 'service_role', 'execute'),
+  ('function record_store_purchase(uuid[], text, timestamp with time zone, boolean, timestamp with time zone)', 'service_role', 'execute'),
   ('function record_triage(uuid, text, text, numeric, text, text, text, text, text, text, bigint, integer, integer, numeric, boolean)', 'service_role', 'execute'),
   ('function record_triage_spend(uuid, text, text, text, text, integer, integer, numeric, boolean)', 'service_role', 'execute'),
   ('function refinement_allowance(uuid[])', 'authenticated', 'execute'),
@@ -313,11 +318,17 @@ values
   ('function review_sign_in_begin(text)', 'service_role', 'execute'),
   ('function save_ai_configuration(uuid, text, text, text, bigint)', 'service_role', 'execute'),
   ('function save_assistant_configuration(uuid, text, text, text, bigint, boolean, integer, text, text, text, text)', 'service_role', 'execute'),
+  ('function save_day_goals(jsonb)', 'authenticated', 'execute'),
+  ('function save_day_goals(jsonb)', 'service_role', 'execute'),
+  ('function save_exam(date, uuid[], timestamp with time zone)', 'authenticated', 'execute'),
+  ('function save_exam(date, uuid[], timestamp with time zone)', 'service_role', 'execute'),
   ('function save_provider_key(uuid, text, text)', 'service_role', 'execute'),
   ('function save_study_goals(jsonb)', 'authenticated', 'execute'),
   ('function save_study_goals(jsonb)', 'service_role', 'execute'),
   ('function save_study_settings(integer, timestamp with time zone)', 'authenticated', 'execute'),
   ('function save_study_settings(integer, timestamp with time zone)', 'service_role', 'execute'),
+  ('function save_study_time_choice(integer, timestamp with time zone)', 'authenticated', 'execute'),
+  ('function save_study_time_choice(integer, timestamp with time zone)', 'service_role', 'execute'),
   ('function save_triage_configuration(uuid, text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, integer, integer)', 'service_role', 'execute'),
   ('function schedule_model()', 'authenticated', 'execute'),
   ('function schedule_model()', 'service_role', 'execute'),
@@ -326,6 +337,7 @@ values
   ('function stale_card_memories(integer, uuid)', 'authenticated', 'execute'),
   ('function stale_card_memories(integer, uuid)', 'service_role', 'execute'),
   ('function start_assistant_job(uuid, uuid, uuid[], text)', 'service_role', 'execute'),
+  ('function store_purchases(uuid, text[])', 'service_role', 'execute'),
   ('function store_secrets()', 'service_role', 'execute'),
   ('function store_sync_begin(uuid)', 'service_role', 'execute'),
   ('function study_analysis_answers()', 'authenticated', 'execute'),
@@ -367,6 +379,8 @@ values
   ('table deck_user_counts', 'authenticated', 'select'),
   ('table decks', 'authenticated', 'delete,select'),
   ('table decks', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
+  ('table exams', 'authenticated', 'select'),
+  ('table exams', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table extraction_usage', 'authenticated', 'select'),
   ('table extraction_usage', 'service_role', 'select'),
   ('table media', 'authenticated', 'delete,insert,select'),
@@ -381,6 +395,8 @@ values
   ('table study_goals', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table study_settings', 'authenticated', 'select'),
   ('table study_settings', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
+  ('table study_time_choices', 'authenticated', 'select'),
+  ('table study_time_choices', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table user_blocks', 'authenticated', 'delete,select'),
   ('table user_blocks', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update');
 
@@ -389,7 +405,7 @@ with r(role) as (values ('anon'), ('authenticated'), ('service_role'), ('PUBLIC'
 acl as (
   select 'schema ' || n.nspname as object, a.grantee, a.privilege_type as privilege
     from pg_namespace as n, aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) as a
-    where n.nspname in ('public', 'private')
+    where n.nspname in ('public', 'private', 'legal')
   union all
   select case c.relkind when 'S' then 'sequence ' else 'table ' end || c.relname,
       a.grantee, a.privilege_type

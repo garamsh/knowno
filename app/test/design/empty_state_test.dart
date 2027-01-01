@@ -82,7 +82,8 @@ void main() {
       var pressed = 0;
       await _pump(tester, _state(line: 'Try', onPressed: () => pressed++));
 
-      final header = tester.getRect(find.text('Notes')).bottom + AppSpace.s16;
+      final header =
+          tester.getRect(find.byType(ScreenHeader)).bottom + AppSpace.s12;
       final top = tester.getRect(shownText('Nothing here')).top;
       final bottom = tester.getRect(find.byType(AppButton)).bottom;
       final foot = _phone.height - AppSpace.s24;
@@ -134,7 +135,7 @@ void main() {
       expect(
         tester.getRect(find.byType(Mascot)).top,
         moreOrLessEquals(
-          tester.getRect(find.text('Notes')).bottom + AppSpace.s16 + 40,
+          tester.getRect(find.byType(ScreenHeader)).bottom + AppSpace.s12 + 40,
           epsilon: 1,
         ),
       );

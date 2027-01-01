@@ -8,8 +8,7 @@ import { SupabaseError } from "../_shared/auth.ts";
 import type { Store } from "../_shared/store.ts";
 
 /** The sentence a 무료 user is refused with, at the connection and at every tool call. */
-export const FREE_REFUSAL =
-  "AI 연결은 플러스부터 쓸 수 있어요. 지금은 무료 플랜이라 연결할 수 없습니다. knowno 앱의 내 플랜에서 플러스를 시작하면 바로 쓸 수 있어요.";
+export const FREE_REFUSAL = "AI 연결은 지금 요금제에서 쓸 수 없어요.";
 
 /**
  * Whether the caller is on 무료. Throws [SupabaseError] when the database cannot be reached or does

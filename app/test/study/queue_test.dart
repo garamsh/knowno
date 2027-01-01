@@ -12,6 +12,7 @@ import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/src/study_time.dart';
 
 import 'fixtures.dart';
+import 'study_storage.dart';
 
 /// The new cards a study day takes in these cases, as the daily minutes would
 /// set them.
@@ -60,7 +61,7 @@ class _Decks {
     final study = StudyRepository(db, newId: _counter('review'));
     // At the pace while too few answers are stored, 5 minutes take
     // [_storedQuota] new cards a day.
-    await study.setDailyMinutes(5, at: created);
+    await storeDailyMinutes(db, 5, at: created);
     return _Decks._(cards, study, {
       for (final name in ['a', 'b', 'empty'])
         name: (await cards.createDeck(name)).id,

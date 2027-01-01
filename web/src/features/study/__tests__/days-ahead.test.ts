@@ -7,6 +7,7 @@ import type { CardId } from "@/features/decks";
 
 import { type AheadCard, daysAhead } from "../days-ahead";
 import { loadEngine } from "../engine";
+import { studyDayStart } from "../queue";
 import type { StudyDayTotal } from "../study-time";
 import type { Model } from "../waiting-cards";
 
@@ -16,18 +17,25 @@ type Case = {
   /** Asia/Seoul where absent. */
   timeZone?: string;
   model?: Model;
-  minutes: number;
-  days: StudyDayTotal[];
-  answered: boolean;
+  days: (StudyDayTotal & { count: number })[];
+  reviewed: number;
+  /** The cards never answered; none where absent. */
+  unstarted?: number;
+  studyMinutes?: number;
   cards: {
     count: number;
     memory: [number, number | null, number];
     last: string;
     due: string;
     left?: boolean;
+    exam?: boolean;
   }[];
-  unstarted: number;
-  fresh: number;
+  exam?: {
+    daysLeft: number;
+    savedDaysLeft: number;
+    unstarted: number;
+    head: { reviews: number; fresh: number };
+  };
   expect: number[];
 };
 
@@ -45,10 +53,12 @@ beforeAll(async () => {
 describe("the cards of the days ahead, from the fixture the app is tested on", () => {
   it.each(cases)("$name", (spec) => {
     const left = new Set<CardId>();
+    const theirs = new Set<CardId>();
     const cards = spec.cards.flatMap((group, index) =>
       Array.from({ length: group.count }, (_, n): AheadCard => {
         const id = `${String(index)}-${String(n).padStart(3, "0")}` as CardId;
         if (group.left) left.add(id);
+        if (group.exam) theirs.add(id);
         const [stability, stabilityFast, difficulty] = group.memory;
         const lastReview = BigInt(Date.parse(group.last) / 1000);
         return {
@@ -62,17 +72,37 @@ describe("the cards of the days ahead, from the fixture the app is tested on", (
       }),
     );
 
+    // Of the cards answered today, the `reviewed` first were due as it started, and the rest were
+    // started in it.
+    const timeZone = spec.timeZone ?? "Asia/Seoul";
+    const start = studyDayStart(Date.parse(spec.now), timeZone);
+    const answered = cards.filter(({ memory }) => Number(memory.lastReview) * 1000 >= start);
+
     expect(
       daysAhead({
         cards,
-        unstarted: spec.unstarted,
-        left: { reviews: left, fresh: spec.fresh },
-        days: spec.days,
-        answered: spec.answered,
-        dailyMinutes: spec.minutes,
+        left,
+        before: Object.fromEntries(
+          answered.slice(0, spec.reviewed).map(({ id }) => [id, { due: start }]),
+        ),
+        startedToday: answered.length - spec.reviewed,
+        unstarted: spec.unstarted ?? 0,
+        days: spec.days.flatMap(({ count, ...day }) => Array.from({ length: count }, () => day)),
         model: spec.model ?? "fsrs7",
         now: Date.parse(spec.now),
-        timeZone: spec.timeZone ?? "Asia/Seoul",
+        timeZone,
+        studyMinutes: spec.studyMinutes,
+        exam: spec.exam && {
+          on: {
+            deckIds: [],
+            daysLeft: spec.exam.daysLeft,
+            savedDaysLeft: spec.exam.savedDaysLeft,
+            savedDays: [],
+          },
+          cards: theirs,
+          unstarted: spec.exam.unstarted,
+          head: spec.exam.head,
+        },
       }),
     ).toEqual(spec.expect);
   });

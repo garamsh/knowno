@@ -1,140 +1,30 @@
 {
-  "note": "The cards the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. A group of cards stands for 'count' alike, their memory the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, beside 'fresh' new ones. 'days' are the study days of the window, today's the last where it 'answered' any.",
+  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, 'reviewed' is how many of those answered today were reviews due as it started, and 'unstarted', none where absent, how many cards were never answered. Where 'exam' is given an exam is on (ADR 0376): 'daysLeft' and 'savedDaysLeft' count its study days, the groups marked 'exam' are its notes' reviewed cards, 'unstarted' theirs never answered, and 'head' what its goal of today still holds. 'studyMinutes' is the picked study time each day is counted from (ADR 0381), where given.",
   "cases": [
+    {
+      "name": "a picked time starts the new cards the time holds",
+      "now": "2027-01-20T20:00:00+09:00",
+      "studyMinutes": 30,
+      "days": [],
+      "cards": [],
+      "reviewed": 0,
+      "unstarted": 1000,
+      "expect": [119, 122, 122, 127, 137, 148, 152]
+    },
     {
       "name": "no card",
       "now": "2027-01-20T20:00:00+09:00",
-      "minutes": 20,
       "days": [],
-      "answered": false,
       "cards": [],
-      "unstarted": 0,
-      "fresh": 0,
+      "reviewed": 0,
       "expect": [0, 0, 0, 0, 0, 0, 0]
     },
     {
-      "name": "more overdue than a day holds",
+      "name": "a day past twice the usual cards takes the usual ones, until every review fits",
       "now": "2027-01-20T20:00:00+09:00",
-      "minutes": 20,
       "days": [
         {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
-          "reviewMs": 792000,
-          "reviews": 99,
-          "firstMs": 64000,
-          "firstAnswers": 8,
-          "reviewCards": 90,
-          "firstMisses": 2,
-          "reviewMisses": 9
-        },
-        {
+          "count": 14,
           "reviewMs": 792000,
           "reviews": 99,
           "firstMs": 64000,
@@ -144,13 +34,13 @@
           "reviewMisses": 9
         }
       ],
-      "answered": true,
       "cards": [
         {
-          "count": 260,
+          "count": 500,
           "memory": [6.0, 4.8, 5.2],
           "last": "2027-01-02T20:00:00+09:00",
-          "due": "2027-01-09T20:00:00+09:00"
+          "due": "2027-01-09T20:00:00+09:00",
+          "left": true
         },
         {
           "count": 60,
@@ -159,16 +49,58 @@
           "due": "2027-01-23T20:00:00+09:00"
         }
       ],
-      "unstarted": 0,
-      "fresh": 0,
-      "expect": [153, 122, 86, 20, 7, 15, 13]
+      "reviewed": 0,
+      "expect": [98, 98, 98, 98, 119, 21, 42]
     },
     {
-      "name": "many new cards",
+      "name": "reviews that would grow at the usual cards take more, short of twice them",
       "now": "2027-01-20T20:00:00+09:00",
-      "minutes": 20,
       "days": [
         {
+          "count": 14,
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 20,
+          "firstMisses": 0,
+          "reviewMisses": 2
+        }
+      ],
+      "cards": [
+        {
+          "count": 400,
+          "memory": [6.0, 4.8, 5.2],
+          "last": "2027-01-02T20:00:00+09:00",
+          "due": "2027-01-09T20:00:00+09:00",
+          "left": true
+        }
+      ],
+      "reviewed": 0,
+      "expect": [27, 26, 24, 22, 21, 20, 20]
+    },
+    {
+      "name": "no study day tells the usual cards, so every review is taken",
+      "now": "2027-01-20T20:00:00+09:00",
+      "days": [],
+      "cards": [
+        {
+          "count": 150,
+          "memory": [6.0, 4.8, 5.2],
+          "last": "2027-01-02T20:00:00+09:00",
+          "due": "2027-01-09T20:00:00+09:00",
+          "left": true
+        }
+      ],
+      "reviewed": 0,
+      "expect": [15, 15, 3, 5, 6, 7, 5]
+    },
+    {
+      "name": "cards just started come back within days",
+      "now": "2027-01-20T20:00:00+09:00",
+      "days": [
+        {
+          "count": 1,
           "reviewMs": 0,
           "reviews": 0,
           "firstMs": 136000,
@@ -178,6 +110,7 @@
           "reviewMisses": 0
         },
         {
+          "count": 1,
           "reviewMs": 88000,
           "reviews": 11,
           "firstMs": 136000,
@@ -187,6 +120,7 @@
           "reviewMisses": 1
         },
         {
+          "count": 1,
           "reviewMs": 176000,
           "reviews": 22,
           "firstMs": 136000,
@@ -196,6 +130,7 @@
           "reviewMisses": 2
         },
         {
+          "count": 1,
           "reviewMs": 264000,
           "reviews": 33,
           "firstMs": 136000,
@@ -203,18 +138,8 @@
           "reviewCards": 30,
           "firstMisses": 4,
           "reviewMisses": 3
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 136000,
-          "firstAnswers": 17,
-          "reviewCards": 40,
-          "firstMisses": 4,
-          "reviewMisses": 4
         }
       ],
-      "answered": true,
       "cards": [
         {
           "count": 12,
@@ -235,187 +160,15 @@
           "due": "2027-01-21T20:01:00+09:00"
         }
       ],
-      "unstarted": 500,
-      "fresh": 0,
-      "expect": [28, 47, 36, 49, 43, 48, 57]
+      "reviewed": 0,
+      "expect": [5, 19, 2, 15, 3, 4, 2]
     },
     {
-      "name": "few minutes a day",
+      "name": "each day takes its own and the ones that come back",
       "now": "2027-01-20T20:00:00+09:00",
-      "minutes": 5,
       "days": [
         {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
-          "reviewMs": 176000,
-          "reviews": 22,
-          "firstMs": 24000,
-          "firstAnswers": 3,
-          "reviewCards": 20,
-          "firstMisses": 1,
-          "reviewMisses": 2
-        },
-        {
+          "count": 20,
           "reviewMs": 176000,
           "reviews": 22,
           "firstMs": 24000,
@@ -425,7 +178,6 @@
           "reviewMisses": 2
         }
       ],
-      "answered": true,
       "cards": [
         {
           "count": 45,
@@ -440,27 +192,16 @@
           "due": "2027-01-23T20:00:00+09:00"
         }
       ],
-      "unstarted": 100,
-      "fresh": 0,
-      "expect": [38, 16, 32, 11, 12, 12, 12]
+      "reviewed": 0,
+      "expect": [45, 5, 25, 3, 4, 1, 3]
     },
     {
-      "name": "the first day, not studied yet",
-      "now": "2027-01-20T09:00:00+09:00",
-      "minutes": 20,
-      "days": [],
-      "answered": false,
-      "cards": [],
-      "unstarted": 120,
-      "fresh": 19,
-      "expect": [24, 24, 33, 33, 36, 30, 27]
-    },
-    {
-      "name": "a day partly done",
+      "name": "a day partly done finishes its reviews",
       "now": "2027-01-20T12:00:00+09:00",
-      "minutes": 30,
+      "reviewed": 12,
       "days": [
         {
+          "count": 10,
           "reviewMs": 440000,
           "reviews": 55,
           "firstMs": 48000,
@@ -468,99 +209,8 @@
           "reviewCards": 50,
           "firstMisses": 1,
           "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 440000,
-          "reviews": 55,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 50,
-          "firstMisses": 1,
-          "reviewMisses": 5
-        },
-        {
-          "reviewMs": 105600,
-          "reviews": 13,
-          "firstMs": 0,
-          "firstAnswers": 0,
-          "reviewCards": 12,
-          "firstMisses": 0,
-          "reviewMisses": 1
         }
       ],
-      "answered": true,
       "cards": [
         {
           "count": 30,
@@ -582,98 +232,55 @@
           "due": "2027-01-23T20:00:00+09:00"
         }
       ],
-      "unstarted": 25,
-      "fresh": 6,
-      "expect": [23, 7, 46, 9, 5, 12, 12]
+      "expect": [3, 3, 41, 6, 6, 1, 2]
+    },
+    {
+      "name": "a day partly done finishes the cards missed and its goal alone",
+      "now": "2027-01-20T12:00:00+09:00",
+      "reviewed": 12,
+      "days": [
+        {
+          "count": 14,
+          "reviewMs": 176000,
+          "reviews": 22,
+          "firstMs": 0,
+          "firstAnswers": 0,
+          "reviewCards": 20,
+          "firstMisses": 0,
+          "reviewMisses": 2
+        }
+      ],
+      "cards": [
+        {
+          "count": 90,
+          "memory": [7, 5.6, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-17T20:00:00+09:00",
+          "left": true
+        },
+        {
+          "count": 8,
+          "memory": [20, 14, 5],
+          "last": "2027-01-20T11:00:00+09:00",
+          "due": "2027-02-08T11:00:00+09:00"
+        },
+        {
+          "count": 4,
+          "memory": [1.2, 0.6, 7],
+          "last": "2027-01-20T11:30:00+09:00",
+          "due": "2027-01-20T11:40:00+09:00",
+          "left": true
+        }
+      ],
+      "expect": [20, 20, 20, 33, 5, 9, 3]
     },
     {
       "name": "FSRS-6",
       "model": "fsrs6",
       "now": "2027-01-20T20:00:00+09:00",
-      "minutes": 20,
       "days": [
         {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
-          "reviewMs": 352000,
-          "reviews": 44,
-          "firstMs": 48000,
-          "firstAnswers": 6,
-          "reviewCards": 40,
-          "firstMisses": 1,
-          "reviewMisses": 4
-        },
-        {
+          "count": 10,
           "reviewMs": 352000,
           "reviews": 44,
           "firstMs": 48000,
@@ -683,7 +290,6 @@
           "reviewMisses": 4
         }
       ],
-      "answered": true,
       "cards": [
         {
           "count": 80,
@@ -692,9 +298,8 @@
           "due": "2027-01-21T20:00:00+09:00"
         }
       ],
-      "unstarted": 60,
-      "fresh": 0,
-      "expect": [105, 38, 47, 32, 23, 11, 8]
+      "reviewed": 0,
+      "expect": [80, 8, 8, 2, 3, 4, 3]
     },
     {
       "name": "the night the clocks change in New York",
@@ -704,45 +309,9 @@
         ["2026-11-01T06:00:00Z", -5]
       ],
       "now": "2026-10-31T20:00:00-04:00",
-      "minutes": 20,
       "days": [
         {
-          "reviewMs": 88000,
-          "reviews": 11,
-          "firstMs": 0,
-          "firstAnswers": 0,
-          "reviewCards": 10,
-          "firstMisses": 0,
-          "reviewMisses": 1
-        },
-        {
-          "reviewMs": 88000,
-          "reviews": 11,
-          "firstMs": 0,
-          "firstAnswers": 0,
-          "reviewCards": 10,
-          "firstMisses": 0,
-          "reviewMisses": 1
-        },
-        {
-          "reviewMs": 88000,
-          "reviews": 11,
-          "firstMs": 0,
-          "firstAnswers": 0,
-          "reviewCards": 10,
-          "firstMisses": 0,
-          "reviewMisses": 1
-        },
-        {
-          "reviewMs": 88000,
-          "reviews": 11,
-          "firstMs": 0,
-          "firstAnswers": 0,
-          "reviewCards": 10,
-          "firstMisses": 0,
-          "reviewMisses": 1
-        },
-        {
+          "count": 5,
           "reviewMs": 88000,
           "reviews": 11,
           "firstMs": 0,
@@ -752,7 +321,6 @@
           "reviewMisses": 1
         }
       ],
-      "answered": true,
       "cards": [
         {
           "count": 3,
@@ -767,9 +335,74 @@
           "due": "2026-11-02T04:00:00-05:00"
         }
       ],
-      "unstarted": 0,
-      "fresh": 0,
+      "reviewed": 0,
       "expect": [3, 4, 1, 1, 0, 0, 0]
+    },
+    {
+      "name": "new cards are started beside the reviews until none is left",
+      "now": "2027-01-20T20:00:00+09:00",
+      "days": [
+        {
+          "count": 14,
+          "reviewMs": 250000,
+          "reviews": 25,
+          "firstMs": 150000,
+          "firstAnswers": 5,
+          "reviewCards": 25,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        }
+      ],
+      "cards": [
+        {
+          "count": 40,
+          "memory": [60.0, 40.0, 5.0],
+          "last": "2027-01-02T20:00:00+09:00",
+          "due": "2027-01-22T20:00:00+09:00"
+        }
+      ],
+      "reviewed": 0,
+      "unstarted": 12,
+      "expect": [5, 43, 1, 4, 4, 4, 3]
+    },
+    {
+      "name": "an exam takes its notes' cards alone until its day, and everything after",
+      "now": "2027-01-20T20:00:00+09:00",
+      "days": [],
+      "reviewed": 0,
+      "unstarted": 6,
+      "cards": [
+        {
+          "count": 4,
+          "memory": [30, 30, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00"
+        },
+        {
+          "count": 3,
+          "memory": [30, 30, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00",
+          "exam": true
+        },
+        {
+          "count": 2,
+          "memory": [30, 30, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-23T12:00:00+09:00",
+          "exam": true
+        }
+      ],
+      "exam": {
+        "daysLeft": 3,
+        "savedDaysLeft": 3,
+        "unstarted": 2,
+        "head": {
+          "reviews": 0,
+          "fresh": 0
+        }
+      },
+      "expect": [5, 3, 1, 8, 1, 1, 0]
     }
   ]
 }

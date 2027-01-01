@@ -108,6 +108,9 @@ ${closing}
 `;
 }
 
+/** The `mcp` tool that answers what the card-form resources hold (ADR 0373). */
+export const GUIDE_TOOL = "read_card_guide";
+
 /** The MCP resource of the index, which links each form's guide. */
 export const GUIDE_URI = "knowno://guide/card-forms";
 

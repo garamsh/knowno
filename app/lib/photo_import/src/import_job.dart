@@ -135,6 +135,9 @@ final class JobPhoto {
   /// refused for good.
   bool _rereadOver = false;
 
+  /// Whether it was read again, which is once for each.
+  bool _reread = false;
+
   /// How often in a row the function had no room for it.
   int _busy = 0;
 
@@ -347,10 +350,14 @@ final class ImportJob extends ChangeNotifier {
 
   /// Reads again, in pick order, every photo of the batch whose failure
   /// [isRetryable]; a photo read or waiting is left as it is.
-  void retryFailed() {
+  void retryFailed() => _retry(isRetryable);
+
+  /// Reads the photos the period's limit stopped, once the plan leaves more.
+  void retryLimited() => _retry((failure) => failure is PhotoLimitReached);
+
+  void _retry(bool Function(PhotoImportFailure failure) again) {
     for (final photo in batch) {
-      if (photo.state case PhotoFailed(:final failure)
-          when isRetryable(failure)) {
+      if (photo.state case PhotoFailed(:final failure) when again(failure)) {
         photo.state = const PhotoWaiting();
       }
     }
@@ -484,6 +491,12 @@ final class ImportJob extends ChangeNotifier {
     null => false,
   };
 
+  /// Whether [photo] was read again, and so may not be once more.
+  bool rereadAlready(JobPhoto photo) =>
+      !canReread(photo) &&
+      (photo._reread ||
+          (rereadAllowance?.done.contains(photo._sets.lastOrNull) ?? false));
+
   /// Whether [photo] could be read again but for the month's limit.
   bool rereadsUsedUp(JobPhoto photo) => switch (rereadAllowance) {
     (:final open, leftMonth: 0, :final done, available: _) =>
@@ -527,7 +540,9 @@ final class ImportJob extends ChangeNotifier {
     _rereading = null;
     if (read != null) {
       _replace(list, photo, read);
-      photo._rereadOver = true;
+      photo
+        .._rereadOver = true
+        .._reread = true;
     } else if (failure != null) {
       rereadFailure = (photo: photo, failure: failure);
       photo._rereadOver = failure is RereadRefused;

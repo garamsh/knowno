@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
 import 'account_state.dart';
 import 'plan.dart';
-import 'plus_sheet.dart';
+import 'plus_page.dart';
 import 'providers.dart';
 import 'purchase_store.dart';
 
@@ -46,17 +48,31 @@ final class PlanUnknown extends PlanView {
   const PlanUnknown();
 }
 
+/// How long after a sync opening 설정 asks for no other: the server allows 10 in
+/// 10 minutes, and a purchase or a restore needs one.
+const syncOnOpenEvery = Duration(minutes: 3);
+
 /// The account's plan, kept as the server answers it: read when an account
-/// signs in and again after a purchase or a restore. Where the answer is behind
-/// the store, the server is asked to sync. It names the store's customer as the
+/// signs in, when 설정 opens and after a purchase or a restore. Where the answer
+/// is or may be behind the store, the server is asked to sync. It names the store's customer as the
 /// signed-in user and forgets it at sign-out.
 final planProvider = NotifierProvider<PlanController, PlanView>(
   PlanController.new,
 );
 
+/// Whether the account's plan is above Free; null while the server has not
+/// said.
+final paidPlanProvider = Provider<bool?>(
+  (ref) => switch (ref.watch(planProvider)) {
+    PlanKnown(:final standing) => !standing.canBuy,
+    PlanLoading() || PlanUnknown() => null,
+  },
+);
+
 class PlanController extends Notifier<PlanView> {
   UserId? _user;
   var _epoch = 0;
+  DateTime? _syncedAt;
 
   @override
   PlanView build() {
@@ -75,6 +91,7 @@ class PlanController extends Notifier<PlanView> {
       case SignedIn(:final userId):
         if (userId == _user) return;
         _user = userId;
+        _syncedAt = null;
         final epoch = ++_epoch;
         state = const PlanLoading();
         await store.signIn(userId);
@@ -89,13 +106,29 @@ class PlanController extends Notifier<PlanView> {
   }
 
   /// Reads the plan and, once, has the server sync and reads again where the
-  /// answer is behind the store: a notice that never came is made up for here.
-  Future<void> _read(UserId user, int epoch) async {
+  /// answer is behind the store, or, as 설정 is [opening], shows a store plan
+  /// that a refund may have ended: a notice that never came is made up for here.
+  Future<void> _read(UserId user, int epoch, {bool opening = false}) async {
     await _ask(user, epoch);
-    if (epoch != _epoch || !await _behindStore(state)) return;
     if (epoch != _epoch) return;
-    await ref.read(planServerProvider).sync();
+    final mayBeBehind = opening && _storePlanToSync(state);
+    if (!mayBeBehind && !await _behindStore(state)) return;
+    if (epoch != _epoch) return;
+    await _sync();
     await _ask(user, epoch);
+  }
+
+  /// Whether [view] shows a store's plan and the last sync is long enough ago.
+  bool _storePlanToSync(PlanView view) {
+    if (view is! PlanKnown || !view.standing.fromStore) return false;
+    final last = _syncedAt;
+    return last == null ||
+        ref.read(planClockProvider)().difference(last) >= syncOnOpenEvery;
+  }
+
+  Future<void> _sync() {
+    _syncedAt = ref.read(planClockProvider)();
+    return ref.read(planServerProvider).sync();
   }
 
   /// Whether [view] shows a renewal that is past, or the free plan to a user
@@ -125,6 +158,13 @@ class PlanController extends Notifier<PlanView> {
     await _read(user, _epoch);
   }
 
+  /// Asks again as 설정 opens. The plan already shown stays while it does.
+  Future<void> refreshOnOpen() async {
+    final user = _user;
+    if (user == null) return;
+    await _read(user, _epoch, opening: true);
+  }
+
   /// Buys [package], then refreshes the plan after a purchase.
   Future<PurchaseOutcome> buy(PlusPackage package) async {
     final outcome = await ref.read(purchaseStoreProvider).buy(package);
@@ -142,10 +182,41 @@ class PlanController extends Notifier<PlanView> {
   /// Has the server read the store now, then reads the plan: whatever the
   /// sync answered, the plan is read after it.
   Future<void> _syncThenRefresh() async {
-    await ref.read(planServerProvider).sync();
+    await _sync();
     await refresh();
   }
 }
+
+/// Where the store plan shown was bought, as [PurchaseStore.boughtHere] says;
+/// asked again as the plan changes.
+final plusBoughtHereProvider = FutureProvider.autoDispose<PlusStore?>((ref) {
+  ref.watch(planProvider);
+  return ref.watch(purchaseStoreProvider).boughtHere();
+});
+
+/// How often the store plan shown is paid for, as [PurchaseStore.heldPeriod]
+/// says; asked again as the plan changes.
+final plusPeriodProvider = FutureProvider.autoDispose<PlusPeriod?>((ref) {
+  ref.watch(planProvider);
+  return ref.watch(purchaseStoreProvider).heldPeriod();
+});
+
+/// How long after an answer without 플러스's photos they are asked for again.
+const plusPhotosAgainAfter = Duration(seconds: 10);
+
+/// The photos a month 플러스 lets through, asked for until the server says while
+/// something shows them; null until then.
+final plusPhotosProvider = FutureProvider.autoDispose<int?>((ref) async {
+  Timer? again;
+  ref.onDispose(() => again?.cancel());
+  final (:photos, pdfMegabytes: _) = await ref
+      .watch(planServerProvider)
+      .plusLimits();
+  if (photos == null && ref.mounted) {
+    again = Timer(plusPhotosAgainAfter, ref.invalidateSelf);
+  }
+  return photos;
+});
 
 /// What to say after a restore that did not throw, from the plan the server
 /// answered after it: a store's plan restored, any other plan found nothing
@@ -156,7 +227,7 @@ String? restoreMessage(AppLocalizations l10n, PlanView view) => switch (view) {
   PlanLoading() || PlanUnknown() => null,
 };
 
-/// Opens the purchase sheet, or null where there is nothing to offer: a build
+/// Opens the Plus page to buy, or null where there is nothing to offer: a build
 /// whose store cannot sell, and an admin, a 무제한 holder, a paid plan or an
 /// unknown plan. Everything that leads to a purchase asks here.
 final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
@@ -165,6 +236,6 @@ final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
   final plan = ref.watch(planProvider);
   final sells = ref.watch(purchaseStoreProvider).ready;
   return sells && plan is PlanKnown && plan.standing.canBuy
-      ? showPlusSheet
+      ? showPlusPage
       : null;
 });

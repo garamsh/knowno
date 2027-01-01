@@ -22,7 +22,8 @@ export function Target({ entry }: { entry: AuditEntry }) {
   const words =
     typeof name === "string"
       ? name
-      : typeof email === "string"
+      : // Empty once the account is deleted; its id says which it was.
+        typeof email === "string" && email !== ""
         ? email
         : entry.targetKind === "plan"
           ? labelOf(planLabels, entry.targetId)

@@ -38,10 +38,11 @@ void main() {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s8,
             children: [
-              // faint and link are drawn in a line of text, tested below.
+              // faint, aside and link are drawn in a line of text, tested below.
               for (final variant in AppButtonVariant.values.where(
                 (variant) => ![
                   AppButtonVariant.faint,
+                  AppButtonVariant.aside,
                   AppButtonVariant.link,
                 ].contains(variant),
               ))
@@ -97,8 +98,9 @@ void main() {
   for (final MapEntry(key: mode, value: colors) in themeModes.entries) {
     testWidgets(
       'in ${mode.name} a faint action is small ink2 text at w600 on one line and a '
-      'link underlined caption at w600 in ink2, each a tap target high with no '
-      'fill, and both meet the guidelines',
+      'link underlined caption at w600 in ink2, an aside body at w600 in ink2, '
+      'each a tap target high with no '
+      'fill, and they meet the guidelines',
       (tester) async {
         await pumpComponent(
           tester,
@@ -112,6 +114,11 @@ void main() {
                   variant: AppButtonVariant.faint,
                   onPressed: () {},
                 ),
+              ),
+              AppButton(
+                label: 'stop for today',
+                variant: AppButtonVariant.aside,
+                onPressed: () {},
               ),
               AppButton(
                 label: 'terms',
@@ -148,6 +155,12 @@ void main() {
           AppSize.tapTarget,
           reason: 'one line, though it would wrap',
         );
+        final aside = style('stop for today');
+        expect(
+          (aside.color, aside.fontSize, aside.fontWeight),
+          (colors.ink2, AppType.body.fontSize, FontWeight.w600),
+        );
+        expect(size('stop for today').height, AppSize.tapTarget);
         final link = style('terms');
         expect(
           (link.color, link.fontSize, link.fontWeight, link.decoration),
@@ -260,6 +273,49 @@ void main() {
       expect(height('text'), AppSize.tapTarget);
     },
   );
+
+  testWidgets('a settings button is low, in the body face at w600', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (label, variant) in [
+            ('fill', AppButtonVariant.plainPrimary),
+            ('cut', AppButtonVariant.destructive),
+          ])
+            AppButton(
+              label: label,
+              variant: variant,
+              size: AppButtonSize.settings,
+              onPressed: () {},
+            ),
+        ],
+      ),
+    );
+
+    for (final label in ['fill', 'cut']) {
+      final style = tester.renderObject<RenderParagraph>(
+        find.descendant(of: shownText(label), matching: find.byType(RichText)),
+      );
+      expect(style.text.style!.fontFamily, AppType.note.fontFamily);
+      expect(style.text.style!.fontWeight, FontWeight.w600);
+    }
+    final filled = find.ancestor(
+      of: shownText('fill'),
+      matching: find.byType(FilledButton),
+    );
+    final drawn = find.descendant(of: filled, matching: find.byType(Material));
+    expect(tester.getSize(drawn).height, AppSize.tapTarget);
+    expect(
+      tester.widget<Material>(drawn).shape,
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.settingsGroup),
+      ),
+    );
+  });
 
   testWidgets('a press calls back, and a disabled button cannot be pressed', (
     tester,

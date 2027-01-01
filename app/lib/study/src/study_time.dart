@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import '../../deck/deck.dart' show CardId;
@@ -241,41 +240,6 @@ final class DayLoad {
       minutes * Duration.millisecondsPerMinute * dayCeilingPercent ~/ 100;
 }
 
-/// The review and the new cards the study day after [days] is expected to take at
-/// [dailyMinutes] a day, and their whole minutes, rounded up: of [due] reviews due before it ends
-/// and [unstarted] cards never answered, across every deck. [days] are the study
-/// days of the window, oldest first, today's the last, scheduled by [model].
-({int reviews, int fresh, int minutes}) dayAfter(
-  List<StudyDayTotal> days, {
-  required int due,
-  required int unstarted,
-  required int dailyMinutes,
-  required Model model,
-}) {
-  final load = DayLoad.of(days, due: due, model: model);
-  final reviews = min(due, load.reviews(dailyMinutes));
-  final fresh = min(unstarted, load.newCards(dailyMinutes));
-  return (
-    reviews: reviews,
-    fresh: fresh,
-    minutes: load.pace.minutes(reviews: reviews, fresh: fresh),
-  );
-}
-
-/// How many study days after today the last of [remaining] never-reviewed
-/// cards is first answered, when today takes [today] more of them and every
-/// later day [perDay]: 0 when today takes them all; null when they are never
-/// all taken, with [perDay] zero and more left than today takes.
-int? daysToStartAll({
-  required int remaining,
-  required int today,
-  required int perDay,
-}) {
-  if (remaining <= today) return 0;
-  if (perDay <= 0) return null;
-  return (remaining - today + perDay - 1) ~/ perDay;
-}
-
 /// [answers] by study day in the zone [offsetAt] gives, oldest first, each
 /// answer counted up to [answerCapMs]. A day without an answer has no total.
 List<StudyDayTotal> totalsOf(
@@ -419,48 +383,4 @@ Future<StudyDayRead> readStudyDay(
     started: firstAnswers.length,
     dailyMinutes: minutes,
   );
-}
-
-/// Reads the study day once for every count that shows it, since it is the same
-/// for every deck and read from every reviewed card: the 노트 tab counts each
-/// deck it draws. The day read is kept until a row it comes from is written or
-/// another study day starts.
-class StudyDayReader {
-  StudyDayReader(this._repository, this._clock, this._offsetAt) {
-    _changes = _repository.dayChanges.listen((_) => _kept = null);
-  }
-
-  final StudyRepository _repository;
-  final DateTime Function() _clock;
-  final UtcOffsetAt _offsetAt;
-  late final StreamSubscription<void> _changes;
-
-  ({DateTime start, DateTime end, Future<StudyDayRead> read})? _kept;
-
-  /// Today's study day, holding every answer given before the call.
-  ///
-  /// A failed read throws the `StudyFailure` that reports it, and is not kept.
-  Future<StudyDayRead> read() async {
-    await _repository.written;
-    final now = _clock();
-    final start = studyDayStart(now, _offsetAt);
-    final end = studyDayEnd(start, _offsetAt);
-    if (_kept case final kept? when kept.start == start && kept.end == end) {
-      return kept.read;
-    }
-    final kept = (
-      start: start,
-      end: end,
-      read: readStudyDay(_repository, now, _offsetAt),
-    );
-    _kept = kept;
-    try {
-      return await kept.read;
-    } on Object {
-      if (identical(_kept?.read, kept.read)) _kept = null;
-      rethrow;
-    }
-  }
-
-  void close() => unawaited(_changes.cancel());
 }

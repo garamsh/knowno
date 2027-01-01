@@ -39,7 +39,12 @@ describe("the theme choice", () => {
     renderChoice();
 
     const group = screen.getByRole("radiogroup", { name: "화면" });
-    expect(group).toHaveClass("rounded-group", "bg-surface", "divide-y", "divide-hairline");
+    expect(group).toHaveClass(
+      "rounded-settings-group",
+      "bg-surface",
+      "divide-y",
+      "divide-hairline",
+    );
     expect(group.querySelector('[class*="shadow"]')).toBeNull();
     // Each row ends with a check that shows once its radio is checked, the selection's check.
     expect(screen.getAllByRole("radio").map((radio) => radio.matches(":checked"))).toEqual([

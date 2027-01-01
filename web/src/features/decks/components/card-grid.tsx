@@ -6,30 +6,32 @@ import { type ReactNode, useRef } from "react";
 import { describeContent, holdsBlank, spokenCells, spokenContent } from "../card-content";
 import { type Card, type Deck, publicationWord } from "../library";
 import { CardEditor } from "./card-editor";
-import { SideText } from "./side-text";
+import { ListedSide } from "./listed-side";
+import { SideBySide } from "./side-by-side";
 import { EmptyDeck } from "./empty-deck";
 import { ScreenSkeleton } from "@/design/screen-skeleton";
 import { SearchField } from "@/design/search-field";
 import { useAddressItem, useAddressValue } from "@/design/use-address";
 import { NoMatches } from "./no-matches";
-import { HatchedBox, ListedCells } from "./whole-card";
+import { ListedCells } from "./whole-card";
 
 /**
  * A note's page, as the final screens draw it (ADR 0150): [add], its "+ 카드 추가", and [settings], its ⋯, over its name, on a line of its own, two lines at most, in a `ScreenSkeleton`; while it holds a card, the "카드 검색" field, always shown;
- * [study]; then its cards as one group of rows under that search, which keeps the cards whose 칸 hold it, revealed, ignoring case (ADR 0118,
- * ADR 0137), under a row pinned above the group of "카드 n" and the [mastered] count, or while none
+ * [study]; then its cards, each in a box of its own, under that search, which keeps the cards whose 칸 hold it, revealed, ignoring case (ADR 0118,
+ * ADR 0137), under a row pinned above the cards of "카드 n", "볼 카드" [due] while it is any, and the [mastered] count, or while none
  * is mastered the [learning] one, "m장 외우는 중", or, while searching, of the n found alone, with no
  * [study]; where it keeps none, `NoMatches` alone. Each row
- * shows the whole card, and what study hides until the reveal on the hatch (#629): a split card
- * its front cut at two lines and its back after it in a hatched box cut at three, and a whole
- * card its 칸 as `ListedCells` draws them. A click on a row opens the card in the editor, as on
- * the phone (ADR 0143), with `?card=` its id in the address; the search is `?q=`.
+ * shows the whole card (ADR 0370): a split card its front and its answer side by side with a line
+ * between, and a whole card its 칸 as `ListedCells` draws them, what study hides until the reveal
+ * marked. A click on a row opens the card in the editor, as on the phone (ADR 0143), with `?card=`
+ * its id in the address; the search is `?q=`.
  */
 export function CardGrid({
   deck,
   cards,
   mastered = 0,
   learning = 0,
+  due = 0,
   study,
   add,
   settings,
@@ -38,6 +40,7 @@ export function CardGrid({
   cards: Card[];
   mastered?: number;
   learning?: number;
+  due?: number;
   study?: ReactNode;
   add?: ReactNode;
   settings?: ReactNode;
@@ -110,14 +113,18 @@ export function CardGrid({
                 <h2 className="text-label">카드 {shown.length}</h2>
                 {!needle && (
                   <span className="text-secondary text-muted">
-                    {[reach, ...(word ? [word] : [])].join(" · ")}
+                    {[
+                      ...(due > 0 ? [`볼 카드 ${String(due)}`] : []),
+                      reach,
+                      ...(word ? [word] : []),
+                    ].join(" · ")}
                   </span>
                 )}
               </span>
             </div>
-            <ul className="flex flex-col divide-y divide-hairline overflow-hidden rounded-group bg-surface">
+            <ul className="@container flex flex-col gap-2">
               {shown.map((row) => (
-                <li key={row.id} className="flex">
+                <li key={row.id} className="flex overflow-hidden rounded-field bg-surface">
                   <Link
                     // Followed only into a new tab; a click opens the card over this page.
                     href={`?card=${encodeURIComponent(row.id)}`}
@@ -129,22 +136,18 @@ export function CardGrid({
                       event.preventDefault();
                       edit(row.card);
                     }}
-                    className="pressable flex min-h-cta w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                    className="pressable flex min-h-card-row w-full items-center px-4 py-3 text-left break-words focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                   >
                     {row.whole ? (
                       <ListedCells cells={row.cells} />
+                    ) : row.backBlocks.length > 0 ? (
+                      <SideBySide
+                        front={<ListedSide blocks={row.blocks} />}
+                        back={<ListedSide blocks={row.backBlocks} />}
+                      />
                     ) : (
-                      <span className="flex min-w-0 flex-1 flex-col gap-2">
-                        <span className="line-clamp-2 text-body-strong break-words break-keep">
-                          <SideText blocks={row.blocks} />
-                        </span>
-                        {row.backBlocks.length > 0 && (
-                          <span className="break-words">
-                            <HatchedBox>
-                              <SideText blocks={row.backBlocks} />
-                            </HatchedBox>
-                          </span>
-                        )}
+                      <span className="block min-w-0 text-body-strong">
+                        <ListedSide blocks={row.blocks} />
                       </span>
                     )}
                   </Link>

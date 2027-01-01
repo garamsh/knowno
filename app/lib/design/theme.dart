@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,7 +47,7 @@ abstract final class AppFade {
   /// A row of a list, or an accent button's fill.
   static const held = 0.5;
 
-  /// An accent button's label.
+  /// An accent button's label, a link's, and a plan to choose.
   static const heldLabel = 0.45;
 }
 
@@ -90,6 +88,9 @@ abstract final class AppRadius {
   /// The tab bar.
   static const bar = 28.0;
 
+  /// A group of rows in 설정.
+  static const settingsGroup = 14.0;
+
   /// A field, and a button that is its icon alone in a screen's header.
   static const field = 18.0;
 
@@ -109,6 +110,14 @@ abstract final class AppSize {
   static const flatButton = 56.0;
   static const bar = 48.0;
 
+  /// The least a row of 설정 and its account card take, the card's avatar,
+  /// and the icon and chevron of a row.
+  static const settingsRow = 54.0;
+  static const settingsAccount = 84.0;
+  static const avatar = 50.0;
+  static const settingsIcon = 24.0;
+  static const settingsChevron = 17.0;
+
   /// The least a made card takes in a list of them.
   static const cardRow = 52.0;
 
@@ -122,6 +131,9 @@ abstract final class AppSize {
 
   /// A photo in a pile of those that failed.
   static const pilePhoto = Size(46, 58);
+
+  /// A screen below this height, such as a 375 by 667 phone's, is short.
+  static const shortScreen = 700.0;
 
   /// The mascot beside a state.
   static const mascotState = 52.0;
@@ -185,14 +197,32 @@ abstract final class AppSize {
   /// The stacked lockup's width on the sign-in screen.
   static const stackedLockupWidth = 150.0;
 
-  /// The mascot on 홈's hill, in every state and on every screen (#742).
+  /// The mascot on 홈's hill, in every state, and on a small screen.
   static const mascotHero = 140.0;
+  static const mascotSmall = 68.0;
+
+  /// A screen no higher than this, such as a 320 by 568 phone's, is small:
+  /// 홈's mascot is smaller there, with [smallScreenWordsTop] over its words.
+  static const smallScreen = 640.0;
+  static const smallScreenWordsTop = 18.0;
 
   /// The mascot beside words: the backlog card's, or a photo being read.
   static const mascotGuide = 64.0;
 
   /// The study progress bar's thickness.
   static const progress = 10.0;
+
+  /// The least height of a plan to choose, its line, and the line of the one
+  /// chosen.
+  static const planChoice = 76.0;
+  static const planLine = 1.5;
+  static const planLineChosen = 2.0;
+
+  /// The mascot on the card that says a limit is met, the card's greatest
+  /// width, and the least height of a screen it has room on.
+  static const mascotDialog = 104.0;
+  static const mascotDialogWidth = 322.0;
+  static const mascotDialogScreen = 560.0;
 
   /// The tab bar's height, before a larger text size grows it.
   static const tabBar = 66.0;
@@ -320,6 +350,14 @@ abstract final class AppType {
     fontWeight: FontWeight.w700,
   );
 
+  /// The line under a study stop card's title: 17/25, medium.
+  static const lead = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 17,
+    height: 25 / 17,
+    fontWeight: FontWeight.w500,
+  );
+
   /// A quiet label we write, such as a tab's or a chart's heading: 16/24,
   /// Jua.
   static const label = TextStyle(
@@ -361,6 +399,40 @@ abstract final class AppType {
     fontFamily: appFontFamily,
     fontSize: 13,
     height: 18 / 13,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// 설정's own title: 28/36, bold Pretendard. 설정 and the screens it opens
+  /// draw in three sizes of their own, this, [settingsRow] and
+  /// [settingsNote] (ADR 0369).
+  static const settingsTitle = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 28,
+    height: 36 / 28,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// The title in the bar of a screen 설정 opens: 17/24, semibold.
+  static const settingsBar = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 17,
+    height: 24 / 17,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// A row of 설정: 17/24, regular.
+  static const settingsRow = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 17,
+    height: 24 / 17,
+    fontWeight: FontWeight.w400,
+  );
+
+  /// A group's name, a note under it and a row's second line in 설정: 14/21.
+  static const settingsNote = TextStyle(
+    fontFamily: appFontFamily,
+    fontSize: 14,
+    height: 21 / 14,
     fontWeight: FontWeight.w400,
   );
 
@@ -523,80 +595,6 @@ abstract final class AppStatusBar {
   );
 }
 
-/// The card list's one mark for what study hides until the reveal: a light
-/// hatch of [AppColors.hatchStripe] over [AppColors.hatch], stripes 6 wide
-/// every 12 across their own direction, running up to the right, as the
-/// web's `hatch` utility draws it (#629).
-abstract final class AppHatch {
-  /// The distance between two stripes, across them.
-  static const period = 12.0;
-
-  /// The hatch as a paint, for a run of text and for a box; its stripes are
-  /// fixed to the canvas, so neighbouring marks line up.
-  static Paint paint(AppColors colors) {
-    // A gradient from corner to corner of a square repeats every diagonal.
-    final side = period / math.sqrt2;
-    return Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          colors.hatch,
-          colors.hatch,
-          colors.hatchStripe,
-          colors.hatchStripe,
-        ],
-        stops: const [0, 0.5, 0.5, 1],
-        tileMode: TileMode.repeated,
-      ).createShader(Rect.fromLTWH(0, 0, side, side));
-  }
-}
-
-/// A box filled with [AppHatch], in [colors], with [borderRadius] corners and
-/// an optional [border].
-final class HatchDecoration extends Decoration {
-  const HatchDecoration(
-    this.colors, {
-    this.borderRadius = BorderRadius.zero,
-    this.border,
-  });
-
-  final AppColors colors;
-  final BorderRadius borderRadius;
-  final BorderSide? border;
-
-  @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _HatchPainter(this);
-
-  @override
-  bool operator ==(Object other) =>
-      other is HatchDecoration &&
-      other.colors == colors &&
-      other.borderRadius == borderRadius &&
-      other.border == border;
-
-  @override
-  int get hashCode => Object.hash(colors, borderRadius, border);
-}
-
-final class _HatchPainter extends BoxPainter {
-  _HatchPainter(this.decoration);
-
-  final HatchDecoration decoration;
-
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final size = configuration.size;
-    if (size == null) return;
-    final box = decoration.borderRadius.toRRect(offset & size);
-    canvas.drawRRect(box, AppHatch.paint(decoration.colors));
-    final border = decoration.border;
-    if (border != null) {
-      canvas.drawRRect(box.deflate(border.width / 2), border.toPaint());
-    }
-  }
-}
-
 /// The app's colour tokens. Every colour a screen draws comes from here or
 /// from the [ColorScheme] built from it.
 @immutable
@@ -623,8 +621,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.line,
     required this.lineOnTint,
     required this.brandTint,
-    required this.hatch,
-    required this.hatchStripe,
+    required this.hidden,
+    required this.hiddenBox,
     required this.hero,
     required this.onHero,
     required this.onHeroEdge,
@@ -665,6 +663,13 @@ final class AppColors extends ThemeExtension<AppColors> {
     required this.todayRing,
     required this.streakNumber,
     required this.deckPeach,
+    required this.plain,
+    required this.onPlain,
+    required this.plainMuted,
+    required this.plainLine,
+    required this.settingsGround,
+    required this.settingsGroup,
+    required this.settingsChevron,
   });
 
   /// Light tokens: navy ink on white surfaces over a pale blue ground, each
@@ -691,8 +696,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     line: Color(0xFFC9D6FB),
     lineOnTint: Color(0xFFA9BCF3),
     brandTint: Color(0xFFDCE5FD),
-    hatch: Color(0xFFEEF3FF),
-    hatchStripe: Color(0xFFDCE5FD),
+    hidden: Color(0xFFDFE8FF),
+    hiddenBox: Color(0xFFC1D0FA),
     hero: Color(0xFF2547D0),
     onHero: Color(0xFFFFFFFF),
     onHeroEdge: Color(0xFFC9D6FB),
@@ -733,6 +738,13 @@ final class AppColors extends ThemeExtension<AppColors> {
     todayRing: Color(0xFFCF4434),
     streakNumber: Color(0xFF2140C0),
     deckPeach: Color(0xFFFFE3DC),
+    plain: Color(0xFFFFFFFF),
+    onPlain: Color(0xFF17181A),
+    plainMuted: Color(0xFF63666C),
+    plainLine: Color(0xFFE3E4E6),
+    settingsGround: Color(0xFFF4F4F5),
+    settingsGroup: Color(0xFFFFFFFF),
+    settingsChevron: Color(0xFFB4B7BC),
   );
 
   /// Dark tokens: pale ink on deep navy surfaces, the primary lightened, and
@@ -759,8 +771,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     line: Color(0xFF4A587D),
     lineOnTint: Color(0xFF6377A6),
     brandTint: Color(0xFF34405F),
-    hatch: Color(0xFF2B3757),
-    hatchStripe: Color(0xFF354262),
+    hidden: Color(0xFF3A4C7E),
+    hiddenBox: Color(0xFF4E66A3),
     hero: Color(0xFF1A2F78),
     onHero: Color(0xFFFFFFFF),
     onHeroEdge: Color(0xFFC9D6FB),
@@ -801,6 +813,13 @@ final class AppColors extends ThemeExtension<AppColors> {
     todayRing: Color(0xFFFF9C8C),
     streakNumber: Color(0xFF9CC0FF),
     deckPeach: Color(0xFF4A3330),
+    plain: Color(0xFF121315),
+    onPlain: Color(0xFFF2F3F4),
+    plainMuted: Color(0xFFA4A8AF),
+    plainLine: Color(0xFF303338),
+    settingsGround: Color(0xFF121315),
+    settingsGroup: Color(0xFF1D1F22),
+    settingsChevron: Color(0xFF6C7077),
   );
 
   /// The screen's background, under every surface.
@@ -866,10 +885,10 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// A quiet tint of the ground: a chip, an avatar's circle, a filled blank.
   final Color brandTint;
 
-  /// The card list's hatch, its ground and its stripes: what study hides
-  /// until the reveal, drawn by [AppHatch] (#629).
-  final Color hatch;
-  final Color hatchStripe;
+  /// The plain fill that marks what study hides until the reveal: [hidden]
+  /// behind an answer shown, [hiddenBox] a place left empty.
+  final Color hidden;
+  final Color hiddenBox;
 
   /// A full-screen colour surface, and the study coach's fill and the study
   /// screen's notice, apart from [primary].
@@ -985,6 +1004,32 @@ final class AppColors extends ThemeExtension<AppColors> {
   /// The peach behind 말랑이's face beside the chat.
   final Color deckPeach;
 
+  /// The ground of the Plus page, which has no blue of its own (ADR 0361), its
+  /// text, its quieter text and the line around its boxes.
+  final Color plain;
+  final Color onPlain;
+  final Color plainMuted;
+  final Color plainLine;
+
+  /// 설정's ground, the groups of rows on it, and the chevron at a row's end
+  /// (ADR 0369).
+  final Color settingsGround;
+  final Color settingsGroup;
+  final Color settingsChevron;
+
+  /// These colours with the neutral ones in the places of the ground, the
+  /// surfaces, the text and the lines, for a screen drawn on [plain].
+  AppColors get onPlainGround => copyWith(
+    ground: plain,
+    surface: plain,
+    ink: onPlain,
+    ink2: plainMuted,
+    muted: plainMuted,
+    hairline: plainLine,
+    outline: plainLine,
+    brandTint: plainLine,
+  );
+
   /// The tokens of [context]'s theme.
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>() ??
@@ -1013,8 +1058,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? line,
     Color? lineOnTint,
     Color? brandTint,
-    Color? hatch,
-    Color? hatchStripe,
+    Color? hidden,
+    Color? hiddenBox,
     Color? hero,
     Color? onHero,
     Color? onHeroEdge,
@@ -1055,6 +1100,13 @@ final class AppColors extends ThemeExtension<AppColors> {
     Color? todayRing,
     Color? streakNumber,
     Color? deckPeach,
+    Color? plain,
+    Color? onPlain,
+    Color? plainMuted,
+    Color? plainLine,
+    Color? settingsGround,
+    Color? settingsGroup,
+    Color? settingsChevron,
   }) => AppColors(
     ground: ground ?? this.ground,
     surface: surface ?? this.surface,
@@ -1077,8 +1129,8 @@ final class AppColors extends ThemeExtension<AppColors> {
     line: line ?? this.line,
     lineOnTint: lineOnTint ?? this.lineOnTint,
     brandTint: brandTint ?? this.brandTint,
-    hatch: hatch ?? this.hatch,
-    hatchStripe: hatchStripe ?? this.hatchStripe,
+    hidden: hidden ?? this.hidden,
+    hiddenBox: hiddenBox ?? this.hiddenBox,
     hero: hero ?? this.hero,
     onHero: onHero ?? this.onHero,
     onHeroEdge: onHeroEdge ?? this.onHeroEdge,
@@ -1119,6 +1171,13 @@ final class AppColors extends ThemeExtension<AppColors> {
     todayRing: todayRing ?? this.todayRing,
     streakNumber: streakNumber ?? this.streakNumber,
     deckPeach: deckPeach ?? this.deckPeach,
+    plain: plain ?? this.plain,
+    onPlain: onPlain ?? this.onPlain,
+    plainMuted: plainMuted ?? this.plainMuted,
+    plainLine: plainLine ?? this.plainLine,
+    settingsGround: settingsGround ?? this.settingsGround,
+    settingsGroup: settingsGroup ?? this.settingsGroup,
+    settingsChevron: settingsChevron ?? this.settingsChevron,
   );
 
   @override
@@ -1147,8 +1206,8 @@ final class AppColors extends ThemeExtension<AppColors> {
       line: mix(line, other.line),
       lineOnTint: mix(lineOnTint, other.lineOnTint),
       brandTint: mix(brandTint, other.brandTint),
-      hatch: mix(hatch, other.hatch),
-      hatchStripe: mix(hatchStripe, other.hatchStripe),
+      hidden: mix(hidden, other.hidden),
+      hiddenBox: mix(hiddenBox, other.hiddenBox),
       hero: mix(hero, other.hero),
       onHero: mix(onHero, other.onHero),
       onHeroEdge: mix(onHeroEdge, other.onHeroEdge),
@@ -1189,6 +1248,13 @@ final class AppColors extends ThemeExtension<AppColors> {
       todayRing: mix(todayRing, other.todayRing),
       streakNumber: mix(streakNumber, other.streakNumber),
       deckPeach: mix(deckPeach, other.deckPeach),
+      plain: mix(plain, other.plain),
+      onPlain: mix(onPlain, other.onPlain),
+      plainMuted: mix(plainMuted, other.plainMuted),
+      plainLine: mix(plainLine, other.plainLine),
+      settingsGround: mix(settingsGround, other.settingsGround),
+      settingsGroup: mix(settingsGroup, other.settingsGroup),
+      settingsChevron: mix(settingsChevron, other.settingsChevron),
     );
   }
 }
@@ -1198,6 +1264,36 @@ final lightTheme = _theme(Brightness.light, AppColors.light);
 
 /// The dark theme.
 final darkTheme = _theme(Brightness.dark, AppColors.dark);
+
+/// The two themes of a screen drawn on [AppColors.plain].
+final _lightPlainTheme = _theme(
+  Brightness.light,
+  AppColors.light.onPlainGround,
+);
+final _darkPlainTheme = _theme(Brightness.dark, AppColors.dark.onPlainGround);
+
+/// The theme of a screen drawn on [AppColors.plain], by [brightness].
+ThemeData plainTheme(Brightness brightness) => switch (brightness) {
+  Brightness.light => _lightPlainTheme,
+  Brightness.dark => _darkPlainTheme,
+};
+
+final _lightSettingsTheme = _settingsTheme(Brightness.light, AppColors.light);
+final _darkSettingsTheme = _settingsTheme(Brightness.dark, AppColors.dark);
+
+ThemeData _settingsTheme(Brightness brightness, AppColors colors) => _theme(
+  brightness,
+  colors.onPlainGround.copyWith(
+    ground: colors.settingsGround,
+    surface: colors.settingsGroup,
+  ),
+);
+
+/// The theme of 설정 and the screens it opens, by [brightness].
+ThemeData settingsTheme(Brightness brightness) => switch (brightness) {
+  Brightness.light => _lightSettingsTheme,
+  Brightness.dark => _darkSettingsTheme,
+};
 
 ThemeData _theme(Brightness brightness, AppColors colors) {
   final scheme = ColorScheme(

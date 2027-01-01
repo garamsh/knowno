@@ -147,12 +147,12 @@ select results_eq(
   $$select p.proname::text collate "default" from pg_proc as p
     where p.pronamespace = 'public'::regnamespace
       and has_function_privilege('authenticated', p.oid, 'execute')
-      and p.prosrc ~ '(user_plans|plan_versions|entitlement_of|ai_configuration)'
+      and p.prosrc ~ '(user_plans|plan_versions|plan_version_at|entitlement_of|ai_configuration)'
       and p.proname !~ '^admin_'
     order by 1$$,
   $$values ('assistant_allowance'::text collate "default"), ('extraction_allowance'), ('my_plan'),
-    ('refinement_allowance')$$,
-  'the user-facing functions that read a plan are the three allowances and my_plan, none of which names special');
+    ('plan_photo_limits'), ('refinement_allowance'), ('save_exam')$$,
+  'the user-facing functions that read a plan are the three allowances, my_plan, plan_photo_limits and save_exam, none of which names special');
 select ok(
   (select count(*) from pg_proc as p
     where p.pronamespace = 'public'::regnamespace

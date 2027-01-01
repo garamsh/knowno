@@ -14,7 +14,6 @@ import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/rust/api/engine.dart';
 import 'package:knowno/study/src/scheduler.dart';
 import 'package:knowno/study/src/study_repository.dart';
-import 'package:knowno/study/src/study_screen.dart';
 import 'package:knowno/study/src/today_counter.dart';
 import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/queue.dart';
@@ -72,10 +71,42 @@ class _InstantScheduler implements Scheduler {
 /// Fails every read of the stored states.
 class _UnreadableStates implements StudyRepository {
   @override
-  Stream<void> get changes => const Stream.empty();
+  Stream<void> get examChanges => throw UnimplementedError();
 
   @override
-  Stream<void> get dayChanges => const Stream.empty();
+  Future<({ExamRow? row, bool openEarly, bool plus})> exam() =>
+      throw UnimplementedError();
+
+  @override
+  Future<Set<DeckId>> liveDecks(Set<DeckId> decks) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<CardId>> liveCards(Set<DeckId> decks) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> saveExam(
+    String? date,
+    Set<DeckId> decks, {
+    required DateTime at,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> saveExamPlus(bool plus) => throw UnimplementedError();
+
+  @override
+  Future<int?> studyTimeChoice() => throw UnimplementedError();
+
+  @override
+  Future<DateTime?> studyTimeChosenAt() => throw UnimplementedError();
+
+  @override
+  Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
+      throw UnimplementedError();
+
+  @override
+  Stream<void> get changes => const Stream.empty();
 
   @override
   Future<void> get written async {}
@@ -94,6 +125,12 @@ class _UnreadableStates implements StudyRepository {
   @override
   Future<Map<CardId, CardState>> statesIn(DeckSelection decks) async =>
       throw const StudyStorageFailure(FormatException('unreadable'));
+
+  @override
+  Future<Map<CardId, List<ReviewRow>>> reviewsBefore(
+    List<CardId> cards,
+    DateTime end,
+  ) async => {};
 
   @override
   Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>
@@ -120,10 +157,6 @@ class _UnreadableStates implements StudyRepository {
 
   @override
   Future<int?> dailyMinutes() => throw UnimplementedError();
-
-  @override
-  Future<void> setDailyMinutes(int minutes, {required DateTime at}) =>
-      throw UnimplementedError();
 
   @override
   Future<Map<CardId, CardState>> allStates() => throw UnimplementedError();
@@ -163,8 +196,7 @@ class _UnreadableStates implements StudyRepository {
 final _now = DateTime.utc(2026, 10, 14, 9);
 
 /// Two decks: "a" holds a card due now, one due tomorrow and two new ones;
-/// "b" holds a card due yesterday and a new one. A session over both takes
-/// five cards.
+/// "b" holds a card due yesterday and a new one.
 class _Decks {
   _Decks(this.db);
 
@@ -248,8 +280,7 @@ class _Decks {
   }
 }
 
-/// Shows a [TodayCounter] over both decks of [decks], as the count's text and
-/// a "Study all" button that opens the session over them.
+/// Shows a [TodayCounter] over both decks of [decks], as the count's text.
 Future<GlobalKey<NavigatorState>> _pump(
   WidgetTester tester,
   _Decks decks, {
@@ -281,20 +312,10 @@ Future<GlobalKey<NavigatorState>> _pump(
             builder: (context, count) => Column(
               children: [
                 Text(switch (count) {
-                  TodayCounted(:final review, :final fresh, :final pace) =>
-                    '$review due, $fresh new, ${pace.reviewMs ~/ 1000} s a review, ${pace.firstMs ~/ 1000} s a new card',
+                  TodayCounted(:final due) => '$due due',
                   TodayUnavailable(:final message) => message,
                   TodayPending() => 'pending',
                 }),
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          StudyScreen(decks: DeckSelection(decks.a, [decks.b])),
-                    ),
-                  ),
-                  child: const Text('Study all'),
-                ),
               ],
             ),
           ),
@@ -316,63 +337,55 @@ Future<_Decks> _seed(WidgetTester tester) async {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
-  testWidgets(
-    'the due and new counts add up to the length of the queue a session over the decks opens',
-    (tester) async {
-      final decks = await _seed(tester);
-      await _pump(tester, decks);
+  testWidgets('the count is the cards due before the study day ends', (
+    tester,
+  ) async {
+    final decks = await _seed(tester);
+    await _pump(tester, decks);
 
-      expect(
-        find.text('2 due, 3 new, 11 s a review, 14 s a new card'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Study all'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('0/5'), findsOneWidget);
-    },
-  );
+    expect(find.text('2 due'), findsOneWidget);
+  });
 
   testWidgets(
-    'new cards first answered today in another deck leave the count only the new cards the day has left',
+    'a card answered "Know" today leaves the count, one answered "Don\'t know" '
+    'stays in it',
     (tester) async {
       final decks = await _seed(tester);
       await tester.runAsync(() async {
-        // 5 minutes take 5 new cards today, all but 2 of them first answered
-        // in the other deck.
-        await decks.study.setDailyMinutes(5, at: DateTime.utc(2026, 10, 14));
-        final other = (await decks.cards.createDeck('other')).id;
-        for (var index = 0; index < 3; index++) {
-          await decks.add(other, 'other $index');
-        }
-        final answered = await decks.cards.listCards(other);
-        for (final card in answered) {
-          // First answered at 05:00 UTC today, due again in a week.
+        final cards = await decks.cards.listCards(decks.a);
+        for (final (front, answer) in [
+          ('a new 1', Answer.know),
+          ('a new 2', Answer.dontKnow),
+        ]) {
+          final card = cards.firstWhere(
+            (card) => plainText(card.front) == front,
+          );
           final at = DateTime.utc(2026, 10, 14, 5);
-          await decks.review(
+          await decks.study.record(
             card.id,
-            CardState(
+            [
+              Review(
+                id: decks.study.newReviewId(),
+                cardId: card.id,
+                answer: answer,
+                reviewedAt: at,
+                duration: const Duration(seconds: 10),
+                fuzzFactor: FuzzFactor.draw(FirstDraw()),
+              ),
+            ],
+            (_, _) async => CardState(
               stability: 7,
               difficulty: 5,
               lastReview: at,
               due: at.add(const Duration(days: 7)),
             ),
-            [const Duration(seconds: 10)],
+            at: at,
           );
         }
       });
       await _pump(tester, decks);
 
-      expect(
-        find.text('2 due, 2 new, 11 s a review, 14 s a new card'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Study all'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('0/4'), findsOneWidget);
+      expect(find.text('3 due'), findsOneWidget);
     },
   );
 
@@ -380,8 +393,8 @@ void main() {
     'the count is read again for the new study day once it starts, in an app left open or come back to',
     (tester) async {
       final decks = await _seed(tester);
-      const today = '2 due, 3 new, 11 s a review, 14 s a new card';
-      const tomorrow = '3 due, 3 new, 11 s a review, 14 s a new card';
+      const today = '2 due';
+      const tomorrow = '3 due';
       var now = _now;
       await _pump(tester, decks, clock: () => now);
       expect(find.text(today), findsOneWidget);
@@ -417,7 +430,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.textContaining('4 due'), findsOneWidget);
+      expect(find.text('4 due'), findsOneWidget);
     },
   );
 
@@ -426,145 +439,22 @@ void main() {
   ) async {
     final decks = await _seed(tester);
     final navigator = await _pump(tester, decks);
-    expect(
-      find.text('2 due, 3 new, 11 s a review, 14 s a new card'),
-      findsOneWidget,
-    );
+    expect(find.text('2 due'), findsOneWidget);
 
     navigator.currentState!.push(
       MaterialPageRoute<void>(builder: (_) => const Scaffold()),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() => decks.add(decks.b, 'b new 2'));
+    await tester.runAsync(() => decks.add(decks.b, 'b due 2', due: _now));
     await tester.pumpAndSettle();
     // Control: nothing reads the count while another route covers it.
-    expect(
-      find.text(
-        '2 due, 3 new, 11 s a review, 14 s a new card',
-        skipOffstage: false,
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('2 due', skipOffstage: false), findsOneWidget);
 
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('2 due, 4 new, 11 s a review, 14 s a new card'),
-      findsOneWidget,
-    );
+    expect(find.text('3 due'), findsOneWidget);
   });
-
-  testWidgets(
-    'the count carries the paces of a review and a new card over the study days before today, the user\'s own answers counted with 20 at the default',
-    (tester) async {
-      final decks = _Decks(AppDatabase(NativeDatabase.memory()));
-      addTearDown(decks.db.close);
-      final yesterday = DateTime.utc(2026, 10, 13, 9);
-      final cards = <CardId>[];
-      await tester.runAsync(() async {
-        decks.a = (await decks.cards.createDeck('a')).id;
-        decks.b = (await decks.cards.createDeck('b')).id;
-        await decks.add(decks.a, 'a new');
-        final history = (await decks.cards.createDeck('history')).id;
-        for (var index = 0; index < 20; index++) {
-          await decks.add(history, 'history $index');
-        }
-        cards.addAll([
-          for (final card in await decks.cards.listCards(history)) card.id,
-        ]);
-        // Each card first answered in 6 s two days ago, then reviewed
-        // yesterday in 3 s and again in 1 s, and not due again within the
-        // week; today holds no answer.
-        for (final (index, card) in cards.indexed) {
-          final reviewed = yesterday.add(Duration(minutes: 2 * index));
-          for (final (at, durations) in [
-            (
-              reviewed.subtract(const Duration(days: 1)),
-              [const Duration(seconds: 6)],
-            ),
-            (
-              reviewed,
-              [const Duration(seconds: 3), const Duration(seconds: 1)],
-            ),
-          ]) {
-            await decks.review(
-              card,
-              CardState(
-                stability: 7,
-                difficulty: 5,
-                lastReview: at,
-                due: _now.add(const Duration(days: 7)),
-              ),
-              durations,
-            );
-          }
-        }
-      });
-      await _pump(tester, decks);
-
-      // Twenty answers of 6 s and forty of 2 s, each with 20 of the default's
-      // 10 s: 8 s a first answer, 4.7 a later one, and half the default misses.
-      expect(
-        find.text('0 due, 1 new, 4 s a review, 9 s a new card'),
-        findsOneWidget,
-      );
-
-      // With one review card fewer the default weighs a little more.
-      await tester.runAsync(
-        () => decks.db.customStatement(
-          'DELETE FROM reviews WHERE card_id = ? AND duration_ms <> 6000',
-          [cards[0].value],
-        ),
-      );
-      await _pump(tester, decks);
-
-      expect(
-        find.text('0 due, 1 new, 5 s a review, 9 s a new card'),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets(
-    'with more than three days of reviews due, the count and the session it opens still take the new cards',
-    (tester) async {
-      final decks = await _seed(tester);
-      final navigator = await _pump(tester, decks);
-      expect(
-        find.text('2 due, 3 new, 11 s a review, 14 s a new card'),
-        findsOneWidget,
-      );
-
-      navigator.currentState!.push(
-        MaterialPageRoute<void>(builder: (_) => const Scaffold()),
-      );
-      await tester.pumpAndSettle();
-      // Six more due after 30 days: eight due against a load of 1.2 a day.
-      await tester.runAsync(() async {
-        for (var index = 0; index < 6; index++) {
-          await decks.add(
-            decks.b,
-            'b overdue $index',
-            due: _now.subtract(const Duration(days: 1)),
-            days: 30,
-          );
-        }
-      });
-      navigator.currentState!.pop();
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('8 due, 3 new, 11 s a review, 13 s a new card'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Study all'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('0/11'), findsOneWidget);
-    },
-  );
 
   testWidgets('a count that cannot be read says why', (tester) async {
     final decks = await _seed(tester);
@@ -576,6 +466,5 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Study all'), findsOneWidget);
   });
 }

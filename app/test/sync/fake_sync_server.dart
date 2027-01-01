@@ -55,11 +55,20 @@ class FakeSyncServer implements SyncServer {
   /// Each account's study settings, as `study_settings` holds them.
   final studySettings = <UserId, StudySettingsRow>{};
 
+  /// Each account's picked study time, as `study_time_choices` holds it.
+  final studyTimeChoices = <UserId, StudyTimeChoiceRow>{};
+
+  /// Each account's exam, as `exams` holds it.
+  final exams = <UserId, ExamRow>{};
+
+  /// The accounts the server opened exam mode to.
+  final examOpen = <UserId>{};
+
   /// The study goals by account and day, as `study_goals` holds them.
   final studyGoals = <String, _Stored<StudyGoalRow>>{};
 
   /// The last day some time zone has begun: a later one is left out, as
-  /// `save_study_goals` leaves it out.
+  /// `save_day_goals` leaves it out.
   String lastBegunDay = '9999-12-31';
 
   /// The largest push request the server takes, in bytes of the rows' JSON;
@@ -335,5 +344,49 @@ class FakeSyncServer implements SyncServer {
       studySettings[owner] = row.copyWith(dirty: false);
     }
     await onRequest?.call('pushStudySettings', done: true);
+  }
+
+  @override
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner) async {
+    await _answer('pullStudyTimeChoice');
+    return studyTimeChoices[owner];
+  }
+
+  @override
+  Future<void> pushStudyTimeChoice(UserId owner, StudyTimeChoiceRow row) async {
+    await beforePush?.call('study_time_choices');
+    await _answer('pushStudyTimeChoice');
+    _own(owner);
+    _check('study_time_choices', [row]);
+    final stored = studyTimeChoices[owner];
+    if (stored == null || row.updatedAt.isAfter(stored.updatedAt)) {
+      studyTimeChoices[owner] = row.copyWith(dirty: false);
+    }
+    await onRequest?.call('pushStudyTimeChoice', done: true);
+  }
+
+  @override
+  Future<bool> examModeOpen(UserId owner) async {
+    await _answer('examModeOpen');
+    return examOpen.contains(owner);
+  }
+
+  @override
+  Future<ExamRow?> pullExam(UserId owner) async {
+    await _answer('pullExam');
+    return exams[owner];
+  }
+
+  @override
+  Future<void> pushExam(UserId owner, ExamRow row) async {
+    await beforePush?.call('exams');
+    await _answer('pushExam');
+    _own(owner);
+    _check('exams', [row]);
+    final stored = exams[owner];
+    if (stored == null || row.updatedAt.isAfter(stored.updatedAt)) {
+      exams[owner] = row.copyWith(dirty: false);
+    }
+    await onRequest?.call('pushExam', done: true);
   }
 }

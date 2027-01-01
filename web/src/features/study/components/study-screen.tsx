@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  type MouseEvent,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -19,17 +20,18 @@ import { answerSavedAt } from "../answer-saved";
 import type { Answer, AnswerWrite } from "../answer-write";
 import { engineLoaded, loadEngine } from "../engine";
 import { useCoach } from "../hooks/use-coach";
+import { useKeyboardLast } from "../hooks/use-keyboard-last";
 import { opensElsewhere, useLeave } from "../hooks/use-leave";
 import { shortcut, useStudyKeys } from "../hooks/use-study-keys";
 import { saveAnswer } from "../save-answer";
-import { type SessionPlan, StudySession } from "../session";
+import { type CardsPage, type SessionPlan, StudySession } from "../session";
 import { WriteQueue } from "../write-queue";
 import { AnswerButtons } from "./answer-buttons";
 import { AnswerList } from "./answer-list";
 import { CardDetail } from "./card-detail";
 import { coachedHeight, currentHeight, previousHeight } from "./card-height";
 import { CurrentCard } from "./current-card";
-import { FinishView } from "./finish-view";
+import { EndCard } from "./end-card";
 import { GradedCard } from "./graded-card";
 import { Hint } from "./key-hint";
 import { HoldBack, LeaveConfirm } from "./leave-confirm";
@@ -37,6 +39,11 @@ import { PreviousPlaceholder } from "./previous-placeholder";
 import { ShortcutHelp } from "./shortcut-help";
 import { CoachCaption, CoachDemo, CoachSample, coachHighlight, coachSteps } from "./study-coach";
 import { StudyHeader } from "./study-header";
+
+/** Fewer cards than this queued, the next ones the page was not sent are asked for. */
+const moreBelow = 20;
+
+type NextCards = (held: string[]) => Promise<CardsPage | null>;
 
 /**
  * Whether the page is used by touch: then the screen is the phone's, answered and changed by the
@@ -51,24 +58,27 @@ function touchFirst(): boolean {
  * its front over its back, above the current card, which shows its front alone, with the two
  * answer buttons under them where the page is used by a pointer. A click on the previous card
  * opens it whole; a touch swipe on it, Z or "마지막 응답 바꾸기" changes its answer. On a wide screen this session's answers are
- * listed beside, each a button that changes it. Once no card is left the finished screen takes
- * their place (`FinishView`), its "이어서 학습" leading to [every], a session over every deck. Every action
+ * listed beside, each a button that changes it. Today's goal met, a backlog cleared and no card
+ * left each stop the session with a card in the current one's place (`EndCard`). Cards the page was
+ * not sent come from
+ * [nextCards] before the queue runs out. Every action
  * shows at once; its write runs behind it, and a write that fails is shown with a retry while
  * its answer stays. Each action has a keyboard shortcut, listed by "단축키", and a visible
- * control. Every way out, the close, Esc and the finished screen's "완료", leaves for [back],
- * where the session was opened from. The router keeps the screen while the user is elsewhere and
+ * control. The close, Esc and the end card's "오늘은 여기까지" and "완료" leave for [back], where the
+ * session was opened from; after an answer that page is loaded anew, so it shows the answers given
+ * (ADR 0378). The router keeps the screen while the user is elsewhere and
  * hands it the page's later [plan] on return: the session goes on, unless that plan outdates it or
  * it had no card left to ask.
  */
 export function StudyScreen({
   plan,
   loading,
-  every,
+  nextCards,
   back = "/",
 }: {
   plan: SessionPlan;
   loading: ReactNode;
-  every: string;
+  nextCards: NextCards;
   back?: string;
 }) {
   // The session places its cards through the engine's today's list, a synchronous call, so it
@@ -113,17 +123,17 @@ export function StudyScreen({
     );
   }
   if (engine === "loading") return loading;
-  return <CurrentSession latest={plan} every={every} back={back} />;
+  return <CurrentSession latest={plan} nextCards={nextCards} back={back} />;
 }
 
 /** The session on screen, started again from [latest] once that outdates the plan it opened with. */
 function CurrentSession({
   latest,
-  every,
+  nextCards,
   back,
 }: {
   latest: SessionPlan;
-  every: string;
+  nextCards: NextCards;
   back: string;
 }) {
   const [plan, setPlan] = useState(latest);
@@ -133,7 +143,7 @@ function CurrentSession({
       plan={plan}
       latest={latest}
       adopt={setPlan}
-      every={every}
+      nextCards={nextCards}
       back={back}
     />
   );
@@ -144,32 +154,23 @@ function Session({
   plan,
   latest,
   adopt,
-  every,
+  nextCards,
   back,
 }: {
   plan: SessionPlan;
   latest: SessionPlan;
   adopt: (plan: SessionPlan) => void;
-  every: string;
+  nextCards: NextCards;
   back: string;
 }) {
   const router = useRouter();
   const [session] = useState(() => new StudySession(plan, Date.now, () => v7()));
   const [view, setView] = useState(() => session.view());
-  const [writes] = useState(
-    () =>
-      new WriteQueue(async (write) => {
-        const result = await saveAnswer(write);
-        if (result.saved && result.days) {
-          session.counted(result.days);
-          setView(session.view());
-        }
-        return result;
-      }),
-  );
+  const [writes] = useState(() => new WriteQueue(saveAnswer));
   /** Whether the page is used by touch, read once as the session starts. */
   const [touch] = useState(touchFirst);
   const [helpOpen, setHelpOpen] = useState(false);
+  const keyboard = useKeyboardLast();
   /** Whether the previous card is open whole. */
   const [detailOpen, setDetailOpen] = useState(false);
   const previousButton = useRef<HTMLButtonElement>(null);
@@ -189,7 +190,7 @@ function Session({
    * this very address.
    */
   const leftAt = useRef<number | null>(null);
-  const over = view.kind !== "studying";
+  const over = view.kind === "allSeen" || view.kind === "empty";
   useLayoutEffect(() => {
     readAt.current = latest.startedAt;
   }, [latest]);
@@ -206,6 +207,30 @@ function Session({
     if (saved !== null && saved > latest.startedAt) router.refresh();
     else adopt(latest);
   }, [waiting, session, latest, adopt, router]);
+  const [moreFailed, setMoreFailed] = useState(false);
+  const fetching = useRef(false);
+  useEffect(() => {
+    const { ids, queued, unsent } = session.held();
+    if (moreFailed || fetching.current || unsent === 0 || queued >= moreBelow) return;
+    fetching.current = true;
+    nextCards(ids)
+      .then(
+        (page) => {
+          if (!page) {
+            setMoreFailed(true);
+            return;
+          }
+          session.add(page);
+          setView(session.view());
+        },
+        () => {
+          setMoreFailed(true);
+        },
+      )
+      .finally(() => {
+        fetching.current = false;
+      });
+  }, [view, moreFailed, session, nextCards]);
   /** Applies an action and queues its write. */
   function apply(write: AnswerWrite | null) {
     setView(session.view());
@@ -232,6 +257,14 @@ function Session({
   }
   function leave() {
     closeLink.current?.click();
+  }
+  function goOn() {
+    session.goOn();
+    setView(session.view());
+  }
+  /** Leaves for [leaveTo]: loaded anew after an answer, which a page the router kept does not show. */
+  function close(event: MouseEvent<HTMLAnchorElement>) {
+    exit(event, leaveTo, session.answered ? "load" : "push");
   }
   function closeHelp() {
     setHelpOpen(false);
@@ -261,13 +294,6 @@ function Session({
       if (event.key === "Escape") {
         event.preventDefault();
         closeDetail();
-      }
-      return;
-    }
-    if (view.kind === "complete") {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        leave();
       }
       return;
     }
@@ -304,12 +330,17 @@ function Session({
     };
   }, [session]);
 
+  /** Whether a card says the session stopped, filling the screen under the previous card. */
+  const stopped = view.kind === "reached" || view.kind === "cleared" || view.kind === "allSeen";
   const newest = view.previous.at(-1);
+  /** The one note that ran out, which the screen then leaves for. */
+  const note = view.kind === "allSeen" ? view.note : undefined;
+  const leaveTo = note ? `/decks/${encodeURIComponent(note)}` : back;
   /** The card the previous card's place shows, which a click opens whole. */
   const shown = newest ?? view.earlier;
   const demo = coach === "know" || coach === "dontKnow" ? coach : null;
   // By touch the caption takes the answers' row, so the cards keep their height.
-  const coached = coach !== null && !touch;
+  const coached = view.kind === "studying" && coach !== null && !touch;
   // Keyed by the answers given, so each answer shows the next card as a new one, at rest,
   // rather than easing it in from where a swipe let go.
   const currentCard = view.kind === "studying" && (
@@ -361,34 +392,12 @@ function Session({
       )}
     </>
   );
-  if (view.kind === "complete") {
-    return (
-      <>
-        <FinishView
-          finish={view.finish}
-          saved={status.pending === 0}
-          back={back}
-          every={every}
-          exit={(event, href, replace) => {
-            // Only "이어서 학습" takes this page's place.
-            if (replace && !opensElsewhere(event)) leftAt.current = latest.startedAt;
-            exit(event, href, replace);
-          }}
-          doneLink={closeLink}
-        >
-          {failure}
-        </FinishView>
-        {leaveGuard}
-      </>
-    );
-  }
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-3 px-gutter pb-6">
       <StudyHeader
-        back={back}
-        exit={exit}
+        back={leaveTo}
+        close={close}
         closeLink={closeLink}
-        size={session.size}
         view={view}
         helpButton={helpButton}
         openHelp={() => {
@@ -402,8 +411,8 @@ function Session({
 
       {view.kind === "empty" ? (
         <EmptyState
-          first={plan.cardless}
-          title={plan.cardless ? "아직 카드가 없어요" : "오늘은 학습할 카드가 없어요"}
+          first
+          title="아직 카드가 없어요"
           action={{
             label: "닫기",
             href: back,
@@ -413,17 +422,21 @@ function Session({
           }}
         />
       ) : (
-        <div className="flex flex-wrap items-start justify-center gap-7">
+        <div
+          className={`flex flex-wrap items-start justify-center gap-7 ${stopped ? "flex-1" : ""}`}
+        >
           <section
             aria-label="카드"
-            className="flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5"
+            className={`flex min-w-0 flex-[999_1_520px] flex-col items-center gap-5 ${stopped ? "self-stretch" : ""}`}
           >
             <>
               {/* The previous card's place and the current card, with room under it for what shows
                   of the next one. The place holds the coach's sample in its last step; otherwise the card answered
                   last, or the day's last card from an earlier session, or while studying an
                   outline. */}
-              <div className="mb-5 grid w-full max-w-study grid-cols-1 gap-5">
+              <div
+                className={`grid w-full max-w-study grid-cols-1 gap-5 ${stopped ? "flex-1 grid-rows-[auto_1fr]" : "mb-5"}`}
+              >
                 {/* One row the place's height, so a long card fits its face to it, stepping and
                     scrolling inside its border, rather than growing an auto row the place cuts; one column the place's width,
                     so a long word breaks rather than widening it. */}
@@ -458,33 +471,87 @@ function Session({
                   )}
                 </div>
                 {current}
-              </div>
-              <div className="flex w-full max-w-study flex-col gap-3">
-                {coach && (
-                  <CoachCaption
-                    step={coach}
-                    touch={touch}
-                    onPrevious={() => {
-                      setCoach(coachSteps[coachSteps.indexOf(coach) - 1] ?? coach);
+                {(view.kind === "reached" ||
+                  view.kind === "cleared" ||
+                  view.kind === "allSeen") && (
+                  <EndCard
+                    // The goal's card is one card, with cards left and with none.
+                    key={view.kind === "allSeen" && view.reached ? "reached" : view.kind}
+                    stop={
+                      view.kind !== "allSeen"
+                        ? view.kind
+                        : view.reached
+                          ? "reached"
+                          : note
+                            ? "noteSeen"
+                            : "allSeen"
+                    }
+                    note={note}
+                    left={view.kind !== "allSeen"}
+                    saved={status.pending === 0}
+                    keyboard={keyboard}
+                    goOn={goOn}
+                    enough={(event) => {
+                      if (!opensElsewhere(event)) leftAt.current = latest.startedAt;
+                      close(event);
                     }}
-                    onNext={() => {
-                      setCoach(coachSteps[coachSteps.indexOf(coach) + 1] ?? null);
+                    done={() => {
+                      leave();
                     }}
                   />
                 )}
-                {/* By touch the caption takes the controls' row, as on the phone; with a
-                      pointer the controls stay under it, and its step marks the one it names. */}
-                {!(coach && touch) && (
-                  <AnswerButtons
-                    touch={touch}
-                    highlight={coach}
-                    onAnswer={answer}
-                    onGuide={() => {
-                      setCoach("know");
-                    }}
-                  />
+                {view.kind === "loading" && (
+                  <div
+                    role="status"
+                    className={`flex flex-col items-center justify-center gap-3 rounded-card bg-surface p-5 text-center shadow-row ${currentHeight}`}
+                  >
+                    {moreFailed ? (
+                      <>
+                        <p className="text-dont-know-text">다음 카드를 불러오지 못했어요</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMoreFailed(false);
+                          }}
+                          className={buttonClass("primary")}
+                        >
+                          다시 시도
+                        </button>
+                      </>
+                    ) : (
+                      <p>다음 카드를 불러오고 있어요</p>
+                    )}
+                  </div>
                 )}
               </div>
+              {!stopped && (
+                <div className="flex w-full max-w-study flex-col gap-3">
+                  {coach && view.kind === "studying" && (
+                    <CoachCaption
+                      step={coach}
+                      touch={touch}
+                      onPrevious={() => {
+                        setCoach(coachSteps[coachSteps.indexOf(coach) - 1] ?? coach);
+                      }}
+                      onNext={() => {
+                        setCoach(coachSteps[coachSteps.indexOf(coach) + 1] ?? null);
+                      }}
+                    />
+                  )}
+                  {/* By touch the caption takes the controls' row, as on the phone; with a
+                        pointer the controls stay under it, and its step marks the one it names. */}
+                  {view.kind === "studying" && !(coach && touch) && (
+                    <AnswerButtons
+                      touch={touch}
+                      highlight={coach}
+                      onAnswer={answer}
+                      onGuide={() => {
+                        setCoach("know");
+                      }}
+                    />
+                  )}
+                </div>
+              )}
               {/* Under the cards it acts on, in their column. By touch the previous card's swipe
                   changes it, as on the phone, so the button is left to screen readers; with a
                   pointer the coach's last step shows it before any answer. */}

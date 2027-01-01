@@ -14,6 +14,7 @@ import 'package:knowno/study/src/model.dart';
 import 'package:knowno/study/src/analysis_read.dart';
 import 'package:knowno/study/src/providers.dart';
 import 'package:knowno/study/src/scheduler.dart';
+import 'package:knowno/study/src/study_goals.dart';
 import 'package:knowno/study/src/study_repository.dart';
 import 'package:knowno/study/study.dart' show AnalysisView, Model;
 
@@ -23,6 +24,23 @@ import 'study_storage.dart';
 final _now = DateTime.utc(2026, 10, 15, 9);
 
 class _Scheduler extends Fake implements Scheduler {
+  /// A card is due five days after its last answer.
+  @override
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final at = reviews
+        .map((review) => review.reviewedAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: at,
+      due: at.add(const Duration(days: 5)),
+    );
+  }
+
   @override
   Future<double> retrievability(CardState state, DateTime at) async =>
       state.difficulty / 10;
@@ -246,6 +264,8 @@ void main() {
   testWidgets('the streak ends at a day whose goal was not met', (
     tester,
   ) async {
+    firstGoalDay = DateTime.utc(2026, 10);
+    addTearDown(() => firstGoalDay = shippedGoalDay);
     final seed = (await tester.runAsync(
       () => _seed({
         'a': [

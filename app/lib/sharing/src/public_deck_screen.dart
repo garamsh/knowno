@@ -5,7 +5,6 @@ import '../../design/app_button.dart';
 import '../../design/app_notice.dart';
 import '../../design/bottom_actions.dart';
 import '../../design/app_icon.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_menu.dart';
 import '../../design/app_sheet.dart';
 import '../../design/raised_icon_button.dart';
@@ -84,16 +83,12 @@ class _PublicDeckScreenState extends State<PublicDeckScreen> {
                 AsyncSnapshot(hasData: true, :final data?) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppGroup(
-                      children: [
-                        for (final card in data)
-                          CardBackRow(
-                            front: card.front,
-                            back: card.back,
-                            cells: card.cells,
-                          ),
-                      ],
-                    ),
+                    for (final card in data)
+                      CardBackRow(
+                        front: card.front,
+                        back: card.back,
+                        cells: card.cells,
+                      ),
                     if (deck.cardCount > data.length)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpace.s8),

@@ -156,16 +156,22 @@ void main() {
     expect(_sizeLiterals(sources), isEmpty);
   });
 
-  test('no screen opens a dialog, or a sheet other than the app sheet', () {
+  test('no screen opens a dialog other than the mascot\'s, or a sheet other than the app sheet', () {
     final modal = RegExp(r'\b(AlertDialog|showDialog|showModalBottomSheet)\b');
     final sources = _appSources();
-    // Control: the app sheet opens the platform's sheet, so the expression
-    // finds what it is meant to.
-    expect(modal.hasMatch(sources['lib/design/app_sheet.dart'] ?? ''), isTrue);
+    // Control: these two open the platform's, so the expression finds what it is
+    // meant to.
+    const opens = {
+      'lib/design/app_sheet.dart',
+      'lib/design/mascot_dialog.dart',
+    };
+    for (final path in opens) {
+      expect(modal.hasMatch(sources[path] ?? ''), isTrue, reason: path);
+    }
 
     expect([
       for (final MapEntry(key: path, value: source) in sources.entries)
-        if (path != 'lib/design/app_sheet.dart' && modal.hasMatch(source)) path,
+        if (!opens.contains(path) && modal.hasMatch(source)) path,
     ], isEmpty);
   });
 
@@ -272,12 +278,10 @@ void main() {
     expect(shapes, {
       // One segment of the control in the copy and the report sheet.
       'lib/sharing/src/choices.dart': 1,
-      // Study's notice in the bar's place, a pill on the hero.
-      'lib/study/src/study_screen.dart': 1,
       // A meaning's label field, a text field drawn as its chip.
       'lib/deck/src/editor_group.dart': 1,
       // What study hides, in a card list's row.
-      'lib/deck/src/hatched_box.dart': 1,
+      'lib/deck/src/hidden_box.dart': 1,
       // The 라벨 screen's labels, which become AppChips after #706.
       'lib/deck/src/label_presets_screen.dart': 1,
       // + among small photos, with their corners.
@@ -485,12 +489,9 @@ void main() {
         (colors.onPrimary, colors.primary),
         (colors.onInk, colors.ink),
         (colors.ink, colors.brandTint),
-        // A card list's blank, revealed part and 표 caption on either of the
-        // hatch's two colours (#629).
-        for (final hatch in [colors.hatch, colors.hatchStripe]) ...[
-          (colors.ink, hatch),
-          (colors.ink2, hatch),
-        ],
+        // What study hides, its answer or its hint on the mark (ADR 0370).
+        (colors.ink, colors.hidden),
+        (colors.ink, colors.hiddenBox),
         (colors.onHero, colors.hero),
         (colors.brand, colors.onHero),
         (colors.know, colors.surface),
@@ -581,7 +582,7 @@ const _coverDrawings = 'lib/deck/src/cover_drawings.dart';
 const _iconDrawings = 'lib/design/app_icon_drawings.dart';
 
 /// 홈's scene, which `make brand` writes from `tools/brand/home-scene/`.
-const _sceneDrawings = 'lib/design/home_scene_drawings.dart';
+const _sceneDrawings = 'lib/home/src/home_scene_drawings.dart';
 
 /// 홈's grass, which `make brand` writes from `tools/brand/home-grass/`.
 const _grassDrawings = 'lib/design/home_grass_drawings.dart';

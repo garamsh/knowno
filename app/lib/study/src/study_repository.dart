@@ -33,22 +33,17 @@ class StudyRepository {
   /// waiting for that transaction.
   late final _inWrite = StudyRepository(_db, newId: _newId);
 
-  /// An event after each write to the cards, their states or the reviews,
-  /// whoever writes: a session's answer, an edit or a sync's pull.
+  /// An event after each write to the cards, their states, the reviews, the
+  /// exam or the picked study time, whoever writes: a session's answer, an
+  /// edit or a sync's pull.
   Stream<void> get changes => _db.tableUpdates(
-    TableUpdateQuery.onAllTables([_db.cards, _db.cardMemories, _db.reviews]),
-  );
-
-  /// An event after each write to a row the study day is read from, before the
-  /// write's own future completes.
-  Stream<void> get dayChanges => _db.tableUpdates(
     TableUpdateQuery.onAllTables([
-      _db.decks,
       _db.cards,
       _db.cardMemories,
       _db.reviews,
-      _db.studySettings,
-      _db.scheduleModels,
+      _db.exams,
+      _db.examAccess,
+      _db.studyTimeChoices,
     ]),
   );
 
@@ -230,6 +225,25 @@ class StudyRepository {
     };
   });
 
+  /// Every answer given before [end] to each of [cards] that has one.
+  Future<Map<CardId, List<ReviewRow>>> reviewsBefore(
+    List<CardId> cards,
+    DateTime end,
+  ) => _read(() async {
+    if (cards.isEmpty) return const {};
+    final rows =
+        await (_db.select(_db.reviews)..where(
+              (row) => row.cardId.isIn([for (final card in cards) card.value]),
+            ))
+            .get();
+    final reviews = <CardId, List<ReviewRow>>{};
+    for (final row in rows) {
+      if (!row.reviewedAt.isBefore(end)) continue;
+      (reviews[CardId(row.cardId)] ??= []).add(row);
+    }
+    return reviews;
+  });
+
   /// Every answer given at or after [from] and before [to],
   /// oldest first, each with the time of its card's first answer.
   Future<List<TimedAnswer>> answersBetween(DateTime from, DateTime to) =>
@@ -344,24 +358,34 @@ class StudyRepository {
     return row?.dailyMinutes;
   });
 
-  /// Stores [minutes] as the daily study minutes, edited [at] and left for
-  /// sync to push. A failed write throws [SettingNotSaved].
-  Future<void> setDailyMinutes(int minutes, {required DateTime at}) async {
-    try {
-      await _db
-          .into(_db.studySettings)
-          .insertOnConflictUpdate(
-            StudySettingsRow(
-              id: 0,
-              dailyMinutes: minutes,
-              updatedAt: at,
-              dirty: true,
+  /// The daily study minutes the user picked, on any device; null while none
+  /// was picked. Apart from [dailyMinutes], which older builds set.
+  Future<int?> studyTimeChoice() => _read(() async {
+    final row = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+    return row?.minutes;
+  });
+
+  /// When the daily study time was picked, on any device; null while none was.
+  Future<DateTime?> studyTimeChosenAt() => _read(() async {
+    final row = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+    return row?.updatedAt;
+  });
+
+  /// Stores [minutes] as the picked daily study time, picked [at], for sync to
+  /// push. A failed write throws [StudyStorageFailure].
+  Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
+      _read(
+        () => _db
+            .into(_db.studyTimeChoices)
+            .insertOnConflictUpdate(
+              StudyTimeChoiceRow(
+                id: 0,
+                minutes: minutes,
+                updatedAt: at,
+                dirty: true,
+              ),
             ),
-          );
-    } on Exception catch (cause, stackTrace) {
-      Error.throwWithStackTrace(SettingNotSaved(cause), stackTrace);
-    }
-  }
+      );
 
   /// Settles the study days before the one holding [now] ([settlePastGoals]),
   /// ahead of the day's first answer, which changes what they are counted from.
@@ -386,10 +410,12 @@ class StudyRepository {
     }),
   );
 
-  /// Every study day's stored goal, by its day.
+  /// Every study day's stored goal, by its day. A build before this one may
+  /// have stored a day whose goal is not kept, which is left out.
   Future<Map<String, StudyGoalRow>> goals() => _read(
     () async => {
-      for (final row in await _db.select(_db.studyGoals).get()) row.day: row,
+      for (final row in await _db.select(_db.studyGoals).get())
+        if (keepsGoal(DateTime.parse('${row.day}T00:00:00Z'))) row.day: row,
     },
   );
 
@@ -421,6 +447,85 @@ class StudyRepository {
   });
 
   static const _answerPage = 1000;
+
+  /// An event after each write to what [exam] reads.
+  Stream<void> get examChanges => _db.tableUpdates(
+    TableUpdateQuery.onAllTables([_db.exams, _db.examAccess, _db.decks]),
+  );
+
+  /// The stored exam, null while none was ever saved, and what this device
+  /// knows of the account's access to exam mode.
+  Future<({ExamRow? row, bool openEarly, bool plus})> exam() => _read(() async {
+    final row = await _db.select(_db.exams).getSingleOrNull();
+    final access = await _db.select(_db.examAccess).getSingleOrNull();
+    return (
+      row: row,
+      openEarly: access?.openEarly ?? false,
+      plus: access?.plus ?? false,
+    );
+  });
+
+  /// Those of the notes [decks] that are not deleted.
+  Future<Set<DeckId>> liveDecks(Set<DeckId> decks) => _read(() async {
+    final query = _db.select(_db.decks)
+      ..where(
+        (row) =>
+            row.id.isIn([for (final deck in decks) deck.value]) &
+            row.deletedAt.isNull(),
+      );
+    return {for (final row in await query.get()) DeckId(row.id)};
+  });
+
+  /// The live cards of the notes [decks].
+  Future<List<CardId>> liveCards(Set<DeckId> decks) => _read(() async {
+    final query = _db.select(_db.cards)
+      ..where(
+        (row) =>
+            row.deckId.isIn([for (final deck in decks) deck.value]) &
+            row.deletedAt.isNull(),
+      );
+    return [for (final row in await query.get()) CardId(row.id)];
+  });
+
+  /// Stores the exam on [date], `2027-01-31`, over the notes [decks], or its
+  /// turning off for a null [date], set [at], for sync to push. A failed write
+  /// throws [StudyStorageFailure].
+  Future<void> saveExam(
+    String? date,
+    Set<DeckId> decks, {
+    required DateTime at,
+  }) => _read(
+    () => _db
+        .into(_db.exams)
+        .insertOnConflictUpdate(
+          // A companion, so a null date is written over a stored one.
+          ExamRow(
+            id: 0,
+            examDate: date,
+            deckIds: [for (final deck in decks) deck.value].join(','),
+            updatedAt: at,
+            dirty: true,
+          ).toCompanion(false),
+        ),
+  );
+
+  /// Keeps whether the account's plan is above Free, [plus], unless it is kept
+  /// so already.
+  Future<void> saveExamPlus(bool plus) => _read(
+    () => _db.transaction(() async {
+      final access = await _db.select(_db.examAccess).getSingleOrNull();
+      if ((access?.plus ?? false) == plus) return;
+      await _db
+          .into(_db.examAccess)
+          .insertOnConflictUpdate(
+            ExamAccessRow(
+              id: 0,
+              openEarly: access?.openEarly ?? false,
+              plus: plus,
+            ),
+          );
+    }),
+  );
 
   /// The models the account has run, each since a time.
   Future<List<ScheduleModelRow>> scheduleModels() =>

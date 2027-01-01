@@ -39,8 +39,9 @@ void main() {
     );
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(shownText('Past chat'), 100);
-    await tester.tap(shownText('Past chat'));
+    await tester.tap(shownText('Study'));
+    await tester.pumpAndSettle();
+    await tester.tap(shownText('Past chat with Mallang'));
     await tester.pumpAndSettle();
     expect(shownText('만들었어요'), findsOneWidget);
     expect(shownText('Add 3 cards'), findsOneWidget);
@@ -58,10 +59,11 @@ void main() {
     );
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    // The last row of the screen, past where it would stand.
-    await tester.scrollUntilVisible(shownText('Delete account'), 100);
-    expect(shownText('Past chat'), findsNothing);
-    expect(shownText('Malangi'), findsNothing);
+    await tester.tap(shownText('Study'));
+    await tester.pumpAndSettle();
+    // 학습's other rows are there, and nothing of a conversation.
+    expect(shownText('Labels'), findsOneWidget);
+    expect(shownText('Past chat with Mallang'), findsNothing);
     await home.close();
   });
 }

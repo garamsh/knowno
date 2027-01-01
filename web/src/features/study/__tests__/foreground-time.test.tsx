@@ -12,7 +12,6 @@ import { signedInCookies } from "@/testing/session";
 import { StudyScreen } from "../components/study-screen";
 import { loadEngine } from "../engine";
 import { type SessionPlan, type StudyCard, StudySession } from "../session";
-import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -38,25 +37,18 @@ const plan: SessionPlan = {
   known: [],
   history: {},
   model: "fsrs6",
-  resumed: false,
   earlier: null,
   more: [],
-  extra: [],
+  unsent: 0,
+  unsentDue: 0,
+  target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
   before: {},
-  pace: paceOf([], "fsrs7"),
-  dailyMinutes: 20,
-  goal: null,
+  goalDay: null,
   today: {
     answers: [],
-    studiedMs: 0,
     met: false,
-    streakBefore: 0,
-    weekBefore: [],
-    grassBefore: 0,
-    date: 0,
   },
-  elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-  unfinished: true,
+  elsewhere: 0,
 };
 
 beforeAll(loadEngine);
@@ -134,7 +126,7 @@ describe("the study screen", () => {
   }
 
   it("stops the answer clock while the page is hidden", async () => {
-    render(<StudyScreen every="/study" plan={plan} loading={null} />);
+    render(<StudyScreen nextCards={vi.fn()} plan={plan} loading={null} />);
 
     vi.setSystemTime(start + 2000);
     set("hidden");

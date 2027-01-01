@@ -100,21 +100,21 @@ void main() {
     expect(problemsOf(values), isEmpty);
   });
 
-  test(
-    'the committed dev configuration sells on Android and not yet on iOS',
-    () {
-      final values = jsonDecode(
-        File('config/dev.json').readAsStringSync(),
-      ) as Map<String, Object?>;
+  test('the committed dev configuration sells on iOS and Android with public keys alone', () {
+    final values = jsonDecode(
+      File('config/dev.json').readAsStringSync(),
+    ) as Map<String, Object?>;
 
-      expect(values[AccountConfigKey.revenueCatAppleKey], '');
-      // A public SDK key; a secret one starts with sk_.
-      expect(
-        values[AccountConfigKey.revenueCatGoogleKey],
-        matches(RegExp(r'^goog_\w+$')),
-      );
-    },
-  );
+    // A public SDK key; a secret one starts with sk_.
+    expect(
+      values[AccountConfigKey.revenueCatAppleKey],
+      matches(RegExp(r'^appl_\w+$')),
+    );
+    expect(
+      values[AccountConfigKey.revenueCatGoogleKey],
+      matches(RegExp(r'^goog_\w+$')),
+    );
+  });
 
   group('the store a build buys through', () {
     const keys = {

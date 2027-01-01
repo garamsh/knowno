@@ -5,10 +5,94 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import 'home_scene.dart';
 import 'theme.dart';
 
 part 'home_grass_drawings.dart';
+
+/// How high the ground's crest rises above the sky's foot at its sides.
+const homeHill = 32.0;
+
+/// How far the ground rises above the sky's foot at [x] of a sky [width]
+/// wide: the quadratic curve 홈's scene draws.
+double ridgeAt(double x, double width) =>
+    4 * homeHill * (x / width) * (1 - x / width);
+
+/// What the scene keeps clear of: the boxes of the [KeepClear]s over it.
+/// Notifies when one comes, goes or changes its size.
+class SceneClearance extends ChangeNotifier {
+  final _boxes = <RenderBox>{};
+
+  void _add(RenderBox box) {
+    _boxes.add(box);
+    notifyListeners();
+  }
+
+  void _remove(RenderBox box) {
+    _boxes.remove(box);
+    notifyListeners();
+  }
+
+  void _resized() => notifyListeners();
+
+  /// The boxes as they stand on [scene].
+  List<Rect> on(RenderBox scene) => [
+    for (final box in _boxes)
+      if (box.hasSize)
+        MatrixUtils.transformRect(
+          box.getTransformTo(scene),
+          Offset.zero & box.size,
+        ),
+  ];
+}
+
+/// Words or a control on the sky, which no cloud or tree of the scene given
+/// the same [clearance] is drawn under.
+class KeepClear extends SingleChildRenderObjectWidget {
+  const KeepClear({super.key, required this.clearance, required super.child});
+
+  final SceneClearance clearance;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderKeepClear(clearance);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderKeepClear renderObject) =>
+      renderObject.clearance = clearance;
+}
+
+/// The box of a [KeepClear], which its [SceneClearance] reads.
+class RenderKeepClear extends RenderProxyBox {
+  RenderKeepClear(this._clearance);
+
+  SceneClearance _clearance;
+  set clearance(SceneClearance value) {
+    if (value == _clearance) return;
+    if (attached) {
+      _clearance._remove(this);
+      value._add(this);
+    }
+    _clearance = value;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _clearance._add(this);
+  }
+
+  @override
+  void detach() {
+    _clearance._remove(this);
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _clearance._resized();
+  }
+}
 
 /// How many days a full grass has grown by.
 const fullGrass = 60;
@@ -47,14 +131,14 @@ final class _Item {
   ]);
 
   final _Group group;
-  final _Plant plant;
+  final GrassPlant plant;
   final double x;
   final double y;
   final double scaleX;
   final double scaleY;
   final double at;
-  final _Ink ink;
-  final _Ink? flower;
+  final GrassInk ink;
+  final GrassInk? flower;
 
   /// How large the plant is drawn in a grass [grown] so far, 0 while it is not
   /// there yet: from the first at least [_least] high, or whole where it is
@@ -79,7 +163,9 @@ class _Shape {
   final double? width;
 }
 
-final _shapes = {for (final plant in _Plant.values) plant: _shapesOf(plant)};
+final _shapes = {
+  for (final plant in GrassPlant.values) plant: _shapesOf(plant),
+};
 
 /// The frame's width, and how far apart its days stand.
 const _frame = 400.0;
@@ -215,7 +301,7 @@ Iterable<Rect> _dayBoxes(Rect days) sync* {
 /// The box a full-grown [plant] fills.
 Rect _boxOf(PlacedPlant plant) {
   final (:item, :root, :scale, :flip) = plant;
-  final _Item(plant: _Plant(:box), :scaleX, :scaleY) = _items[item];
+  final _Item(plant: GrassPlant(:box), :scaleX, :scaleY) = _items[item];
   final across = scaleX * scale * (flip ? -1 : 1);
   return Rect.fromLTRB(
     min(box.left * across, box.right * across),
@@ -235,24 +321,24 @@ double _growing(int days, double last, double Function(double grown) of) =>
 /// The colour of [meadow]'s shade in a grass of [days]: from the [ground]'s
 /// own to the meadow's.
 Color _shade(
-  _Ink meadow,
+  GrassInk meadow,
   int days,
   double last,
   Brightness brightness,
   Color ground,
 ) => Color.lerp(
   ground,
-  meadow._of(brightness),
+  meadow.of(brightness),
   _growing(days, last, (grown) => min(1, grown * 1.25)),
 )!;
 
 /// The colour of the hill under the sky in a grass of [days], [last] of the
 /// last of them grown.
 Color hillColor(int days, double last, Brightness brightness, Color ground) =>
-    _shade(_Ink.meadow1, days, last, brightness, ground);
+    _shade(GrassInk.meadow1, days, last, brightness, ground);
 
-extension on _Ink {
-  Color _of(Brightness brightness) => switch (brightness) {
+extension GrassInkIn on GrassInk {
+  Color of(Brightness brightness) => switch (brightness) {
     Brightness.light => light,
     Brightness.dark => dark,
   };
@@ -276,25 +362,37 @@ void paintPlants(
       ..save()
       ..translate(at.dx + root.dx, at.dy + root.dy)
       ..scale(scaleX * size * (flip ? -1 : 1), scaleY * size);
-    for (final _Shape(:path, :role, :width) in _shapes[plant]!) {
-      // The pale grass between the days has no crease.
-      if (role == _Role.line && ink == _Ink.grassSoft) continue;
-      final paint = Paint()
-        ..color = switch (role) {
-          _Role.leaf => ink,
-          _Role.line => _Ink.grassLine,
-          _Role.petal => flower!,
-          _Role.eye => _Ink.flowerY,
-        }._of(brightness);
-      if (width != null) {
-        paint
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round;
-      }
-      canvas.drawPath(path, paint);
-    }
+    paintPlant(canvas, plant, ink, flower, brightness);
     canvas.restore();
+  }
+}
+
+/// Draws [plant] about its root at the origin, its leaves in [ink] and its
+/// petals in [flower].
+void paintPlant(
+  Canvas canvas,
+  GrassPlant plant,
+  GrassInk ink,
+  GrassInk? flower,
+  Brightness brightness,
+) {
+  for (final _Shape(:path, :role, :width) in _shapes[plant]!) {
+    // The pale grass between the days has no crease.
+    if (role == _Role.line && ink == GrassInk.grassSoft) continue;
+    final paint = Paint()
+      ..color = switch (role) {
+        _Role.leaf => ink,
+        _Role.line => GrassInk.grassLine,
+        _Role.petal => flower!,
+        _Role.eye => GrassInk.flowerY,
+      }.of(brightness);
+    if (width != null) {
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round;
+    }
+    canvas.drawPath(path, paint);
   }
 }
 
@@ -512,16 +610,17 @@ class _RenderGrass extends RenderBox {
     final canvas = context.canvas
       ..save()
       ..clipRect(paintBounds.shift(offset));
-    Color shade(_Ink meadow) => _shade(meadow, days, last, brightness, ground);
-    void curve(Path path, _Ink meadow, double y) => canvas
+    Color shade(GrassInk meadow) =>
+        _shade(meadow, days, last, brightness, ground);
+    void curve(Path path, GrassInk meadow, double y) => canvas
       ..save()
       ..translate(offset.dx, offset.dy + y)
       ..scale(size.width / _frame, 1)
       ..drawPath(path, Paint()..color = shade(meadow))
       ..restore();
-    canvas.drawRect(offset & size, Paint()..color = shade(_Ink.meadow1));
-    curve(_meadow2(), _Ink.meadow2, -413);
-    if (week != null) curve(_meadow3(), _Ink.meadow3, week.bottom - 508);
+    canvas.drawRect(offset & size, Paint()..color = shade(GrassInk.meadow1));
+    curve(_meadow2(), GrassInk.meadow2, -413);
+    if (week != null) curve(_meadow3(), GrassInk.meadow3, week.bottom - 508);
     paintPlants(
       canvas,
       offset,

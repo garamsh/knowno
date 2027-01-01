@@ -1,6 +1,6 @@
 # ADR 0339: Draw the answered card flat with a mark of its grade, show the next card's edge, and align a card's text by its lines
 
-> Status: accepted
+> Status: accepted; its web's card heights superseded by ADR-0375
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

@@ -8,6 +8,7 @@ import 'package:knowno/account/src/email_sign_in_screen.dart';
 import 'package:knowno/account/src/sign_in_screen.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/design/word_break.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
 import '../app_fonts.dart';
@@ -362,6 +363,11 @@ void main() {
         await openCodeStep(tester);
 
         expect(shownText('You can ask for a new code in 60 s'), findsOneWidget);
+        expect(
+          find.text(keepWords('You can ask for a new code in 60 s')),
+          findsOneWidget,
+          reason: 'it breaks between words, not inside one',
+        );
         expect(shownText('Send a new code'), findsNothing);
         await tester.pump(const Duration(seconds: 1));
         expect(shownText('You can ask for a new code in 59 s'), findsOneWidget);

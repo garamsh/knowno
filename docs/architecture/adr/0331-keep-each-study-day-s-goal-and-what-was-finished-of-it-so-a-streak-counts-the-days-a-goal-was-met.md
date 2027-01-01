@@ -1,6 +1,6 @@
 # ADR 0331: Keep each study day's goal and what was finished of it, so a streak counts the days a goal was met
 
-> Status: accepted
+> Status: accepted; its goal as the cards of the day's plan, and the later edit's counts standing, superseded by ADR-0366; the day a goal of the daily minutes is kept from superseded by [ADR 0368](0368-store-no-goal-counted-from-the-daily-minutes-so-a-streak-goes-on-counting-the-days-with-an-answer.md)
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

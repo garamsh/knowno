@@ -12,10 +12,18 @@ const USER = "00000000-0000-4000-8000-00000000000b";
 const OTHER = "00000000-0000-4000-8000-00000000000c";
 const FUTURE = "2026-12-10T12:00:00Z";
 const PAST = "2026-11-01T12:00:00Z";
+const NOW = "2026-11-20T12:00:00Z";
 
 const ENV: Record<string, string> = {
   SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
+};
+
+type Kept = {
+  user: string;
+  expires_at: string | null;
+  refunded: boolean;
+  refund_said_at: string | null;
 };
 
 type Fake = {
@@ -34,6 +42,12 @@ type Fake = {
   others?: Record<string, unknown>;
   /** What `/auth/v1/user` answers for the token "session-token": a user, or a status. */
   session?: Record<string, unknown> | number;
+  /** A status `record_store_payments` answers instead of taking the payments. */
+  record?: number;
+  /** A status `record_store_purchase` or `store_purchases` answers instead of a result. */
+  said?: number;
+  /** What events said of each purchase, by order number, kept as the database keeps it. */
+  purchases: Map<string, Kept>;
   /** What `store_sync_begin` answers. */
   allowed?: boolean;
   calls: { url: string; headers: Headers; body: unknown }[];
@@ -60,9 +74,36 @@ const fake = (overrides: Partial<Fake> = {}): Fake => ({
   secrets: { webhook_authorization: AUTHORIZATION, api_key: API_KEY },
   revenuecat: subscriber({ expires_date: FUTURE }),
   apply: "granted",
+  purchases: new Map(),
   calls: [],
   ...overrides,
 });
+
+/** `record_store_purchase`: the later end and the refund said last stand. */
+function keep(state: Fake, said: Record<string, unknown>) {
+  const { order_number, user_ids, expires_at, refunded, said_at } = said as {
+    order_number: string;
+    user_ids: string[];
+    expires_at: string | null;
+    refunded: boolean | null;
+    said_at: string;
+  };
+  const kept = state.purchases.get(order_number) ??
+    {
+      user: user_ids[0]!,
+      expires_at: null,
+      refunded: false,
+      refund_said_at: null,
+    };
+  if ((expires_at ?? "") > (kept.expires_at ?? "")) {
+    kept.expires_at = expires_at;
+  }
+  if (refunded !== null && said_at > (kept.refund_said_at ?? "")) {
+    kept.refunded = refunded;
+    kept.refund_said_at = said_at;
+  }
+  state.purchases.set(order_number, kept);
+}
 
 function respond(
   state: Fake,
@@ -98,6 +139,35 @@ function respond(
       return Response.json({}, { status: state.apply });
     }
     return Response.json(state.apply);
+  }
+  if (/record_store_purchase$|store_purchases$/.test(url) && state.said) {
+    return Response.json({}, { status: state.said });
+  }
+  if (url === `${SUPABASE_URL}/rest/v1/rpc/record_store_purchase`) {
+    keep(state, body as Record<string, unknown>);
+    return new Response(null, { status: 204 });
+  }
+  if (url === `${SUPABASE_URL}/rest/v1/rpc/store_purchases`) {
+    const { user_id, order_numbers } = body as {
+      user_id: string;
+      order_numbers: string[];
+    };
+    return Response.json(
+      [...state.purchases].filter(([number, kept]) =>
+        order_numbers.includes(number) ||
+        kept.user === user_id && (kept.expires_at ?? "") > NOW
+      ).map(([order_number, kept]) => ({
+        order_number,
+        expires_at: kept.expires_at,
+        refunded_at: kept.refunded ? kept.refund_said_at : null,
+      })),
+    );
+  }
+  if (url === `${SUPABASE_URL}/rest/v1/rpc/record_store_payments`) {
+    if (state.record !== undefined) {
+      return Response.json({}, { status: state.record });
+    }
+    return Response.json(1);
   }
   if (url === `https://api.revenuecat.com/v1/subscribers/${USER}`) {
     const read = reads(state).filter((c) => c.url === url).length;
@@ -284,24 +354,6 @@ async function renewsWith(
   return renews;
 }
 
-/** What is applied for `plus` sold by [product] until [expires_date], given [subscriptions]. */
-async function appliedWith(
-  product: string,
-  expires_date: string | null,
-  subscriptions: Record<string, unknown>,
-) {
-  const state = fake({
-    revenuecat: {
-      subscriber: {
-        entitlements: { plus: { product_identifier: product, expires_date } },
-        subscriptions,
-      },
-    },
-  });
-  await call(state);
-  return applied(state);
-}
-
 Deno.test("an entitlement whose subscription is not answered, is granted by RevenueCat or is prepaid does not renew", async () => {
   const bought = { store: "play_store", period_type: "normal" };
   assert.equal(await renewsWith("plus", { plus: bought }), true, "control");
@@ -338,110 +390,22 @@ Deno.test("a Google Play subscription is found by its id, whether the entitlemen
   }
 });
 
-const BOUGHT = "2026-10-20T12:00:00Z";
-const bought = {
-  store: "app_store",
-  period_type: "normal",
-  purchase_date: BOUGHT,
-  expires_date: FUTURE,
-};
-
-Deno.test("a refund ends the plan at the refund, whatever end is still said, in either store", async () => {
-  for (const product of ["app.knowno.plus.yearly", "plus:yearly"]) {
-    const key = product.split(":")[0];
-    for (const said of [FUTURE, null]) {
-      assert.deepEqual(
-        await appliedWith(product, said, {
-          [key]: { ...bought, expires_date: said, refunded_at: PAST },
-        }),
-        [{ plan: "pro", ends_at: iso(PAST), renews: false }],
-        `${product}, ${said}`,
-      );
-    }
-    assert.deepEqual(
-      await appliedWith(product, FUTURE, { [key]: bought }),
-      [{ plan: "pro", ends_at: iso(FUTURE), renews: true }],
-      `control: ${product}, not refunded`,
+Deno.test("an App Store subscription is found by its product id, a month's and a year's", async () => {
+  for (const product of ["app.knowno.plus.monthly", "app.knowno.plus.yearly"]) {
+    const bought = { store: "app_store", period_type: "normal" };
+    assert.equal(
+      await renewsWith(product, { [product]: bought }),
+      true,
+      product,
+    );
+    assert.equal(
+      await renewsWith(product, {
+        [product]: { ...bought, unsubscribe_detected_at: PAST },
+      }),
+      false,
+      `${product}, cancelled`,
     );
   }
-});
-
-Deno.test("a refund in a grace period ends the plan at the refund, and one after the end moves nothing", async () => {
-  const graced = {
-    ...bought,
-    expires_date: BOUGHT,
-    grace_period_expires_date: FUTURE,
-  };
-  const state = fake({
-    revenuecat: subscriber({
-      expires_date: BOUGHT,
-      grace_period_expires_date: FUTURE,
-    }, { ...graced, refunded_at: PAST }),
-  });
-  await call(state);
-  assert.deepEqual(applied(state), [
-    { plan: "pro", ends_at: iso(PAST), renews: false },
-  ]);
-  assert.deepEqual(
-    await appliedWith("plus", PAST, {
-      plus: { ...bought, expires_date: PAST, refunded_at: FUTURE },
-    }),
-    [{ plan: "pro", ends_at: iso(PAST), renews: false }],
-  );
-});
-
-Deno.test("a refund from before the last purchase of the subscription, renewed or bought again, changes nothing", async () => {
-  const again = { ...bought, purchase_date: PAST };
-  assert.deepEqual(
-    await appliedWith("plus", FUTURE, {
-      plus: { ...again, refunded_at: BOUGHT },
-    }),
-    [{ plan: "pro", ends_at: iso(FUTURE), renews: true }],
-  );
-  assert.deepEqual(
-    await appliedWith("plus", FUTURE, {
-      plus: { ...again, refunded_at: PAST },
-    }),
-    [{ plan: "pro", ends_at: iso(PAST), renews: false }],
-    "control: a refund no earlier than the purchase is that purchase's",
-  );
-});
-
-Deno.test("another subscription that runs keeps the plan until its own end while the entitlement names the refunded one", async () => {
-  const YEAR = "2027-11-01T12:00:00Z";
-  const refunded = { ...bought, expires_date: YEAR, refunded_at: PAST };
-  const monthly = { ...bought, purchase_date: PAST };
-  assert.deepEqual(
-    await appliedWith("app.knowno.plus.yearly", YEAR, {
-      "app.knowno.plus.yearly": refunded,
-      "app.knowno.plus.monthly": monthly,
-    }),
-    [{ plan: "pro", ends_at: iso(FUTURE), renews: true }],
-  );
-  assert.deepEqual(
-    await appliedWith("app.knowno.plus.yearly", YEAR, {
-      "app.knowno.plus.yearly": refunded,
-      "app.knowno.plus.monthly": { ...monthly, refunded_at: PAST },
-      plus: { ...bought, expires_date: BOUGHT },
-    }),
-    [{ plan: "pro", ends_at: iso(PAST), renews: false }],
-    "control: one refunded too, and one that ended before the refund",
-  );
-});
-
-Deno.test("an old end read again after a refund does not bring the plan back", async () => {
-  const refunded = subscriber({ expires_date: FUTURE }, {
-    ...bought,
-    refunded_at: PAST,
-  });
-  const state = fake({ revenuecat: refunded, apply: "ended" });
-  for (const type of ["CANCELLATION", "EXPIRATION", "RENEWAL"]) {
-    await call(state, event({ type, expiration_at_ms: Date.parse(FUTURE) }));
-  }
-  assert.deepEqual(
-    applied(state),
-    Array(3).fill({ plan: "pro", ends_at: iso(PAST), renews: false }),
-  );
 });
 
 Deno.test("a grace period moves the end to its own, not renewing there", async () => {
@@ -891,4 +855,570 @@ Deno.test("control: the webhook route is unchanged, taking the Vault value and n
     authorization: "Bearer session-token",
   });
   assert.equal(refused.response.status, 401, "a session is no webhook value");
+});
+
+const BOUGHT = "2026-11-10T12:00:00Z";
+
+/** A subscriber whose App Store subscription was paid for, with what [overrides] says of it. */
+const bought = (overrides: Record<string, unknown> = {}) =>
+  subscriber({ expires_date: FUTURE }, {
+    expires_date: FUTURE,
+    purchase_date: BOUGHT,
+    store: "app_store",
+    store_transaction_id: "1001",
+    is_sandbox: false,
+    ...overrides,
+  });
+
+const records = (state: Fake) =>
+  state.calls.filter((c) => c.url.endsWith("/record_store_payments"));
+
+const payment = {
+  order_number: "1001",
+  store: "app_store",
+  product: "plus_monthly",
+  plan: "pro",
+  paid_at: iso(BOUGHT),
+  expires_at: iso(FUTURE),
+  sandbox: false,
+};
+
+Deno.test("a payment the read tells of is recorded after the plan is applied, with no amount", async () => {
+  const state = fake({ revenuecat: bought() });
+  const { response, logs } = await call(state);
+  assert.equal(response.status, 200);
+  assert.deepEqual(logs, [{
+    outcome: "applied",
+    result: "granted",
+    record: "saved",
+  }]);
+  // One read and the read after the apply: the database makes the two one row.
+  assert.deepEqual(records(state).map((c) => c.body), [{
+    user_id: USER,
+    payments: [payment, payment],
+  }]);
+  assert.ok(
+    state.calls.indexOf(records(state)[0]!) >
+      state.calls.indexOf(applies(state)[0]!),
+  );
+});
+
+Deno.test("an event's amount, and a refund's, are recorded beside the read, and a payment's sets no plan", async () => {
+  const taken = {
+    type: "RENEWAL",
+    transaction_id: "1001",
+    store: "APP_STORE",
+    product_id: "plus_monthly",
+    purchased_at_ms: Date.parse(BOUGHT),
+    expiration_at_ms: Date.parse(FUTURE),
+    price_in_purchased_currency: 4900,
+    currency: "KRW",
+  };
+  const paidState = fake({ revenuecat: bought() });
+  await call(paidState, event(taken));
+  const sent = (state: Fake) =>
+    (records(state)[0]!.body as { payments: unknown[] }).payments.at(-1);
+  assert.deepEqual(sent(paidState), {
+    ...payment,
+    amount: 4900,
+    currency: "KRW",
+  });
+
+  const at = Date.parse("2026-11-12T12:00:00Z");
+  const refundState = fake({
+    revenuecat: bought({ refunded_at: "2026-11-11T12:00:00Z" }),
+  });
+  await call(
+    refundState,
+    event({
+      ...taken,
+      type: "CANCELLATION",
+      price_in_purchased_currency: -4900,
+      event_timestamp_ms: at,
+    }),
+  );
+  assert.deepEqual(sent(refundState), {
+    ...payment,
+    currency: "KRW",
+    refund_seen_at: iso("2026-11-12T12:00:00Z"),
+    refund_amount: 4900,
+  });
+  assert.equal(
+    (records(refundState)[0]!.body as { payments: { refunded_at?: string }[] })
+      .payments[0]!.refunded_at,
+    iso("2026-11-11T12:00:00Z"),
+  );
+  assert.deepEqual(applies(paidState).map((c) => c.body), [{
+    user_id: USER,
+    plan: "pro",
+    ends_at: iso(FUTURE),
+    renews: true,
+  }]);
+});
+
+Deno.test("a granted, a trial and a family's purchase are no payment; a test purchase says it is one", async () => {
+  for (
+    const none of [
+      { store: "promotional" },
+      { period_type: "trial" },
+      { ownership_type: "FAMILY_SHARED" },
+    ]
+  ) {
+    const state = fake({ revenuecat: bought(none) });
+    await call(state);
+    assert.equal(records(state).length, 0);
+  }
+  const state = fake({ revenuecat: bought({ is_sandbox: true }) });
+  await call(state);
+  const [first] = records(state);
+  assert.equal(
+    (first!.body as { payments: { sandbox: boolean }[] }).payments[0]!.sandbox,
+    true,
+  );
+});
+
+Deno.test("a record that fails leaves the plan on, and answers non-200 so the event is sent again", async () => {
+  const state = fake({ revenuecat: bought(), record: 500 });
+  const { response, logs } = await call(state);
+  assert.equal(response.status, 502);
+  assert.equal(applies(state).length, 1);
+  assert.deepEqual(logs, [{
+    outcome: "unavailable",
+    result: "granted",
+    record: "failed",
+  }]);
+});
+
+Deno.test("the sync route answers the applied plan when the record fails, and writes it the next time", async () => {
+  const session = { id: USER, aud: "authenticated", role: "authenticated" };
+  const failing = fake({ revenuecat: bought(), record: 500, session });
+  const options = { path: "/sync", authorization: "Bearer session-token" };
+  const first = await call(failing, {}, options);
+  assert.equal(first.response.status, 200);
+  assert.deepEqual(first.logs, [{
+    outcome: "applied",
+    result: "granted",
+    record: "failed",
+  }]);
+  const state = fake({ revenuecat: bought(), session, apply: "unchanged" });
+  const next = await call(state, {}, options);
+  assert.equal(next.logs[0]!.record, "saved");
+});
+
+Deno.test("a purchase with no date of payment is passed over and said so, and the plan is applied", async () => {
+  const state = fake({ revenuecat: bought({ purchase_date: null }) });
+  const { response, logs } = await call(state);
+  assert.equal(response.status, 200);
+  assert.equal(records(state).length, 0);
+  assert.equal(logs[0]!.record, "unreadable");
+});
+
+Deno.test("an event of a family's, a granted or a trial purchase records no payment", async () => {
+  for (
+    const none of [
+      { is_family_share: true },
+      { store: "PROMOTIONAL" },
+      { period_type: "PROMOTIONAL" },
+      { period_type: "TRIAL" },
+    ]
+  ) {
+    const state = fake();
+    await call(
+      state,
+      event({
+        type: "NON_RENEWING_PURCHASE",
+        transaction_id: "1001",
+        purchased_at_ms: Date.parse(BOUGHT),
+        price_in_purchased_currency: 0,
+        ...none,
+      }),
+    );
+    assert.equal(records(state).length, 0, JSON.stringify(none));
+  }
+});
+
+// A refund (ADR 0359). Each test holds what RevenueCat answers and sends it events in the order they
+// arrive; what is applied last is the plan the user is left on.
+
+const DAY = 24 * 60 * 60 * 1000;
+/** [days] after the first purchase, as RevenueCat's REST API writes a time. */
+const day = (days: number) =>
+  new Date(Date.parse("2026-11-01T12:00:00Z") + days * DAY).toISOString();
+const YEAR = day(365);
+const MONTH = day(30);
+
+type Entry = {
+  key: string;
+  plan?: string;
+  store: "app_store" | "play_store";
+  order: string;
+  from: number;
+  until: string;
+  more?: Record<string, unknown>;
+};
+
+/** A subscriber whose entitlement names the first of [entries], each a product's one purchase. */
+const answers = (...entries: Entry[]) => ({
+  subscriber: {
+    entitlements: {
+      plus: {
+        product_identifier: entries[0]!.key,
+        expires_date: entries[0]!.until,
+      },
+    },
+    subscriptions: Object.fromEntries(entries.map((e) => [e.key, {
+      store: e.store,
+      period_type: "normal",
+      product_plan_identifier: e.plan,
+      store_transaction_id: e.order,
+      purchase_date: day(e.from),
+      expires_date: e.until,
+      refunded_at: null,
+      ...e.more,
+    }])),
+  },
+});
+
+/** An event of [type] that happened [at] days after the first purchase, of the purchase [order]. */
+const said = (
+  type: string,
+  order: string,
+  at: number,
+  more: Record<string, unknown> = {},
+) =>
+  event({
+    type,
+    transaction_id: order,
+    event_timestamp_ms: Date.parse(day(at)),
+    ...more,
+  });
+const taken = (order: string, at: number, until: string) =>
+  said("INITIAL_PURCHASE", order, at, {
+    expiration_at_ms: Date.parse(until),
+    purchased_at_ms: Date.parse(day(at)),
+    price: 3.5,
+  });
+const refund = (order: string, at: number, price = -35) =>
+  said("CANCELLATION", order, at, { cancel_reason: "CUSTOMER_SUPPORT", price });
+
+/** What the last apply of [events], sent in order, leaves. */
+async function leaves(state: Fake, ...events: unknown[]) {
+  for (const body of events) {
+    assert.equal((await call(state, body)).response.status, 200);
+  }
+  return applied(state).at(-1);
+}
+const until = (end: string, renews = true) => ({
+  plan: "pro",
+  ends_at: end,
+  renews,
+});
+
+const STORES: Entry[] = [
+  {
+    key: "app.knowno.plus.yearly",
+    store: "app_store",
+    order: "2000000000000001",
+    from: 0,
+    until: YEAR,
+  },
+  {
+    key: "plus",
+    plan: "yearly",
+    store: "play_store",
+    order: "GPA.1000-0000-0000-00001",
+    from: 0,
+    until: YEAR,
+  },
+];
+
+Deno.test("a refund ends the plan at the refund, whole or partial, in either store, whatever end is still said", async () => {
+  for (const bought of STORES) {
+    for (const price of [-35, -0.5]) {
+      const state = fake({ revenuecat: answers(bought) });
+      assert.deepEqual(
+        await leaves(state, taken(bought.order, 0, YEAR)),
+        until(YEAR),
+        `control: ${bought.store}, before the refund`,
+      );
+      assert.deepEqual(
+        await leaves(state, refund(bought.order, 5, price)),
+        until(day(5), false),
+        `${bought.store}, ${price}`,
+      );
+    }
+  }
+});
+
+Deno.test("a refund is told by its negative price or its reason; any other cancellation is none", async () => {
+  const [bought] = STORES;
+  const ended = async (more: Record<string, unknown>) =>
+    (await leaves(
+      fake({ revenuecat: answers(bought!) }),
+      said("CANCELLATION", bought!.order, 5, more),
+    ))?.ends_at === day(5);
+  assert.equal(await ended({ cancel_reason: "CUSTOMER_SUPPORT" }), true);
+  assert.equal(await ended({ price: -1 }), true);
+  assert.equal(await ended({ price_in_purchased_currency: -1 }), true);
+  for (
+    const reason of ["UNSUBSCRIBE", "BILLING_ERROR", "DEVELOPER_INITIATED"]
+  ) {
+    assert.equal(await ended({ cancel_reason: reason, price: 0 }), false);
+  }
+});
+
+Deno.test("a purchase made right after a refund keeps its plan, though the refund is dated after it", async () => {
+  for (const bought of STORES) {
+    const again = { ...bought, order: `${bought.order}9`, from: 5.1 };
+    const late = { refunded_at: day(6) };
+    const state = fake({
+      revenuecat: answers({ ...again, more: late }),
+    });
+    assert.deepEqual(
+      await leaves(
+        state,
+        taken(bought.order, 0, YEAR),
+        taken(again.order, 5.1, YEAR),
+        refund(bought.order, 6),
+      ),
+      until(YEAR),
+      bought.store,
+    );
+    assert.deepEqual(
+      await leaves(state, refund(again.order, 7)),
+      until(day(7), false),
+      `control: ${bought.store}, the new purchase refunded too`,
+    );
+  }
+});
+
+Deno.test("a refund date no event tells the purchase of ends nothing and stops no renewal", async () => {
+  for (const bought of STORES) {
+    const state = fake({
+      revenuecat: answers({ ...bought, more: { refunded_at: day(5) } }),
+    });
+    assert.deepEqual(
+      await leaves(state, said("EXPIRATION", bought.order, 5)),
+      until(YEAR),
+    );
+  }
+});
+
+Deno.test("a month bought after a refunded year keeps the plan until the month's end, in either store", async () => {
+  const [apple, play] = STORES as [Entry, Entry];
+  const month = day(36);
+  const shown = answers(apple, {
+    ...apple,
+    key: "app.knowno.plus.monthly",
+    order: "2000000000000002",
+    from: 6,
+    until: month,
+  });
+  assert.deepEqual(
+    await leaves(
+      fake({ revenuecat: shown }),
+      refund(apple.order, 5),
+      taken("2000000000000002", 6, month),
+    ),
+    until(month),
+    "each product of the App Store has its own entry",
+  );
+  // Google Play's two plans share the entry `plus`, which shows the purchase ending last.
+  const state = fake({ revenuecat: answers(play) });
+  const other = "GPA.1000-0000-0000-00002";
+  assert.deepEqual(
+    await leaves(state, refund(play.order, 5), taken(other, 6, month)),
+    until(month),
+    "the month the entry does not show",
+  );
+  assert.deepEqual(
+    await leaves(state, refund(other, 7)),
+    until(day(5), false),
+    "control: the month refunded too",
+  );
+});
+
+Deno.test("another subscription the read shows, cancelled or ended early, is taken as read and not as its event said", async () => {
+  const [apple] = STORES as [Entry];
+  const monthly = {
+    ...apple,
+    key: "app.knowno.plus.monthly",
+    order: "2000000000000002",
+    until: MONTH,
+    more: { unsubscribe_detected_at: day(3) },
+  };
+  assert.deepEqual(
+    await leaves(
+      fake({ revenuecat: answers(apple, monthly) }),
+      taken(monthly.order, 0, MONTH),
+      refund(apple.order, 5),
+    ),
+    until(MONTH, false),
+  );
+  assert.deepEqual(
+    await leaves(
+      fake({ revenuecat: answers(apple, { ...monthly, until: day(4) }) }),
+      taken(monthly.order, 0, MONTH),
+      refund(apple.order, 5),
+    ),
+    until(day(5), false),
+  );
+});
+
+Deno.test("a refund of the period before a renewal leaves the renewed one alone", async () => {
+  for (const bought of STORES) {
+    const renewed = { ...bought, order: `${bought.order}..0`, from: 30 };
+    const state = fake({ revenuecat: answers(renewed) });
+    assert.deepEqual(
+      await leaves(
+        state,
+        said("RENEWAL", renewed.order, 30, {
+          expiration_at_ms: Date.parse(YEAR),
+        }),
+        refund(bought.order, 31),
+      ),
+      until(YEAR),
+      bought.store,
+    );
+  }
+});
+
+Deno.test("a renewal after a refund gives the plan back", async () => {
+  const [bought] = STORES as [Entry];
+  const state = fake({
+    revenuecat: answers({ ...bought, until: MONTH }),
+  });
+  assert.deepEqual(
+    await leaves(state, refund(bought.order, 5)),
+    until(day(5), false),
+  );
+  state.revenuecat = answers({ ...bought, order: "77", from: 30 });
+  assert.deepEqual(
+    await leaves(state, said("RENEWAL", "77", 30)),
+    until(YEAR),
+  );
+});
+
+Deno.test("an event that arrives after the refund, late, again or out of order, does not bring the plan back, nor does the sync route", async () => {
+  for (const bought of STORES) {
+    const state = fake({
+      revenuecat: answers(bought),
+      session: { id: USER },
+    });
+    const ended = until(day(5), false);
+    await leaves(state, refund(bought.order, 5));
+    for (
+      const late of [
+        taken(bought.order, 0, YEAR),
+        said("CANCELLATION", bought.order, 4, {
+          cancel_reason: "UNSUBSCRIBE",
+          price: 0,
+        }),
+        said("EXPIRATION", bought.order, 5),
+        refund(bought.order, 5),
+      ]
+    ) {
+      assert.deepEqual(await leaves(state, late), ended, late.event.type);
+    }
+    assert.equal((await sync(state)).response.status, 200);
+    assert.deepEqual(applied(state).at(-1), ended, "the sync route");
+  }
+});
+
+Deno.test("a refund reversed gives the plan back, and the refund arriving again after it does not end it", async () => {
+  const [bought] = STORES as [Entry];
+  const state = fake({ revenuecat: answers(bought) });
+  const reversed = said("REFUND_REVERSED", bought.order, 9, { price: 35 });
+  assert.deepEqual(
+    await leaves(state, refund(bought.order, 5), reversed),
+    until(YEAR),
+  );
+  assert.deepEqual(await leaves(state, refund(bought.order, 5)), until(YEAR));
+  assert.deepEqual(
+    await leaves(state, refund(bought.order, 10)),
+    until(day(10), false),
+    "control: a refund after it",
+  );
+});
+
+Deno.test("a refund in a grace period ends the plan at the refund, and one after the end moves nothing", async () => {
+  const [bought] = STORES as [Entry];
+  const graced = answers({
+    ...bought,
+    until: MONTH,
+    more: { grace_period_expires_date: day(37) },
+  });
+  Object.assign(graced.subscriber.entitlements.plus, {
+    grace_period_expires_date: day(37),
+  });
+  assert.deepEqual(
+    await leaves(fake({ revenuecat: graced }), refund(bought.order, 32)),
+    until(day(32), false),
+  );
+  assert.deepEqual(
+    await leaves(
+      fake({
+        revenuecat: answers({
+          ...bought,
+          until: MONTH,
+          more: { unsubscribe_detected_at: day(3) },
+        }),
+      }),
+      refund(bought.order, 40),
+    ),
+    until(MONTH, false),
+  );
+});
+
+Deno.test("a refund kept while another call reads ends the plan in that call's second read", async () => {
+  const [bought] = STORES as [Entry];
+  const state = fake({ revenuecat: answers(bought), session: { id: USER } });
+  const respondTo = state.calls.push.bind(state.calls);
+  state.calls.push = (...calls) => {
+    if (calls.some((c) => c.url.endsWith("/apply_store_entitlement"))) {
+      state.purchases.set(bought.order, {
+        user: USER,
+        expires_at: YEAR,
+        refunded: true,
+        refund_said_at: day(5),
+      });
+    }
+    return respondTo(...calls);
+  };
+  await sync(state);
+  assert.deepEqual(applied(state), [until(YEAR), until(day(5), false)]);
+});
+
+Deno.test("a refund that cannot be kept, or read back, sets nothing and answers non-200, so the event is sent again", async () => {
+  const [bought] = STORES as [Entry];
+  const state = fake({ revenuecat: answers(bought), said: 500 });
+  const { response } = await call(state, refund(bought.order, 5));
+  assert.equal(response.status, 502);
+  assert.equal(applies(state).length, 0);
+  state.said = undefined;
+  assert.deepEqual(
+    await leaves(state, refund(bought.order, 5)),
+    until(day(5), false),
+  );
+});
+
+Deno.test("the store grant is all that a refund changes: no admin's grant, 스페셜 or gift is called for", async () => {
+  const [bought] = STORES as [Entry];
+  const state = fake({ revenuecat: answers(bought) });
+  await call(state, refund(bought.order, 5));
+  assert.deepEqual(
+    [
+      ...new Set(
+        state.calls.filter((c) => c.url.startsWith(SUPABASE_URL))
+          .map((c) => c.url.split("/").pop()),
+      ),
+    ].sort(),
+    [
+      "apply_store_entitlement",
+      "record_store_payments",
+      "record_store_purchase",
+      "store_purchases",
+      "store_secrets",
+    ],
+  );
 });

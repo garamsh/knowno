@@ -78,3 +78,28 @@ Kept mergeStudySettings(StudySettingsRow? local, StudySettingsRow remote) =>
         )
     ? Kept.local
     : Kept.remote;
+
+/// The exam: the later edit wins, with the same tie rule.
+Kept mergeExam(ExamRow? local, ExamRow remote) =>
+    local != null &&
+        _localIsLater(
+          localUpdatedAt: local.updatedAt,
+          localDirty: local.dirty,
+          remoteUpdatedAt: remote.updatedAt,
+        )
+    ? Kept.local
+    : Kept.remote;
+
+/// The picked study time: the later edit wins, with the same tie rule.
+Kept mergeStudyTimeChoice(
+  StudyTimeChoiceRow? local,
+  StudyTimeChoiceRow remote,
+) =>
+    local != null &&
+        _localIsLater(
+          localUpdatedAt: local.updatedAt,
+          localDirty: local.dirty,
+          remoteUpdatedAt: remote.updatedAt,
+        )
+    ? Kept.local
+    : Kept.remote;

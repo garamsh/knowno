@@ -82,37 +82,50 @@ void main() {
   );
 
   testWidgets(
-    'a screen with a back bar holds the actions in the bar and, under it in order, the title, the search, the body and the primary at the foot',
+    'a screen with a way back holds it, the title and the actions on one row and, under it in order, the search, the body and the primary at the foot',
     (tester) async {
-      await _pump(tester);
+      await _pump(tester, name: 'Tab');
+      final title = find.text('Tab');
 
-      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(AppBar), findsNothing);
+      final back = find.byType(BackButton);
+      final middle = _rect(tester, title).center.dy;
       expect(
-        tester.getSize(find.byType(AppBar)).height,
-        AppButton.barHeight(tester.element(find.byType(AppBar))),
+        _rect(tester, back).center.dy,
+        moreOrLessEquals(middle, epsilon: 1),
       );
-      final bar = _rect(tester, find.byType(AppBar));
-      expect(_rect(tester, add).bottom, lessThanOrEqualTo(bar.bottom));
-      final order = [title, search, row, save].map((f) => _rect(tester, f).top);
+      expect(
+        _rect(tester, add).center.dy,
+        moreOrLessEquals(middle, epsilon: 1),
+      );
+      final header = _rect(tester, find.byType(ScreenHeader));
+      final order = [search, row, save].map((f) => _rect(tester, f).top);
       expect(order.toList()..sort(), order.toList(), reason: 'slot order');
-      expect(_rect(tester, title).top, greaterThanOrEqualTo(bar.bottom));
+      expect(_rect(tester, search).top, greaterThanOrEqualTo(header.bottom));
       expect(_rect(tester, search).height, AppSize.search);
       expect(
         tester.getSemantics(title),
-        matchesSemantics(label: 'Screen title', isHeader: true),
+        matchesSemantics(label: 'Tab', isHeader: true),
       );
     },
   );
 
-  testWidgets('the bar grows to the action\'s line at the largest text size', (
-    tester,
-  ) async {
-    await _pump(tester, scale: 3.12);
+  testWidgets(
+    'a long name takes a second line under the first, the back arrow and the actions level with the first',
+    (tester) async {
+      await _pump(tester, userTitle: true, name: 'Tab');
+      final back = _rect(tester, find.byType(BackButton));
+      final action = _rect(tester, add);
+      final under = _rect(tester, search).top;
 
-    final height = tester.getSize(find.byType(AppBar)).height;
-    expect(height, AppButton.barHeight(tester.element(find.byType(AppBar))));
-    expect(height, greaterThan(kToolbarHeight));
-  });
+      const long = 'Screen title with words enough for a second line';
+      await _pump(tester, userTitle: true, name: long);
+
+      expect(_rect(tester, find.byType(BackButton)), back);
+      expect(_rect(tester, add), action);
+      expect(_rect(tester, search).top, greaterThan(under));
+    },
+  );
 
   testWidgets(
     'every slot sits between the gutters, the actions ending on the right one',
@@ -121,7 +134,6 @@ void main() {
 
       const left = AppSpace.gutter;
       final right = _phone.width - AppSpace.gutter;
-      expect(_rect(tester, title).left, left);
       expect(_rect(tester, search).left, left);
       expect(_rect(tester, search).right, right);
       expect(_rect(tester, row).left, left);
@@ -133,19 +145,20 @@ void main() {
   );
 
   testWidgets(
-    'a top-level screen has no bar: the title and the actions share a line, the actions ending on the right gutter',
+    'a top-level screen has no way back: its title starts on the left gutter, at the height of any other screen\'s',
     (tester) async {
+      await _pump(tester, name: 'Tab');
+      final tab = find.text('Tab');
+      final top = _rect(tester, tab).top;
+      final under = _rect(tester, search).top;
+
       await _pump(tester, topLevel: true, name: 'Tab');
 
-      expect(find.byType(AppBar), findsNothing);
-      final tab = find.text('Tab');
-      expect(
-        _rect(tester, tab).center.dy,
-        moreOrLessEquals(_rect(tester, add).center.dy, epsilon: 1),
-      );
+      expect(find.byType(BackButton), findsNothing);
       expect(_rect(tester, tab).left, AppSpace.gutter);
+      expect(_rect(tester, tab).top, top);
+      expect(_rect(tester, search).top, under);
       expect(_rect(tester, add).right, _phone.width - AppSpace.gutter);
-      expect(_rect(tester, search).left, AppSpace.gutter);
     },
   );
 

@@ -7,6 +7,7 @@ import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/faded_end.dart';
 import '../../design/raised_icon_button.dart';
+import '../../design/side_by_side.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
@@ -119,29 +120,60 @@ class _ImportListViewState extends State<ImportListView> {
 
   final _scroll = ScrollController();
 
-  /// On the first panel of places not read, where several photos stand.
-  final _unreadPanel = GlobalKey();
+  /// On each photo's heading, where several stand.
+  final _headings = <JobPhoto, GlobalKey>{};
+
+  /// The last photo read again that the list was brought to.
+  PhotoReread? _shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = _job.reread;
+    _job.addListener(_followReread);
+  }
 
   @override
   void dispose() {
+    _job.removeListener(_followReread);
     _scroll.dispose();
     super.dispose();
   }
 
-  /// Brings the panel of the photo counted [index] into sight, its group open.
-  Future<void> _showUnread(int index) async {
+  /// Brings the heading of the photo counted [index] to the top, its group
+  /// open, so that what stands under it is seen with its name.
+  Future<void> _showPhotoGroup(int index) async {
     setState(() => _collapsed.remove(index));
     await WidgetsBinding.instance.endOfFrame;
-    // The list builds only what is near, so it is walked down to the panel.
+    if (!mounted) return;
+    if (_list.photoCount <= 1) {
+      _scroll.jumpTo(0);
+      return;
+    }
+    final heading = _headings[_job.listed[index]]!;
+    // The list builds only what is near, so it is walked down to the heading.
+    if (heading.currentContext == null) _scroll.jumpTo(0);
     while (mounted &&
-        _unreadPanel.currentContext == null &&
+        heading.currentContext == null &&
         _scroll.position.extentAfter > 0) {
       _scroll.jumpTo(_scroll.offset + _scroll.position.viewportDimension);
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (_unreadPanel.currentContext case final panel? when panel.mounted) {
-      await Scrollable.ensureVisible(panel);
+    if (heading.currentContext case final found? when found.mounted) {
+      await Scrollable.ensureVisible(found);
     }
+  }
+
+  /// Brings the list to a photo just read again: the panel that asked for it
+  /// may be gone, which would leave its first new card out of sight.
+  void _followReread() {
+    final reread = _job.reread;
+    if (identical(reread, _shown)) return;
+    _shown = reread;
+    if (reread == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showPhotoGroup(_job.listed.indexOf(reread.photo));
+    });
   }
 
   /// The photos, counted from 0, whose panel says something was not read.
@@ -187,8 +219,11 @@ class _ImportListViewState extends State<ImportListView> {
     for (final photo in _job.listed) _job.imageOf(photo),
   ];
 
-  SourceWords get _words =>
-      SourceWords.of(AppLocalizations.of(context), _job.listed);
+  SourceWords get _words => SourceWords.of(
+    AppLocalizations.of(context),
+    _job.listed,
+    among: _job.photos,
+  );
 
   Future<void> _askInWords() async {
     final asked = await showAskSheet(
@@ -257,7 +292,7 @@ class _ImportListViewState extends State<ImportListView> {
 
   /// What of the photo counted [index] was not read, and that it held more
   /// cards than were made.
-  List<Widget> _panelsOf(int index, {Key? unreadKey}) {
+  List<Widget> _panelsOf(int index) {
     final l10n = AppLocalizations.of(context);
     final photo = _job.listed[index];
     final image = _job.imageOf(photo);
@@ -269,8 +304,9 @@ class _ImportListViewState extends State<ImportListView> {
         ),
       if (photo.unread.isNotEmpty && image != null)
         PhotoPanel(
-          key: unreadKey,
-          note: !_job.canReread(photo) && _job.rereadsUsedUp(photo)
+          note: _job.rereadAlready(photo)
+              ? _words.rereadAlready
+              : !_job.canReread(photo) && _job.rereadsUsedUp(photo)
               ? describeRereadUsedUp(l10n, widget.now())
               : null,
           picture: PlacePhoto(
@@ -317,17 +353,23 @@ class _ImportListViewState extends State<ImportListView> {
         picture: PhotoPile(
           images: [for (final photo in _job.failed) _job.imageOf(photo)],
         ),
-        message: SourceWords.of(l10n, _job.failed).notRead(failures.length),
+        message: SourceWords.of(
+          l10n,
+          _job.failed,
+          among: _job.photos,
+        ).noCardsFrom([for (var i = 0; i < failures.length; i++) i]),
         note: switch (describeNoCards(l10n, shared, pdf: _job.pdf)) {
           (final title, _)
               when title == l10n.makingFailedTitle &&
                   isRetryable(shared) &&
                   shared is! NoAnswerInTime =>
             l10n.photoNotCounted,
-          // Nothing on the panel writes a card, so it does not ask for one.
-          _ when shared is NoCardsFound && shared.unread.isNotEmpty =>
-            _job.pdf ? l10n.unreadRetakePdf : l10n.unreadRetake,
-          _ => describePhotoImportFailure(l10n, shared, pdf: _job.pdf),
+          _ => describePhotoImportFailure(
+            l10n,
+            shared,
+            pdf: _job.pdf,
+            writes: false,
+          ),
         },
         actions: [
           if (failures.any(isRetryable))
@@ -557,7 +599,7 @@ class _ImportListViewState extends State<ImportListView> {
         _UnreadLine(
           words: words,
           photos: unread,
-          onTap: () => _showUnread(unread.first),
+          onTap: () => _showPhotoGroup(unread.first),
         ),
       ?_failedPanel,
       if (_list.photoCount <= 1) ...[
@@ -570,27 +612,29 @@ class _ImportListViewState extends State<ImportListView> {
           ),
       ] else
         for (var photo = 0; photo < _list.photoCount; photo++) ...[
-          _PhotoHeader(
-            index: photo,
-            words: words,
-            photos: images,
-            onPhoto: () => _openPhoto(photo),
-            rows: _list
-                .sectionsOf(photo)
-                .fold(0, (count, section) => count + section.rows.length),
-            shared: _list.sharedOf(photo),
-            expanded: !_collapsed.contains(photo),
-            onToggle: () => setState(
-              () => _collapsed.contains(photo)
-                  ? _collapsed.remove(photo)
-                  : _collapsed.add(photo),
+          // The key is inside, since the list gives each child's key to what
+          // wraps it.
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.s8),
+            child: _PhotoHeader(
+              key: _headings.putIfAbsent(_job.listed[photo], GlobalKey.new),
+              index: photo,
+              words: words,
+              photos: images,
+              onPhoto: () => _openPhoto(photo),
+              rows: _list
+                  .sectionsOf(photo)
+                  .fold(0, (count, section) => count + section.rows.length),
+              shared: _list.sharedOf(photo),
+              expanded: !_collapsed.contains(photo),
+              onToggle: () => setState(
+                () => _collapsed.contains(photo)
+                    ? _collapsed.remove(photo)
+                    : _collapsed.add(photo),
+              ),
             ),
           ),
-          const SizedBox(height: AppSpace.s8),
-          ..._panelsOf(
-            photo,
-            unreadKey: photo == unread.firstOrNull ? _unreadPanel : null,
-          ),
+          ..._panelsOf(photo),
           if (!_collapsed.contains(photo))
             for (final section in _list.sectionsOf(photo))
               ..._section(
@@ -627,7 +671,7 @@ class _ImportListViewState extends State<ImportListView> {
 }
 
 /// The one line that says which of several photos have writing not read; a tap
-/// goes to the first's panel.
+/// goes to the first's group.
 class _UnreadLine extends StatelessWidget {
   const _UnreadLine({
     required this.words,
@@ -872,6 +916,7 @@ String _topicOf(AppLocalizations l10n, ImportSection section) =>
 /// count, and a chevron; a tap collapses or expands the photo's sections.
 class _PhotoHeader extends StatelessWidget {
   const _PhotoHeader({
+    super.key,
     required this.index,
     required this.words,
     required this.photos,

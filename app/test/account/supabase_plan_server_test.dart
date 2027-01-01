@@ -26,8 +26,11 @@ Map<String, Object?> _row({
 };
 
 void main() {
-  Future<PlanStanding> read(Object? answer) =>
-      SupabasePlanServer(() async => answer, () async => null).read(_ada);
+  Future<PlanStanding> read(Object? answer) => SupabasePlanServer(
+    () async => answer,
+    () async => null,
+    () async => null,
+  ).read(_ada);
 
   test(
     'the free plan with its photos used and limit is read from the row',
@@ -128,9 +131,57 @@ void main() {
       SupabasePlanServer(
         () async => throw Exception('offline'),
         () async => null,
+        () async => null,
       ).read(_ada),
       throwsA(isA<PlanUnavailable>()),
     );
+  });
+
+  test("what 플러스 lets through is the server plan pro's photos a month and PDF size, each none where the server does not say", () async {
+    Future<PlusLimits> limits(Future<Object?> Function() call) =>
+        SupabasePlanServer(
+          () async => null,
+          () async => null,
+          call,
+        ).plusLimits();
+    Map<String, Object?> row(
+      String plan,
+      int limit, {
+      String period = 'month',
+      int? pdf,
+    }) => {
+      'plan': plan,
+      'photo_limit': limit,
+      'period': period,
+      'pdf_max_mb': ?pdf,
+    };
+    const unknown = (photos: null, pdfMegabytes: null);
+
+    expect(
+      await limits(
+        () async => [row('free', 3, pdf: 10), row('pro', 120, pdf: 30)],
+      ),
+      (photos: 120, pdfMegabytes: 30),
+    );
+    expect(await limits(() async => [row('free', 3), row('pro', 120)]), (
+      photos: 120,
+      pdfMegabytes: null,
+    ), reason: 'a server that does not answer the size yet');
+    expect(await limits(() async => [row('pro', 9, period: 'day', pdf: 30)]), (
+      photos: null,
+      pdfMegabytes: 30,
+    ));
+    for (final answer in [
+      null,
+      <Object?>[],
+      [row('free', 3, pdf: 10)],
+      [
+        {'plan': 'pro'},
+      ],
+    ]) {
+      expect(await limits(() async => answer), unknown, reason: '$answer');
+    }
+    expect(await limits(() async => throw Exception('no function')), unknown);
   });
 
   group('sync', () {
@@ -151,6 +202,7 @@ void main() {
       return SupabasePlanServer(
         () async => [_row()],
         () => functions.invoke(storeSyncFunction),
+        () async => null,
       );
     }
 
@@ -185,6 +237,7 @@ void main() {
       final server = SupabasePlanServer(
         () async => [_row()],
         () async => throw http.ClientException('offline'),
+        () async => null,
       );
 
       await server.sync();

@@ -14,7 +14,7 @@ import { NoMatches } from "./no-matches";
 import { NoteCover } from "./note-cover";
 
 /**
- * A deck as its row shows it: its card count, what a session over it would study now, and how
+ * A deck as its row shows it: its card count, how many it has left to review today, and how
  * many of its cards are mastered (익힘) and being learned (외우는 중) and how much of its cover they
  * paint, unknown while the day cannot be read.
  */
@@ -32,19 +32,22 @@ let opened: { id: string; painted: number } | null = null;
 
 /**
  * The 노트 page, as the phone's 노트 tab draws it (ADR 0165): "노트" with [actions], the "노트 검색"
- * field under it, keeping the decks whose name holds it, ignoring case, while there is any deck; then [notice],
+ * field under it, keeping the decks whose name holds it, ignoring case, while there is any deck; then [notice] and, while there is any deck, [lead],
  * and a row per deck that opens it: its cover, painted as far as its cards are learned (ADR 0325),
- * its name with "공개" when it is published and "오늘 n" when a session over it would study now
+ * its name with "공개" when it is published and "볼 카드 n" while it has cards to review today
  * (ADR 0096), and under it "n장 중 m장 익힘", or while none is mastered and some are studied "n장 중
  * m장 외우는 중", or "0장" for a deck with no card. When the note opened last has come further since,
  * its cover's paint spreads from what it was. With no deck it is `EmptyNotes`, and with none the search keeps, `NoMatches`.
  */
 export function DeckList({
   rows,
+  lead,
   notice,
   actions,
 }: {
   rows: DeckRow[];
+  /** What stands over the notes while there is any. */
+  lead?: ReactNode;
   notice?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -61,6 +64,7 @@ export function DeckList({
   const list = (
     <section aria-label="노트 목록" className="flex flex-1 flex-col gap-3">
       {notice}
+      {rows.length > 0 && lead}
       {rows.length === 0 ? (
         <EmptyNotes />
       ) : shown.length === 0 ? (
@@ -86,7 +90,7 @@ export function DeckList({
               <li key={deck.id}>
                 <Link
                   href={`/decks/${encodeURIComponent(deck.id)}`}
-                  aria-label={`${deck.name}, ${word ? `${word}, ` : ""}${today > 0 ? `오늘 ${String(today)}, ` : ""}${progress.of}${progress.count}${progress.word}`}
+                  aria-label={`${deck.name}, ${word ? `${word}, ` : ""}${today > 0 ? `볼 카드 ${String(today)}, ` : ""}${progress.of}${progress.count}${progress.word}`}
                   onClick={() => {
                     opened = { id: deck.id, painted };
                   }}
@@ -105,7 +109,7 @@ export function DeckList({
                         {word && <Chip>{word}</Chip>}
                         {today > 0 && (
                           <span className="shrink-0 text-caption text-muted">
-                            오늘 <b className="text-body-strong text-accent">{today}</b>
+                            볼 카드 <b className="text-body-strong text-accent">{today}</b>
                           </span>
                         )}
                       </span>

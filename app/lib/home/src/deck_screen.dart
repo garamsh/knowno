@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../account/account.dart';
 import '../../deck/deck.dart';
+import '../../design/app_icon.dart';
 import '../../design/app_menu.dart';
 import '../../design/app_button.dart';
-import '../../design/app_list_row.dart';
 import '../../design/app_search_field.dart';
 import '../../design/app_sheet.dart';
 import '../../design/empty_state.dart';
@@ -16,13 +17,14 @@ import '../../design/word_break.dart';
 import 'above_menu.dart';
 import 'add_card_sheet.dart';
 import 'list_header.dart';
+import 'open_exam.dart';
 import '../../l10n/app_localizations.dart';
 import '../../photo_import/photo_import.dart';
 import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 
-/// A deck's page, above the menu: "+ 카드 추가" and "노트 설정" in the top
-/// bar, the deck's name on its own line under it, then, while the deck holds
+/// A deck's page, above the menu: the deck's name in the top row, with "카드
+/// 추가" and "노트 설정" at its end, then, while the deck holds
 /// a card, the card search, "이 노트 학습", the screen's one primary, and its
 /// cards, each whole, as one group under a pinned row of their count and the
 /// mastered count. A tap opens a card for editing; 노트 설정
@@ -74,6 +76,13 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
     };
     final current = _stored(ref.watch(deckProvider(widget.deck.id)));
     final public = current.visibility.requested;
+    final examOpen = ref.watch(examOpenProvider);
+    // Read before a tap asks them.
+    if (examOpen) {
+      ref.watch(paidPlanProvider);
+      ref.watch(examProvider);
+      ref.watch(cardCountsProvider);
+    }
     final empty = switch (cards) {
       AsyncData(:final value) => value.isEmpty,
       _ => false,
@@ -83,10 +92,17 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       userTitle: true,
       actions: ListHeaderActions(
         label: l10n.newCard,
+        icon: AppGlyph.cardAdd,
         onPressed: _addCard,
         menu: (
           tooltip: l10n.deckActions,
           items: [
+            if (examOpen)
+              MenuItemButton(
+                onPressed: () =>
+                    unawaited(openExam(context, ref, adding: widget.deck.id)),
+                child: AppMenuLabel(l10n.examMode),
+              ),
             MenuItemButton(
               onPressed: _rename,
               child: AppMenuLabel(l10n.rename),
@@ -151,16 +167,10 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
             SliverPadding(
               padding: const EdgeInsets.only(bottom: AppSpace.s16),
               sliver: SliverToBoxAdapter(
-                child: TodayCounter(
-                  decks: DeckSelection(widget.deck.id),
-                  builder: (context, count) => AppButton(
-                    label: switch (count) {
-                      TodayCounted(:final total) => l10n.studyThisDeck(total),
-                      _ => l10n.studyThisDeckPlain,
-                    },
-                    size: AppButtonSize.cta,
-                    onPressed: _study,
-                  ),
+                child: AppButton(
+                  label: l10n.studyThisDeckPlain,
+                  size: AppButtonSize.cta,
+                  onPressed: _study,
                 ),
               ),
             ),
@@ -240,17 +250,18 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
       ),
       SliverPadding(
         padding: const EdgeInsets.only(bottom: AppSpace.s16),
-        sliver: SliverAppGroup(
-          children: [
-            for (final card in rows)
-              CardBackRow(
-                key: ValueKey(card.id),
-                front: card.front,
-                back: card.back,
-                cells: card.cells,
-                onOpen: () => _open(card),
-              ),
-          ],
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final card = rows[index];
+            return CardBackRow(
+              key: ValueKey(card.id),
+              front: card.front,
+              back: card.back,
+              cells: card.cells,
+              onOpen: () => _open(card),
+            );
+          },
         ),
       ),
     ];
@@ -259,13 +270,11 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
   /// Offers the ways to add a card over the menu, and opens the one chosen.
   Future<void> _addCard() async {
     final imports = ref.read(photoImportsProvider);
-    final offer = ref.read(photoLimitOfferProvider);
     unawaited(imports?.readAllowance());
     final way = await showAddCardSheet(
       aboveMenu(context),
       photos: ref.read(photoImportProvider) != null,
       imports: imports,
-      offersPlus: offer != null,
       clock: ref.read(studyClockProvider),
     );
     if (!mounted) return;
@@ -274,8 +283,6 @@ class _DeckScreenState extends ConsumerState<DeckScreen> {
         await _import(photoImportProvider);
       case AddCardWay.pdf:
         await _import(pdfImportProvider);
-      case AddCardWay.plus:
-        await offer?.call(aboveMenu(context));
       case AddCardWay.spreadsheet:
         await importFromSpreadsheet(aboveMenu(context), widget.deck.id);
       case AddCardWay.byHand:
@@ -429,6 +436,16 @@ class _CardListHeader extends StatelessWidget {
                   ),
                 ),
                 if (!found) ...[
+                  TodayCounter(
+                    decks: DeckSelection(deck),
+                    builder: (context, count) => switch (count) {
+                      TodayCounted(:final due) when due > 0 => _Due(
+                        count: '$due',
+                        style: quiet,
+                      ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
                   ProgressCounter(
                     decks: DeckSelection(deck),
                     builder: (context, progress) => Text(
@@ -450,6 +467,39 @@ class _CardListHeader extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "볼 카드 n", its number in the accent.
+class _Due extends StatelessWidget {
+  const _Due({required this.count, required this.style});
+
+  final String count;
+  final TextStyle style;
+
+  static const _mark = '\u{F0000}';
+
+  @override
+  Widget build(BuildContext context) {
+    final [before, after] = AppLocalizations.of(context)
+        .todayCount(_mark)
+        .split(_mark);
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          TextSpan(text: before),
+          TextSpan(
+            text: count,
+            style: TextStyle(
+              color: AppColors.of(context).accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          TextSpan(text: after),
+        ],
       ),
     );
   }

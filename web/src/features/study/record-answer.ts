@@ -14,7 +14,6 @@ import {
 } from "./answer-write";
 import { refreshMemory } from "./card-memories";
 import { keepsToday, keepToday } from "./keep-goals";
-import type { CountedToday } from "./study-days";
 import { type DayGoal, goalRow } from "./study-goals";
 
 /**
@@ -46,7 +45,7 @@ export async function recordAnswer(input: AnswerWrite): Promise<WriteResult> {
   const editedAt = iso(answer.editedAt);
   if (answer.goal) {
     const goalWrite = await supabase
-      .rpc("save_study_goals", { goals: [goalRow(answer.goal, answer.editedAt)] })
+      .rpc("save_day_goals", { goals: [goalRow(answer.goal, answer.editedAt)] })
       .abortSignal(AbortSignal.timeout(requestTimeoutMs));
     if (goalWrite.error) {
       return refuse(classifyFailure(goalWrite.error, goalWrite.status), goalWrite.error.code);
@@ -79,13 +78,11 @@ export async function recordAnswer(input: AnswerWrite): Promise<WriteResult> {
     return refuse(classifyFailure(reviewWrite.error, reviewWrite.status), reviewWrite.error.code);
   }
   await refreshMemory(supabase, userId, answer.cardId);
-  let days: CountedToday | undefined;
   if (answer.dayOver || (!answer.goal && (await keepsToday()))) {
-    const kept = await keepToday();
-    if ("days" in kept) days = kept.days;
-    else console.error(`recordAnswer: today's goal was not kept: ${kept.failure}`);
+    const failure = await keepToday();
+    if (failure) console.error(`recordAnswer: today's goal was not kept: ${failure}`);
   }
-  return { saved: true, savedAt: Date.now(), ...(days && { days }) };
+  return { saved: true, savedAt: Date.now() };
 }
 
 function refuse(failure: ServerFailure, detail: string): WriteResult {

@@ -103,8 +103,8 @@ select results_eq('select * from public.extraction_allowance()',
   $$values (100, 'month', 0, 10, 20, 20, false)$$, 'a Pro user Pro''s');
 select pg_temp.sign_in('a');
 select results_eq('select * from public.extraction_allowance()',
-  $$values (null::integer, 'day', 0, 10, 20, 20, false)$$,
-  'and one with no limit picks as many as Pro');
+  $$values (null::integer, 'day', 0, 10, 20, 20, true)$$,
+  'an admin picks as many as Pro, a PDF too while the terms hold it closed');
 reset role;
 savepoint terms;
 delete from private.photo_terms;

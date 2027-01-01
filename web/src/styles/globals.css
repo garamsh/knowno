@@ -28,8 +28,8 @@
   --color-notice-button: #dce5fd;
   --color-on-notice-button: #2547d0;
   --color-brand-tint: #dce5fd;
-  --color-hatch: #eef3ff;
-  --color-hatch-stripe: #dce5fd;
+  --color-hidden: #dfe8ff;
+  --color-hidden-box: #c1d0fa;
   --color-hero: #2547d0;
   --color-on-hero: #ffffff;
   --color-on-hero-edge: #c9d6fb;
@@ -71,6 +71,13 @@
   --color-today-ring: #cf4434;
   --color-streak-number: #2140c0;
   --color-deck-peach: #ffe3dc;
+  --color-plain: #ffffff;
+  --color-on-plain: #17181a;
+  --color-plain-muted: #63666c;
+  --color-plain-line: #e3e4e6;
+  --color-settings-ground: #f4f4f5;
+  --color-settings-group: #ffffff;
+  --color-settings-chevron: #b4b7bc;
 
   /* Google's button (GoogleButtonStyle in app/lib/account/src/google_button.dart): its guidelines' colours, not the brand's. */
   --color-google-fill: #ffffff;
@@ -82,6 +89,7 @@
   --radius-previous: 28px;
   --radius-row: 22px;
   --radius-group: 28px;
+  --radius-settings-group: 14px;
   --radius-button: 24px;
   --radius-chip: 16px;
   --radius-field: 18px;
@@ -145,6 +153,9 @@
   --text-micro: 13px;
   --text-micro--line-height: 18px;
   --text-micro--font-weight: 400;
+  --text-lead: 17px;
+  --text-lead--line-height: 25px;
+  --text-lead--font-weight: 500;
   --text-offer: 14px;
   --text-offer--line-height: 20px;
   --text-offer--font-weight: 600;
@@ -174,6 +185,20 @@
   --text-card-body: 17px;
   --text-card-body--line-height: 27px;
   --text-card-body--font-weight: 500;
+  /* 설정's own three sizes and the bar's title (AppType.settings*, ADR 0369). */
+  --text-settings-title: 28px;
+  --text-settings-title--line-height: 36px;
+  --text-settings-title--font-weight: 700;
+  --text-settings-bar: 17px;
+  --text-settings-bar--line-height: 24px;
+  --text-settings-bar--font-weight: 600;
+  --text-settings-row: 17px;
+  --text-settings-row--line-height: 24px;
+  --text-settings-row--font-weight: 400;
+  --text-settings-note: 14px;
+  --text-settings-note--line-height: 21px;
+  --text-settings-note--font-weight: 400;
+
   /* Google's button label, GoogleButtonStyle.labelStyle. */
   --text-google: 14px;
   --text-google--line-height: 20px;
@@ -190,6 +215,9 @@
   --spacing-cta: 64px;
   --spacing-button: 64px;
   --spacing-field: 50px;
+  --spacing-settings-row: 54px;
+  --spacing-settings-account: 84px;
+  --spacing-avatar: 50px;
   --spacing-search: 48px;
   --spacing-tap-target: 44px;
   --spacing-cover: 56px;
@@ -421,6 +449,9 @@
   }
 }
 @custom-variant tiny (@media (max-height: 20rem));
+/* A small phone, on which 홈 would put "공부하기" under the tab bar (ADR 0379). A window narrower
+   than any phone is a zoomed one, where 홈 scrolls whatever its spacing and keeps the whole one. */
+@custom-variant low (@media (max-height: 40rem) and (min-width: 320px));
 
 @theme inline {
   --font-sans: var(--font-pretendard), ui-sans-serif, system-ui, sans-serif;
@@ -451,16 +482,6 @@
 }
 @utility text-button {
   font-family: var(--font-display);
-}
-
-/* The card list's one mark for what study hides until the reveal (AppHatch in theme.dart): stripes
-   of hatch-stripe 6 px wide every 12 px across them, running up to the right, over hatch. */
-@utility hatch {
-  background-image: repeating-linear-gradient(
-    135deg,
-    var(--color-hatch) 0 6px,
-    var(--color-hatch-stripe) 6px 12px
-  );
 }
 
 /* A text field's padding, as AppTextField's contentPadding: 16 across, and down the field's
@@ -495,8 +516,8 @@
     --color-notice-button: #4b5a85;
     --color-on-notice-button: #dce8ff;
     --color-brand-tint: #34405f;
-    --color-hatch: #2b3757;
-    --color-hatch-stripe: #354262;
+    --color-hidden: #3a4c7e;
+    --color-hidden-box: #4e66a3;
     --color-hero: #1a2f78;
     --color-on-hero: #ffffff;
     --color-on-hero-edge: #c9d6fb;
@@ -537,6 +558,13 @@
     --color-today-ring: #ff9c8c;
     --color-streak-number: #9cc0ff;
     --color-deck-peach: #4a3330;
+    --color-plain: #121315;
+    --color-on-plain: #f2f3f4;
+    --color-plain-muted: #a4a8af;
+    --color-plain-line: #303338;
+    --color-settings-ground: #121315;
+    --color-settings-group: #1d1f22;
+    --color-settings-chevron: #6c7077;
     --color-google-fill: #131314;
     --color-google-stroke: #8e918f;
     --color-google-label: #e3e3e3;
@@ -565,8 +593,8 @@
   --color-notice-button: #4b5a85;
   --color-on-notice-button: #dce8ff;
   --color-brand-tint: #34405f;
-  --color-hatch: #2b3757;
-  --color-hatch-stripe: #354262;
+  --color-hidden: #3a4c7e;
+  --color-hidden-box: #4e66a3;
   --color-hero: #1a2f78;
   --color-on-hero: #ffffff;
   --color-on-hero-edge: #c9d6fb;
@@ -607,6 +635,13 @@
   --color-today-ring: #ff9c8c;
   --color-streak-number: #9cc0ff;
   --color-deck-peach: #4a3330;
+  --color-plain: #121315;
+  --color-on-plain: #f2f3f4;
+  --color-plain-muted: #a4a8af;
+  --color-plain-line: #303338;
+  --color-settings-ground: #121315;
+  --color-settings-group: #1d1f22;
+  --color-settings-chevron: #6c7077;
   --color-google-fill: #131314;
   --color-google-stroke: #8e918f;
   --color-google-label: #e3e3e3;
@@ -831,35 +866,40 @@
 
 /* Today met as a session finishes (ADR 0351), as the phone draws it: its circle fills for 500 ms,
    its check comes over it for 200 ms with the new count, the grass grows from the day before's for
-   800 ms, and then the lines under them show. Under reduce motion all are as they end. */
+   800 ms, and then the lines under them show. 홈 plays it too, after --met-lead (ADR 0380). Under
+   reduce motion all are as they end. */
 .met-count-before {
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .met-fill {
-    animation: met-fill 500ms ease-in-out;
+    animation: met-fill 500ms ease-in-out var(--met-lead, 0ms) backwards;
   }
   .met-check {
-    animation: met-hidden 200ms linear 500ms backwards;
+    animation: met-hidden 200ms linear calc(500ms + var(--met-lead, 0ms)) backwards;
   }
   .met-line {
-    animation: met-hidden 200ms linear 1500ms backwards;
+    animation: met-hidden 200ms linear calc(1500ms + var(--met-lead, 0ms)) backwards;
   }
   .grass-grows {
-    animation: grass-grows 800ms ease-in-out 700ms backwards;
+    animation: grass-grows 800ms ease-in-out calc(700ms + var(--met-lead, 0ms)) backwards;
   }
   .grass-shade-grows {
-    animation: grass-shade-grows 800ms ease-in-out 700ms backwards;
+    animation: grass-shade-grows 800ms ease-in-out calc(700ms + var(--met-lead, 0ms)) backwards;
   }
   .met-count {
-    animation: met-hidden 500ms step-end;
+    animation: met-hidden 500ms step-end var(--met-lead, 0ms) backwards;
   }
   .met-count-before {
-    animation: met-shown 500ms step-end;
+    animation: met-shown 500ms step-end var(--met-lead, 0ms) backwards;
   }
   .met-name {
-    animation: met-name 500ms step-end;
+    animation: met-name 500ms step-end var(--met-lead, 0ms) backwards;
   }
+}
+/* A served 홈 about to move keeps its streak back until it can draw its start; 3 s at most. */
+[data-goal-hold] [aria-labelledby="streak-title"] {
+  animation: met-hidden 3s step-end;
 }
 @keyframes met-fill {
   from {
@@ -890,4 +930,19 @@
   from {
     color: var(--grass-from);
   }
+}
+
+/* 설정 and the pages it opens (ADR 0369), as the phone's settingsTheme: its own ground and group
+   colours and the neutral text and lines, on the whole page while one is shown. */
+body:has([data-settings]) {
+  background-color: var(--color-settings-ground);
+}
+
+[data-settings] {
+  --color-ground: var(--color-settings-ground);
+  --color-surface: var(--color-settings-group);
+  --color-ink: var(--color-on-plain);
+  --color-ink-2: var(--color-plain-muted);
+  --color-muted: var(--color-plain-muted);
+  --color-hairline: var(--color-plain-line);
 }

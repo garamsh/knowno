@@ -11,7 +11,8 @@ import 'study_days.dart';
 /// "n일 연속", the count in [AppColors.streakNumber], over a circle a day for
 /// the last seven study days, today's last: a day whose goal was met full with
 /// a check, a day partly done filled from below as far as it was done, and any
-/// other empty. Today is filled in [AppColors.todayMark] until it is met. Each
+/// other empty. Today is filled in [AppColors.todayMark] until it is met, and drawn as any
+/// other day while it has nothing to review. Each
 /// is over its weekday, today's "오늘".
 ///
 /// While [meeting], today, met, is drawn on its way there, and the count
@@ -118,9 +119,10 @@ class StreakDays extends StatelessWidget {
                             style: index == last
                                 ? AppType.section.copyWith(
                                     color:
-                                        day.state is DayMet &&
-                                            (meeting == null ||
-                                                meeting.check > 0)
+                                        day.state is DayRest ||
+                                            day.state is DayMet &&
+                                                (meeting == null ||
+                                                    meeting.check > 0)
                                         ? colors.dayText
                                         : colors.todayText,
                                   )
@@ -144,7 +146,8 @@ class StreakDays extends StatelessWidget {
 typedef DayMeeting = ({double share, double check});
 
 /// A day of 홈's streak, drawn on a 28 by 28 frame scaled to its size: full
-/// with a check, or a ringed circle filled from below by its share. While
+/// with a check, or a ringed circle filled from below by its share, with a
+/// short line across it on a day with nothing to review. While
 /// [meeting], a day met is that circle, with the check coming over it.
 @visibleForTesting
 class DayPainter extends CustomPainter {
@@ -164,6 +167,7 @@ class DayPainter extends CustomPainter {
   static const _ring = 2.4;
   static const _inner = _full - _ring / 2;
   static const _check = 3.0;
+  static const _dash = 5.0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -213,14 +217,28 @@ class DayPainter extends CustomPainter {
         Paint()..color = today ? colors.todayMark : colors.dayPart,
       );
     }
+    // A day with nothing to review is drawn as any other, today too: there is
+    // nothing of it left to do.
+    final ring = today && state is! DayRest ? colors.todayRing : colors.dayRing;
     canvas.drawCircle(
       Offset.zero,
       _inner,
       Paint()
-        ..color = today ? colors.todayRing : colors.dayRing
+        ..color = ring
         ..style = PaintingStyle.stroke
         ..strokeWidth = _ring,
     );
+    // A day with nothing to review: not missed, so it is marked apart.
+    if (state is DayRest) {
+      canvas.drawLine(
+        const Offset(-_dash, 0),
+        const Offset(_dash, 0),
+        Paint()
+          ..color = ring
+          ..strokeWidth = _check
+          ..strokeCap = StrokeCap.round,
+      );
+    }
   }
 
   @override

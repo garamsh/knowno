@@ -5,9 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../deck/deck.dart';
 import '../../design/app_notice.dart';
-import 'daily_minutes_sheet.dart';
 import 'study_coach.dart';
-import '../../design/app_chip.dart';
 import '../../design/app_icon.dart';
 import '../../design/empty_state.dart';
 import '../../design/theme.dart';
@@ -17,13 +15,15 @@ import 'autoplay.dart';
 import 'current_card.dart';
 import 'failure.dart';
 import 'failure_message.dart';
-import 'finish_view.dart';
+import 'moment_card.dart';
 import 'providers.dart';
+import 'queue.dart' show studyDateOf, studyDayStart;
 import 'previous_card.dart';
 import 'previous_placeholder.dart';
 import 'rust/api/engine.dart';
 import 'session.dart';
 import 'stop_sound.dart';
+import 'study_rereads.dart';
 import 'study_style.dart';
 
 /// The study coach's steps: answering "Know", answering "Don't know", and
@@ -48,28 +48,26 @@ enum _CoachStep {
   };
 }
 
-/// How long the notice that a session goes on with the day stays.
-const _resumeShown = Duration(seconds: 3);
-
-/// Opens a session over [decks] in a [StudyScreen], after the first-run step
-/// that asks for the daily study minutes while it has not shown
-/// ([askDailyMinutesOnce]), so the session takes the minutes chosen.
-Future<void> openStudy(BuildContext context, DeckSelection decks) async {
-  if (askDailyMinutesOnce(context) case final ask?) {
-    await ask;
-    if (!context.mounted) return;
-  }
-  await Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => StudyScreen(decks: decks)));
+/// Opens a session over [decks] in a [StudyScreen]. True where it was left
+/// from the card saying its one note ran out, so the caller shows that note.
+Future<bool> openStudy(BuildContext context, DeckSelection decks) async {
+  final noteDone = await Navigator.of(context)
+      .push(MaterialPageRoute<bool>(builder: (_) => StudyScreen(decks: decks)));
+  return noteDone ?? false;
 }
 
 /// Studies the cards of [decks] left today in one session, one card at a time,
-/// answered by swiping, below the card answered just before it; then shows what
-/// the session finished ([FinishView]).
+/// answered by swiping, below the card answered just before it, for as long as
+/// the user goes on; leaving goes back to the screen before it, once that shows
+/// the answers given here (ADR 0378).
+///
+/// Reaching the day's goal, finishing a backlog and running out of cards each
+/// say so in the next card's place ([MomentCard]), below the card just
+/// answered, which still takes a change. A goal reached by the last card says
+/// so once, on one card.
 ///
 /// On a device's first session, a coach teaches the swipes on the cards, and
-/// "안내 다시 보기" shows it again. A session that goes on with a day that has
-/// cards done says so for a moment in the progress bar's place.
+/// "안내 다시 보기" shows it again.
 class StudyScreen extends ConsumerStatefulWidget {
   const StudyScreen({super.key, required this.decks});
 
@@ -93,16 +91,17 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
   /// is no longer started on its own.
   var _studied = false;
 
-  /// Whether the session has loaded, after which the notice is not offered
-  /// again.
-  var _loaded = false;
+  /// Whether the session is being left.
+  var _leaving = false;
 
-  /// The notice that the session goes on with the day, while it shows.
-  String? _resume;
-  Timer? _resumeTimer;
+  /// When the next review is due, read once no card is left.
+  Future<DateTime?>? _nextReview;
   late final AppLifecycleListener _lifecycle;
   late ScaffoldMessengerState _messenger;
   late AppLocalizations _l10n;
+
+  /// The places of the two cards.
+  final _places = GlobalKey();
 
   @override
   void initState() {
@@ -152,29 +151,22 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
   @override
   void dispose() {
     stopSound(_providers);
-    _resumeTimer?.cancel();
     _demo.dispose();
     _lifecycle.dispose();
     _session.dispose();
     super.dispose();
   }
 
-  /// Once the session has loaded, says for a moment that it goes on with the
-  /// day where it does; the first time a card is on screen, starts the coach
-  /// unless it has shown on this device, and stores it as shown.
+  /// The first time a card is on screen, starts the coach unless it has shown
+  /// on this device, and stores it as shown. What a session stops to say ends
+  /// the coach.
   void _onSession() {
     final state = _session.state;
-    if (!_loaded && state is! SessionLoading) {
-      _loaded = true;
-      final size = _session.size;
-      if (size.resumed && size.cards > 0) {
-        _resume = _l10n.resumeToast(size.cards, size.minutes);
-        _resumeTimer = Timer(_resumeShown, () {
-          if (mounted) setState(() => _resume = null);
-        });
-      }
+    if (state case SessionStudying(moment: _?) || SessionAllSeen()) {
+      _endCoach();
     }
-    if (!_studied && state is SessionStudying) {
+    if (state is! SessionAllSeen) _nextReview = null;
+    if (!_studied && state is SessionStudying && state.moment == null) {
       _studied = true;
       final storage = ref.read(studyStorageProvider);
       if (storage.getBool(studyCoachShownKey) != true) {
@@ -193,21 +185,20 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     }
   }
 
-  /// Studies what every other note has left today, in this screen's place.
-  Future<void> _goOn() async {
-    final DeckSelection? every;
-    try {
-      // The next session reads its cards after this one's answers are stored.
-      every = await ref.read(deckRepositoryProvider).everyDeck();
-    } on DeckFailure catch (failure) {
-      _messenger.showSnackBar(AppNotice(describeFailure(_l10n, failure)));
-      return;
+  /// Leaves the session for the screen before it. With an answer given, that
+  /// screen reads the day again first, which waits for the answers' writes.
+  Future<void> _leave() async {
+    if (_leaving) return;
+    stopSound(_providers);
+    if (_session.answered) {
+      setState(() => _leaving = true);
+      await rereadStudy(ref.read(studyReadersProvider));
+      if (!mounted) return;
     }
-    if (!mounted || every == null) return;
-    final decks = every;
-    await Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => StudyScreen(decks: decks)),
-    );
+    Navigator.of(context).pop(switch (_session.state) {
+      SessionAllSeen(:final noteOnly) => noteOnly,
+      _ => false,
+    });
   }
 
   void _setCoach(_CoachStep? step) {
@@ -234,28 +225,32 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       listenable: _session,
       builder: (context, _) {
         final state = _session.state;
-        if (state is SessionComplete) {
-          return FinishView(
-            finish: state.finish,
-            onDone: () => Navigator.of(context).pop(),
-            onGoOn: () => unawaited(_goOn()),
-          );
-        }
-        return Scaffold(
-          body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _TopBar(
-                  progress: switch (state) {
-                    SessionStudying(:final progress) => progress,
-                    _ => null,
-                  },
-                  notice: _resume,
-                  onClose: () => Navigator.of(context).maybePop(),
+        return PopScope(
+          // Back with an answer given waits as the other ways out do.
+          canPop: !_session.answered,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) _leave();
+          },
+          // Nothing is opened or answered on a screen being left.
+          child: AbsorbPointer(
+            absorbing: _leaving,
+            child: Scaffold(
+              body: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopBar(
+                      progress: switch (state) {
+                        SessionStudying(:final progress) => progress,
+                        SessionAllSeen(:final progress) => progress,
+                        _ => null,
+                      },
+                      onClose: _leave,
+                    ),
+                    Expanded(child: _body(context, state)),
+                  ],
                 ),
-                Expanded(child: _body(context, state)),
-              ],
+              ),
             ),
           ),
         );
@@ -277,6 +272,22 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       StatesUnreadable(:final failure) => (
         null,
         Center(child: Text(describeStudyFailure(l10n, failure))),
+      ),
+      SessionStudying(:final previous, moment: final moment?) => (
+        previous,
+        moment == SessionMoment.goalReached
+            ? _endCard(context, goal: true, left: true)
+            : _backlogDone(context),
+      ),
+      // A backlog done with no card left says no more than that.
+      SessionAllSeen(:final previous, :final moment, :final noteOnly) => (
+        previous,
+        _endCard(
+          context,
+          goal: moment == SessionMoment.goalReached,
+          left: false,
+          noteOnly: noteOnly,
+        ),
       ),
       SessionStudying(:final current, :final previous) => (
         previous,
@@ -301,7 +312,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
           ),
         ),
       ),
-      SessionEmpty(:final cardless) => (
+      SessionEmpty() => (
         null,
         CustomScrollView(
           slivers: [
@@ -313,18 +324,17 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
                 AppSpace.s24,
               ),
               sliver: SliverEmptyState(
-                first: cardless,
-                title: cardless ? l10n.noCards : l10n.nothingToStudyToday,
+                first: true,
+                title: l10n.noCards,
                 action: (
                   label: l10n.close,
-                  onPressed: () => Navigator.of(context).maybePop(),
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
             ),
           ],
         ),
       ),
-      SessionComplete() => throw StateError('the finished screen shows it'),
     };
     if (previous == null) return current;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -380,10 +390,35 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     // While the coach shows the current card's answers, what is above it
     // steps back.
     final dimmed = _coach == _CoachStep.know || _coach == _CoachStep.dontKnow;
+    // On a small screen a card that stops the session leaves the one above it
+    // room for a line of its word, and the screen scrolls where both do not
+    // fit.
+    final stopped = switch (state) {
+      SessionAllSeen() => true,
+      SessionStudying(:final moment) => moment != null,
+      _ => false,
+    };
+    final keptAbove =
+        stopped &&
+            MediaQuery.sizeOf(context).height < StudyStyle.momentSmallScreen
+        ? MediaQuery.textScalerOf(context).scale(
+                StudyStyle.previousFront.fontSize! *
+                    StudyStyle.previousFront.height!,
+              ) +
+              StudyStyle.cardPadding * 2
+        : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final heights = StudyStyle.cardHeights(constraints.maxHeight);
-        return Padding(
+        // What the two cards' places share.
+        final below =
+            constraints.maxHeight -
+            StudyStyle.topGap -
+            StudyStyle.currentBottomGap -
+            StudyStyle.cardGap;
+        final places = Padding(
+          // Keeps the cards' state as the screen starts or stops scrolling.
+          key: _places,
           padding: const EdgeInsets.fromLTRB(
             StudyStyle.cardMargin,
             StudyStyle.topGap,
@@ -393,21 +428,119 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: heights.previous,
-                child: AnimatedOpacity(
-                  opacity: dimmed ? StudyStyle.coachDim : 1,
-                  duration: StudyStyle.fadeDuration,
-                  child: switcher(above, _rise),
+              // Gives up height where a large text size leaves what is under
+              // it too little.
+              Expanded(
+                // Tight, so that the card above is not measured.
+                child: SizedBox(
+                  height: keptAbove,
+                  child: AnimatedOpacity(
+                    opacity: dimmed ? StudyStyle.coachDim : 1,
+                    duration: StudyStyle.fadeDuration,
+                    child: switcher(above, _rise),
+                  ),
                 ),
               ),
               const SizedBox(height: StudyStyle.cardGap),
-              Expanded(child: switcher(current, _emerge)),
+              // What the session stops to say comes in its own way.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: below - heights.previous,
+                  maxHeight: below,
+                ),
+                child: IntrinsicHeight(
+                  child: switch (state) {
+                    SessionStudying(moment: null) => switcher(current, _emerge),
+                    _ => current,
+                  },
+                ),
+              ),
             ],
+          ),
+        );
+        if (keptAbove == null) return places;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(child: places),
           ),
         );
       },
     );
+  }
+
+  /// A backlog's last review answered, above the guide's row, as the current
+  /// card stands.
+  Widget _backlogDone(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: MomentCard(
+            key: const ValueKey('backlogDone'),
+            title: l10n.backlogDoneTitle,
+            line: l10n.studyMayGoOn,
+            onGoOn: _session.goOn,
+            onDone: _leave,
+          ),
+        ),
+        const SizedBox(height: StudyStyle.guideGap),
+        // Going on brings a card for the coach to show on.
+        _coachCaption() ??
+            GuideButton(
+              onGuide: () {
+                _session.goOn();
+                setState(_startCoach);
+              },
+            ),
+      ],
+    );
+  }
+
+  /// The day's [goal] met, or no card left, in the next card's place and the
+  /// guide's row's. With cards [left] it offers to go on to them; with none it
+  /// says when the next review is. The goal's card is one card, which stays as
+  /// it is changed from the one to the other.
+  Widget _endCard(
+    BuildContext context, {
+    required bool goal,
+    required bool left,
+    bool noteOnly = false,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return FutureBuilder(
+      key: ValueKey(goal ? 'goalReached' : 'allSeen'),
+      future: left ? null : _nextReview ??= _session.nextReview(),
+      builder: (context, next) => MomentCard(
+        mascot: true,
+        title: goal
+            ? l10n.goalReachedTitle
+            : noteOnly
+            ? l10n.allSeenNoteTitle
+            : l10n.allSeenTitle,
+        line: left
+            ? l10n.studyMayGoOn
+            : switch (next.data) {
+                null => null,
+                final day when _isTomorrow(day) => l10n.allSeenTomorrow,
+                final day => l10n.allSeenLater(day),
+              },
+        onGoOn: left ? _session.goOn : null,
+        onDone: _leave,
+      ),
+    );
+  }
+
+  bool _isTomorrow(DateTime day) {
+    final today = studyDateOf(
+      studyDayStart(
+        ref.read(studyClockProvider)(),
+        ref.read(studyZoneProvider),
+      ),
+      ref.read(studyZoneProvider),
+    );
+    return !day.isAfter(today.add(const Duration(days: 1)));
   }
 
   /// The coach's progress through its cycle: held where the card is out under
@@ -460,34 +593,34 @@ Widget _emerge(Widget child, Animation<double> animation) => AnimatedBuilder(
   child: child,
 );
 
-/// The close button, the progress bar, or in its place the [notice] while
-/// it shows, and the count of cards answered.
+/// The close button, the bar filling towards the day's goal, and the count of
+/// cards answered.
 class _TopBar extends StatelessWidget {
-  const _TopBar({
-    required this.progress,
-    required this.notice,
-    required this.onClose,
-  });
+  const _TopBar({required this.progress, required this.onClose});
 
   final SessionProgress? progress;
-  final String? notice;
   final VoidCallback onClose;
 
   /// How far the close button's tap target reaches past its icon.
   static const _closeOverhang =
       (kMinInteractiveDimension - StudyStyle.closeIcon) / 2;
 
-  /// "15/20", the cards done in bold.
+  /// "9 / 23장" towards the goal, then "오늘 31장", the cards done in bold.
   static TextSpan _count(AppLocalizations l10n, SessionProgress progress) {
-    final count = l10n.studyProgress(progress.done, progress.total);
-    final done = '${progress.done}';
+    final count = progress.reached
+        ? l10n.studyToday(progress.finished)
+        : l10n.studyOfGoal(progress.finished, progress.goal);
+    final done = '${progress.finished}';
+    final at = count.indexOf(done);
+    if (at < 0) return TextSpan(text: count);
     return TextSpan(
       children: [
+        TextSpan(text: count.substring(0, at)),
         TextSpan(
           text: done,
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        TextSpan(text: count.substring(done.length)),
+        TextSpan(text: count.substring(at + done.length)),
       ],
     );
   }
@@ -523,26 +656,20 @@ class _TopBar extends StatelessWidget {
                   width: StudyStyle.topBarGap - _TopBar._closeOverhang,
                 ),
                 Expanded(
-                  child: _ResumeNotice(
-                    text: notice,
-                    otherwise: progress == null
-                        ? const SizedBox.shrink()
-                        : LinearProgressIndicator(
-                            value: progress.total == 0
-                                ? 1
-                                : progress.done / progress.total,
-                            minHeight: StudyStyle.progressHeight,
-                            color: colors.accent,
-                            backgroundColor: colors.hairline,
-                            borderRadius: BorderRadius.circular(
-                              StudyStyle.progressHeight,
-                            ),
-                            semanticsLabel: l10n.studyProgressSemantics(
-                              progress.done,
-                              progress.total,
-                            ),
+                  child: progress == null
+                      ? const SizedBox.shrink()
+                      : LinearProgressIndicator(
+                          value: progress.reached
+                              ? 1
+                              : progress.finished / progress.goal,
+                          minHeight: StudyStyle.progressHeight,
+                          color: colors.accent,
+                          backgroundColor: colors.hairline,
+                          borderRadius: BorderRadius.circular(
+                            StudyStyle.progressHeight,
                           ),
-                  ),
+                          semanticsLabel: _count(l10n, progress).toPlainText(),
+                        ),
                 ),
                 if (progress != null) ...[
                   const SizedBox(width: StudyStyle.topBarGap),
@@ -552,33 +679,14 @@ class _TopBar extends StatelessWidget {
                     constraints: BoxConstraints(maxWidth: bar.maxWidth / 2),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: AppSpace.s8,
-                        children: [
-                          ExcludeSemantics(
-                            child: Text.rich(
-                              _count(l10n, progress),
-                              style: AppType.count.copyWith(
-                                color: colors.ink,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
+                      child: ExcludeSemantics(
+                        child: Text.rich(
+                          _count(l10n, progress),
+                          style: AppType.count.copyWith(
+                            color: colors.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
-                          // Cards past the day's plan are counted apart, so the
-                          // day's bar never shrinks as they are taken.
-                          if (progress.extra > 0)
-                            Semantics(
-                              label: l10n.studyExtraSemantics(progress.extra),
-                              excludeSemantics: true,
-                              child: AppChip(
-                                label: l10n.studyExtra(progress.extra),
-                                tone: AppChipTone.brand,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -588,69 +696,6 @@ class _TopBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The notice that the session goes on with the day, [text], on the hero
-/// surface in the top bar's row while it is not null, clear of the cards and
-/// announced to a screen reader as it appears; [otherwise], the progress bar,
-/// in its place. It slides in and out, or fades under reduce motion.
-class _ResumeNotice extends StatelessWidget {
-  const _ResumeNotice({required this.text, required this.otherwise});
-
-  final String? text;
-  final Widget otherwise;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final text = this.text;
-    return AnimatedSwitcher(
-      duration: StudyStyle.settleDuration,
-      switchInCurve: Curves.easeOutCubic,
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: reduceMotion
-            ? child
-            : SlideTransition(
-                position: Tween(
-                  begin: const Offset(0, -0.3),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-      ),
-      child: text == null
-          ? KeyedSubtree(key: const ValueKey('progress'), child: otherwise)
-          : FittedBox(
-              key: ValueKey(text),
-              // One line in the bar's place, however large the text.
-              fit: BoxFit.scaleDown,
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: colors.hero,
-                    shape: const StadiumBorder(),
-                    shadows: StudyStyle.currentShadow(colors),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s16,
-                      vertical: AppSpace.s8,
-                    ),
-                    child: Text(
-                      text,
-                      textAlign: TextAlign.center,
-                      style: AppType.secondary.copyWith(color: colors.onHero),
-                    ),
-                  ),
-                ),
-              ),
-            ),
     );
   }
 }

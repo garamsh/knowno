@@ -5,18 +5,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import type { CardId } from "@/features/decks";
 import { cardRow, deckRow, reviewRow, memoryRow, uuidOf } from "@/testing/library";
-import { testUser } from "@/testing/mocks/handlers";
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
 
 import { loadEngine } from "../engine";
-import { orderQueue } from "../queue";
+import { defaultDailyMinutes, orderQueue } from "../queue";
 import type { Random } from "../random";
 import { readToday } from "../read-today";
 import { dailyNewCards, dailyReviews, paceOf, type StudyDayTotal } from "../study-time";
-import { tomorrowOf } from "../tomorrow";
 import type { Model } from "../waiting-cards";
 import { timeZoneCookie } from "../time-zone";
 import { dayPlanOf, leftOf } from "../today-list";
@@ -56,8 +54,6 @@ type FixtureDay = {
   /** The cards left today, and those with the cards done. */
   left: number;
   total: number;
-  /** The cards the next day is expected to take, and their minutes, after the day's answers. */
-  tomorrow: { cards: number; minutes: number };
 };
 
 type FixtureHistory = {
@@ -144,16 +140,10 @@ describe.each(histories)(
           ),
         );
       }
-      if (day.minutes !== null) {
-        postgrest.studySettings.set(testUser.id, {
-          daily_minutes: day.minutes,
-          updated_at: day.now,
-        });
-      }
-
-      const read = await readToday();
+      const dailyMinutes = day.minutes ?? defaultDailyMinutes;
+      const read = await readToday({ dailyMinutes });
       if (!("today" in read)) throw new Error("the read succeeds");
-      const { load, dailyMinutes, day: studyDay, answers: own } = read.today;
+      const { load, day: studyDay, answers: own } = read.today;
       const cards = day.cards.flatMap(([name, , , deleted], index) =>
         deleted ? [] : [{ id: uuidOf(name) as CardId, name, createdAt: index }],
       );
@@ -174,7 +164,6 @@ describe.each(histories)(
         order: orderQueue(plan.selected, firstDraw).map(({ name }) => name),
         left,
         total: left + plan.done.size,
-        tomorrow: tomorrowOf(read.today, cards.filter(({ id }) => !read.today.states[id]).length),
       }).toEqual({
         due: day.due,
         newCards: day.newCards,
@@ -188,7 +177,6 @@ describe.each(histories)(
         order: day.order,
         left: day.left,
         total: day.total,
-        tomorrow: day.tomorrow,
       });
     });
   },

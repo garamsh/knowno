@@ -26,6 +26,23 @@ final _now = DateTime.utc(2026, 10, 15, 9);
 
 /// Folds nothing and recalls everything, for the 기록 tab's read.
 class _Scheduler extends Fake implements Scheduler {
+  /// A card is due five days after its last answer.
+  @override
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final at = reviews
+        .map((review) => review.reviewedAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: at,
+      due: at.add(const Duration(days: 5)),
+    );
+  }
+
   @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,
@@ -126,7 +143,7 @@ void main() {
           isA<DayPartly>(),
         ],
       );
-      expect(read!.studied, 2);
+      expect(read!.progress.finished, 2);
       expect(week.first.date, DateTime.utc(2026, 10, 9));
       expect(week.last.date, DateTime.utc(2026, 10, 15));
       // 분석 counts the same streak.
@@ -138,11 +155,11 @@ void main() {
   );
 
   testWidgets(
-    "today's goal follows a card deleted after the last answer, and has none "
-    'before the first',
+    "today's goal stands from the first answer, and is met once the cards left "
+    'are deleted',
     (tester) async {
       firstGoalDay = DateTime.utc(2026, 10);
-      addTearDown(() => firstGoalDay = DateTime.utc(2027, 1, 4));
+      addTearDown(() => firstGoalDay = shippedGoalDay);
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       var ids = 0;
@@ -165,6 +182,25 @@ void main() {
           );
           card.add((saved as CardSaved).card.id);
         }
+        // b was answered the day before and is due, so one answer is not the
+        // whole day.
+        final at = _now.subtract(const Duration(days: 1));
+        await study.record(
+          card[1],
+          [
+            Review(
+              id: study.newReviewId(),
+              cardId: card[1],
+              answer: Answer.know,
+              reviewedAt: at,
+              duration: const Duration(seconds: 2),
+              fuzzFactor: FuzzFactor.draw(Random(0)),
+            ),
+          ],
+          (_, _) async =>
+              CardState(stability: 1, difficulty: 5, lastReview: at, due: _now),
+          at: at,
+        );
       });
       Future<List<(String, int, int, bool)>> days() async => [
         for (final row in (await tester.runAsync(
@@ -209,7 +245,7 @@ void main() {
 
       await tester.runAsync(() => cards.deleteCard(card[1]));
       await _settle(tester);
-      expect(await days(), [('2026-10-15', 1, 1, true)]);
+      expect(await days(), [('2026-10-15', 2, 1, true)]);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));

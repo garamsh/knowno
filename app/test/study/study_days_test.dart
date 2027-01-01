@@ -85,6 +85,9 @@ Future<void> _answer(AppDatabase db, DateTime at) => db
     );
 
 void main() {
+  setUp(() => firstGoalDay = DateTime.utc(2025));
+  tearDown(() => firstGoalDay = shippedGoalDay);
+
   final cases = (jsonDecode(
     File('../supabase/fixtures/study-goals/streak.json').readAsStringSync(),
   ) as List).cast<Map<String, Object?>>();
@@ -178,6 +181,23 @@ void main() {
     expect(await readGrassBefore(study, now, offsetAt: _utc), 0);
     await _answer(db, first);
     expect(await readGrassBefore(study, now, offsetAt: _utc), 1);
+  });
+
+  test('a goal an earlier build stored is not read while none is kept, and a '
+      'day with an answer is met', () async {
+    final (:db, :study) = await _device();
+    final now = DateTime.utc(2027, 1, 6, 12);
+    for (final day in [4, 5, 6]) {
+      await _answer(db, DateTime.utc(2027, 1, day, 12));
+    }
+    await db.into(db.studyGoals).insert(_row('2027-01-05', [20, 1, false]));
+    Future<int> streak() async =>
+        streakOf(await readRecentDays(study, now, offsetAt: _utc));
+
+    expect(await streak(), 1);
+    firstGoalDay = DateTime.utc(9999);
+    expect(await streak(), 3);
+    expect(await readGrassBefore(study, now, offsetAt: _utc), 2);
   });
 
   group('the days read back', () {

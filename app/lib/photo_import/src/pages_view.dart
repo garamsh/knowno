@@ -15,7 +15,7 @@ import 'page_pictures.dart';
 
 /// The pages of a PDF, to choose those cards are made of. Once as many are
 /// chosen as the plan takes, the others are dimmed; on a plan of one page at a
-/// time, choosing another takes the place of the one chosen.
+/// time they are not, and pressing another says so.
 class PagesView extends StatelessWidget {
   const PagesView({
     super.key,
@@ -28,7 +28,6 @@ class PagesView extends StatelessWidget {
     required this.onClose,
     required this.onChoose,
     required this.onMake,
-    required this.onLearnPlus,
   });
 
   final OpenPdf pdf;
@@ -51,13 +50,10 @@ class PagesView extends StatelessWidget {
 
   final VoidCallback onClose;
 
-  /// Chooses the page numbered so, or no longer.
+  /// Chooses the page numbered so, or no longer, or says that the plan takes no
+  /// other.
   final ValueChanged<int> onChoose;
   final VoidCallback onMake;
-
-  /// Opens the offer of a plan that takes several pages; null where none is
-  /// made.
-  final VoidCallback? onLearnPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +64,6 @@ class PagesView extends StatelessWidget {
     final full = !single && chosen.length >= most;
     final note = AppType.note.copyWith(color: colors.muted);
     final preparing = this.preparing;
-    final onLearnPlus = this.onLearnPlus;
     final large = MediaQuery.textScalerOf(context).scale(1) >= 2;
     return Scaffold(
       appBar: AppBar(
@@ -167,20 +162,6 @@ class PagesView extends StatelessWidget {
                   style: note,
                 ),
               ),
-            )
-          else if (single && onLearnPlus != null)
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpace.s8,
-              children: [
-                Text(l10n.pagesPlus, style: note),
-                AppButton(
-                  label: l10n.planLearnPlus,
-                  variant: AppButtonVariant.accentText,
-                  onPressed: onLearnPlus,
-                ),
-              ],
             ),
           BottomActions(
             secondary: AppButton(

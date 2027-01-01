@@ -7,8 +7,11 @@ import { leaveThen } from "@/design/use-back-entry";
 
 import type { WriteQueue } from "../write-queue";
 
+/** How a link's page is opened: in this page's history, in its place, or loaded anew. */
+type Opening = "push" | "replace" | "load";
+
 /** Where a leave goes: a link's address, or the entry before this page, as the browser's back. */
-type Destination = { href: string; replace?: boolean } | "previous";
+type Destination = { href: string; opening: Opening } | "previous";
 
 /** Whether a click on a link opens it in another tab or window, so this page stays. */
 export const opensElsewhere = (event: MouseEvent) =>
@@ -36,7 +39,12 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
   function go(to: Destination) {
     leaveThen(() => {
       if (to !== "previous") {
-        if (to.replace) router.replace(to.href);
+        // A load drops the answers still waiting, so with any left the router keeps the page.
+        if (to.opening === "load" && writes.getStatus().pending === 0) {
+          // The browser may keep this page and show it again, from which a leave goes anew.
+          exiting.current = false;
+          window.location.assign(to.href);
+        } else if (to.opening === "replace") router.replace(to.href);
         else router.push(to.href);
         return;
       }
@@ -50,11 +58,13 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
    * A link out of the page while answers wait to be saved or an entry is held: instead of
    * following it, sends them, the failed one again first, then goes to [href], or asks before
    * leaving if one fails again. With none waiting, a click that opens another tab is left to the
-   * browser. With [replace], [href] takes this page's place in the history.
+   * browser. [opening] says how [href] is then opened: "replace" takes this page's place in the
+   * history, and "load" has the server draw it anew, never a page the router kept, whether or not
+   * any answer waits.
    */
-  function exit(event: MouseEvent<HTMLAnchorElement>, href: string, replace = false) {
+  function exit(event: MouseEvent<HTMLAnchorElement>, href: string, opening: Opening = "push") {
     if (writes.getStatus().pending === 0) {
-      if (!holdsBack || opensElsewhere(event)) return;
+      if (opensElsewhere(event) || (!holdsBack && opening !== "load")) return;
     }
     event.preventDefault();
     if (exiting.current) return;
@@ -62,8 +72,8 @@ export function useLeave(writes: WriteQueue, unsaved: boolean) {
     leaveFrom.current = event.currentTarget;
     void writes.flush().then((saved) => {
       if (!saved) exiting.current = false;
-      if (saved) go({ href, replace });
-      else setLeaving({ href, replace });
+      if (saved) go({ href, opening });
+      else setLeaving({ href, opening });
     });
   }
   /**

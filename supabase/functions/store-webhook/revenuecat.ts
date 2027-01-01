@@ -1,8 +1,11 @@
 /**
  * What RevenueCat says a user is entitled to now: `GET /v1/subscribers/{app_user_id}` with the
- * secret API key (ADR 0241). An event is only a trigger; the plan comes from this read, so a
- * replayed, duplicated or out-of-order event cannot leave a wrong one.
+ * secret API key (ADR 0241). The plan comes from this read and from what every event so far said of a
+ * refund (ADR 0359), so a replayed, duplicated or out-of-order event cannot leave a wrong one.
  */
+
+import { orderNumber } from "./payments.ts";
+import type { Purchase } from "./purchases.ts";
 
 const API = "https://api.revenuecat.com/v1/subscribers/";
 
@@ -67,18 +70,6 @@ function subscriptionOf(
   return isRecord(found) ? found : null;
 }
 
-/**
- * When the last purchase of [subscription] was refunded, or null. A refund from before that purchase
- * is an earlier one's: RevenueCat does not document whether a later purchase clears it.
- */
-function refundOf(subscription: Record<string, unknown>): number | null {
-  const refunded = date(subscription, "refunded_at");
-  const bought = date(subscription, "purchase_date");
-  return refunded !== null && bought !== null && refunded < bought
-    ? null
-    : refunded;
-}
-
 /** The later of [source]'s expiry and its grace period; null for no expiry, a purchase with no end. */
 function endOf(source: Record<string, unknown>): number | null {
   const expires = date(source, "expires_date");
@@ -86,12 +77,14 @@ function endOf(source: Record<string, unknown>): number | null {
   return expires === null ? null : Math.max(expires, grace ?? expires);
 }
 
-/** Whether the store is to charge for [subscription] again: a granted or a prepaid one is not. */
+/**
+ * Whether the store is to charge for [subscription] again: a granted or a prepaid one is not. Its
+ * `refunded_at` says nothing of it, since a purchase made before this one may be the refunded one.
+ */
 function renewing(subscription: Record<string, unknown>): boolean {
   const says = (key: string, value: string) =>
     String(subscription[key]).toLowerCase() === value;
   return !says("store", "promotional") && !says("period_type", "prepaid") &&
-    refundOf(subscription) === null &&
     NOT_RENEWING.every((key) => date(subscription, key) === null);
 }
 
@@ -112,32 +105,54 @@ const periodOf = (
 };
 
 /**
- * What is left once the subscription an entitlement names was refunded at [refund]: the subscription
- * among [subscriptions] that ends last, bought beside it or after it, or else the refund itself.
+ * What is left once the purchase an entitlement names was refunded at [refund]: the one among the
+ * others that ends last, or else the refund itself. The others are [subscriptions] and, since Google
+ * Play's plans of one product share an entry that shows only the purchase ending last, the
+ * [purchases] events told of that none of them shows. Whether such a one is cancelled is not known, so
+ * it is taken to renew, which ends no paid plan early.
  */
-function afterRefund(refund: number, subscriptions: unknown): Period {
-  let left = { end: refund, renews: false };
-  for (
-    const other of Object.values(isRecord(subscriptions) ? subscriptions : {})
-  ) {
-    if (!isRecord(other) || refundOf(other) !== null) continue;
-    const { end, renews } = periodOf(other, other);
+function afterRefund(
+  refund: number,
+  subscriptions: readonly Record<string, unknown>[],
+  purchases: readonly Purchase[],
+): Period {
+  const refunded = new Set(
+    purchases.filter((p) => p.refundedAt !== null).map((p) => p.orderNumber),
+  );
+  const shown = new Set(subscriptions.map(numberOf));
+  const others: Period[] = [
+    ...subscriptions
+      .filter((s) => !refunded.has(numberOf(s) ?? ""))
+      .map((s) => periodOf(s, s)),
+    ...purchases
+      .filter((p) => p.refundedAt === null && !shown.has(p.orderNumber))
+      .map((p) => ({ end: p.expiresAt, renews: true })),
+  ];
+  let left: Period & { end: number } = { end: refund, renews: false };
+  for (const { end, renews } of others) {
     if (end !== null && end > left.end) left = { end, renews };
   }
   return left;
 }
 
+/** The order number of the purchase [subscription] shows. */
+const numberOf = (subscription: Record<string, unknown>) =>
+  orderNumber(subscription.store_transaction_id);
+
 /**
  * The entitlement `plus` of [appUserId] with its end, the later of `expires_date` and
- * `grace_period_expires_date`, or what [afterRefund] leaves where it was refunded before that. It
- * renews while it has an end, is not in a grace period and its subscription is answered and
- * [renewing]. Throws [RevenueCatError] when RevenueCat cannot be reached or does not answer 200 with
- * the shape; the key is in no message.
+ * `grace_period_expires_date`, or what [afterRefund] leaves where [told], which answers what events
+ * said of the order numbers it is given and of the user's others, says that its purchase was refunded
+ * before that. It renews while it has an end, is not in a grace period and its subscription is
+ * answered and [renewing]. Throws [RevenueCatError] when RevenueCat cannot be reached or does not
+ * answer 200 with the shape; the key is in no message.
  */
 export async function read(
   appUserId: string,
   apiKey: string,
   fetchImpl: typeof fetch,
+  told: (orderNumbers: readonly string[]) => Promise<readonly Purchase[]>,
+  seen: (subscriptions: unknown) => void = () => {},
 ): Promise<Entitlement> {
   const response = await fetchImpl(API + encodeURIComponent(appUserId), {
     headers: {
@@ -155,6 +170,8 @@ export async function read(
   if (!isRecord(body) || !isRecord(body.subscriber)) {
     throw new RevenueCatError("RevenueCat answered no subscriber");
   }
+  // Before the entitlements are judged: a payment is kept whatever they say (ADR 0365).
+  seen(body.subscriber.subscriptions);
   const entitlements = body.subscriber.entitlements;
   if (!isRecord(entitlements)) {
     throw new RevenueCatError("RevenueCat answered no entitlements");
@@ -169,13 +186,20 @@ export async function read(
     subscriptions,
     entitlement.product_identifier,
   );
-  const refund = subscription === null ? null : refundOf(subscription);
   const said = periodOf(entitlement, subscription);
+  const shown = Object.values(isRecord(subscriptions) ? subscriptions : {})
+    .filter(isRecord);
+  const numbers = shown.map(numberOf).filter((n) => n !== undefined);
+  // Read after RevenueCat's answer, so a refund kept meanwhile is not missed.
+  const purchases = numbers.length === 0 ? [] : await told(numbers);
+  const number = subscription === null ? undefined : numberOf(subscription);
+  const refund = purchases.find((p) => p.orderNumber === number)?.refundedAt ??
+    null;
   // A refund after the end changes nothing: the plan ended there.
   const { end, renews } =
-    refund === null || (said.end !== null && said.end < refund)
+    refund === null || (said.end !== null && said.end <= refund)
       ? said
-      : afterRefund(refund, subscriptions);
+      : afterRefund(refund, shown, purchases);
   return {
     plan: "pro",
     endsAt: end === null ? null : new Date(end).toISOString(),

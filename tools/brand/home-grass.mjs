@@ -72,30 +72,30 @@ function dartGrass({ colours, items, plants, meadow }) {
 part of 'home_grass.dart';
 
 /// The colours of the grass, light and dark.
-enum _Ink {
+enum GrassInk {
 ${dartColours(colours)};
 
-  const _Ink(this.light, this.dark);
+  const GrassInk(this.light, this.dark);
 
   final Color light;
   final Color dark;
 }
 
 /// The plants, each its box about its root.
-enum _Plant {
+enum GrassPlant {
 ${plants.map(({ name, box }) => `  ${camel(name)}(Rect.fromLTRB(${box.join(", ")}))`).join(",\n")};
 
-  const _Plant(this.box);
+  const GrassPlant(this.box);
 
   final Rect box;
 }
 
 /// The shapes of [plant], back to front, built at each call.
-List<_Shape> _shapesOf(_Plant plant) => switch (plant) {
+List<_Shape> _shapesOf(GrassPlant plant) => switch (plant) {
 ${plants
   .map(
     ({ name, shapes }) =>
-      `  _Plant.${camel(name)} => [\n${shapes
+      `  GrassPlant.${camel(name)} => [\n${shapes
         .map(({ role, parts, width }) => `    _Shape(${dartPath(parts)}, _Role.${role}${width ? `, width: ${width}` : ""}),`)
         .join("\n")}\n  ],`,
   )
@@ -113,7 +113,7 @@ const _items = [
 ${items
   .map(
     ({ group, shape, x, y, scaleX, scaleY, at, colour, flower }) =>
-      `  _Item(_Group.${group}, _Plant.${camel(shape)}, ${x}, ${y}, ${scaleX}, ${scaleY}, ${at}, _Ink.${camel(colour)}${flower ? `, _Ink.${camel(flower)}` : ""}),`,
+      `  _Item(_Group.${group}, GrassPlant.${camel(shape)}, ${x}, ${y}, ${scaleX}, ${scaleY}, ${at}, GrassInk.${camel(colour)}${flower ? `, GrassInk.${camel(flower)}` : ""}),`,
   )
   .join("\n")}
 ];

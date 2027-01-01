@@ -1,6 +1,6 @@
 # ADR 0149: Edit and delete cards and decks through MCP as the clients do, each block keeping its id
 
-> Status: accepted
+> Status: accepted; its `update_cards` and `update_deck` not destructive superseded by ADR-0373
 > Date: 2026-11-02
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

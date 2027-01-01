@@ -57,15 +57,15 @@ describe("a deck's row", () => {
     expect(drawn("Empty")).toHaveAccessibleName("Empty, 0장");
   });
 
-  it("says 오늘 n with the number alone in the accent and no chip, and nothing for none", () => {
+  it("says 볼 카드 n with the number alone in the accent and no chip, and nothing for none", () => {
     render(<DeckList rows={[rowOf("French", { cards: 4, today: 2 }), rowOf("Later")]} />);
     const count = within(drawn("French")).getByText("2");
     expect(count).toHaveClass("text-accent", "text-body-strong");
-    expect(count.parentElement).toHaveTextContent("오늘 2");
+    expect(count.parentElement).toHaveTextContent("볼 카드 2");
     expect(count.parentElement).toHaveClass("text-muted");
     expect(count.parentElement?.className).not.toMatch(/bg-/);
-    expect(drawn("French")).toHaveAccessibleName("French, 오늘 2, 4장");
-    expect(drawn("Later")).not.toHaveTextContent("오늘");
+    expect(drawn("French")).toHaveAccessibleName("French, 볼 카드 2, 4장");
+    expect(drawn("Later")).not.toHaveTextContent("볼 카드");
   });
 
   it("draws the cover its name says, or its stored one, painted as far as its cards are learned", () => {
@@ -126,5 +126,15 @@ describe("the paint of the note opened last", () => {
     // Nor on the next visit.
     render(<DeckList rows={rows(0.5)} />);
     expect(spreads("French")).toBe(false);
+  });
+});
+
+describe("what stands over the notes", () => {
+  it("is drawn over the list, and not where there is no note", () => {
+    const lead = <button type="button">lead</button>;
+    const { rerender } = render(<DeckList rows={[]} lead={lead} />);
+    expect(screen.queryByRole("button", { name: "lead" })).toBeNull();
+    rerender(<DeckList rows={[rowOf("French")]} lead={lead} />);
+    expect(screen.getByRole("button", { name: "lead" })).toBeInTheDocument();
   });
 });

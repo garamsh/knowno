@@ -12,12 +12,19 @@ import { parseTimeZone, timeZoneCookie } from "./time-zone";
 
 import type { Answer } from "./answer-write";
 import { readCardStates, readModels } from "./card-memories";
+import { leastGoalDays } from "./daily-goal";
+import {
+  type FuzzedReviewRecord,
+  type ModelChange,
+  readyServerEngine,
+  scheduleOf,
+  toMilliseconds,
+  toSeconds,
+} from "./engine-server";
 import {
   answerCapMs,
   type CardStates,
   defaultDailyMinutes,
-  maxDailyMinutes,
-  minDailyMinutes,
   type StudyDay,
   studyDateOf,
   studyDay,
@@ -25,9 +32,11 @@ import {
   studyDayStart,
   studyDayWindow,
 } from "./queue";
+import { readStudyTime, type StudyTime } from "./read-study-time";
 import { type StudyDayCount, studyDayCounts } from "./stats";
+import { parseGoal } from "./study-days";
+import { type DayGoal, firstGoalDay } from "./study-goals";
 import {
-  cappedMs,
   dailyNewCards,
   dailyReviews,
   type DayLoad,
@@ -59,11 +68,6 @@ export type Today = {
   answers: TodayAnswer[];
   /** Every answer stored to each card answered in the day, in the order given. */
   history: Partial<Record<CardId, GivenAnswer[]>>;
-  /**
-   * The time the day's answers took, each up to `answerCapMs`, those to cards past the day's plan
-   * left out.
-   */
-  studiedMs: number;
   /** The day as it stood when it started, at the user's pace. */
   load: DayLoad;
   /**
@@ -71,8 +75,15 @@ export type Today = {
    * what tomorrow is counted from.
    */
   days: StudyDayTotal[];
-  /** The daily study minutes the user set, or `defaultDailyMinutes` while none is stored. */
-  dailyMinutes: number;
+  /** The latest `studyDayWindow` study days before today: what today's goal is counted from. */
+  daysBefore: StudyDayTotal[];
+  /**
+   * The latest goals stored that hold a card, newest first: today's, once it has one, and those of
+   * the `leastGoalDays` days before it. None while no goal is kept.
+   */
+  goals: DayGoal[];
+  /** When each card answered today with an earlier answer was due as the day started. */
+  before: Partial<Record<CardId, { due: number }>>;
   /** The cards first answered today, across every deck, which today's new cards include. */
   startedToday: number;
   states: CardStates;
@@ -84,6 +95,8 @@ export type Today = {
   week: StudyDayCount[];
   /** The date of every study day with an answer; empty without [week]. */
   studied: ReadonlySet<string>;
+  /** The picked study time the day is counted from, or null where the time does not count it. */
+  studyTime: StudyTime | null;
   /** The time zone the day is read in. */
   timeZone: string;
 };
@@ -106,12 +119,13 @@ export async function readTimeZone(): Promise<string> {
 
 /** Reads [Today], or a server failure, or `unreadable` for a row this version cannot read. */
 export async function readToday(
-  options: { streak?: boolean; week?: boolean } = {},
+  options: { streak?: boolean; week?: boolean; dailyMinutes?: number } = {},
 ): Promise<{ today: Today } | { failure: ServerFailure | "unreadable" }> {
   const supabase = await createClient();
   const session = await readUserId(supabase);
   if ("failure" in session) return session;
   const timeZone = await readTimeZone();
+  const { dailyMinutes = defaultDailyMinutes } = options;
   const now = Date.now();
   const start = studyDayStart(now, timeZone);
   const reviews = (columns: string, counted: boolean) =>
@@ -120,7 +134,7 @@ export async function readToday(
       .select(columns, counted ? { count: "exact" } : {})
       .eq("user_id", session.userId);
 
-  const [read, before, states, window, minutes, week, ran] = await Promise.all([
+  const [read, before, states, window, goals, week, ran, time] = await Promise.all([
     selectAll((from, to, counted) =>
       reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
         .gte("reviewed_at", new Date(start).toISOString())
@@ -131,17 +145,19 @@ export async function readToday(
     options.streak ? readStreakBefore(supabase, start, timeZone) : { streak: 0 },
     readCardStates(supabase, session.userId),
     readStudyDays(supabase, start, timeZone),
-    readDailyMinutes(supabase, session.userId),
+    readLatestGoals(supabase, session.userId, studyDateOf(start, timeZone)),
     options.week ? readWeek(supabase, now, timeZone) : { week: [], studied: new Set<string>() },
     readModels(supabase, session.userId),
+    readStudyTime(supabase, session.userId, start, timeZone),
   ]);
   if ("failure" in read) return read;
   if ("failure" in before) return before;
   if ("failure" in states) return states;
   if ("failure" in window) return window;
-  if ("failure" in minutes) return minutes;
+  if ("failure" in goals) return goals;
   if ("failure" in week) return week;
   if ("failure" in ran) return ran;
+  if ("failure" in time) return time;
   const answers: StoredAnswer[] = [];
   for (const row of read.rows) {
     const answer = parseAnswer(row);
@@ -160,7 +176,7 @@ export async function readToday(
   const earlier = await Promise.all(
     chunks.map((chunk) =>
       selectAll((from, to, counted) =>
-        reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
+        reviews("id, card_id, rating, reviewed_at, duration_ms, fuzz_factor", counted)
           .lt("reviewed_at", new Date(start).toISOString())
           .in("card_id", chunk)
           .order("id")
@@ -172,6 +188,7 @@ export async function readToday(
   // The latest answer before today of each card answered today that has one.
   const lastBefore = new Map<CardId, number>();
   const answersBefore: StoredAnswer[] = [];
+  const recordsBefore = new Map<CardId, (FuzzedReviewRecord & { id: string })[]>();
   for (const chunk of earlier) {
     if ("failure" in chunk) return chunk;
     for (const row of chunk.rows) {
@@ -179,6 +196,16 @@ export async function readToday(
       if (!answer) return { failure: "unreadable" };
       const { cardId, reviewedAt } = answer;
       answersBefore.push(answer);
+      const factor = field(row, "fuzz_factor");
+      if (factor !== null && typeof factor !== "number") return { failure: "unreadable" };
+      const records = recordsBefore.get(cardId) ?? [];
+      records.push({
+        id: answer.id,
+        answer: answer.answer,
+        at: toSeconds(reviewedAt),
+        fuzzFactor: factor,
+      });
+      recordsBefore.set(cardId, records);
       lastBefore.set(cardId, Math.max(lastBefore.get(cardId) ?? reviewedAt, reviewedAt));
     }
   }
@@ -195,10 +222,12 @@ export async function readToday(
     lastBefore.has(cardId) ? [] : [{ cardId, at }],
   );
   const { reviewed, due } = reviewsAtStart(states.states, firstToday, lastBefore, start, timeZone);
+  const dueBefore = await statesBefore(recordsBefore, ran.models, start);
+  if ("failure" in dueBefore) return dueBefore;
   const model = ran.models.at(-1)?.model ?? "fsrs7";
   const load = dayLoad(window.days, reviewed.length + due.length, model);
-  const taken = dailyReviews(load, minutes.dailyMinutes);
-  const day = studyDay(now, firstAnswers, timeZone, dailyNewCards(load, minutes.dailyMinutes), {
+  const taken = dailyReviews(load, dailyMinutes);
+  const day = studyDay(now, firstAnswers, timeZone, dailyNewCards(load, dailyMinutes), {
     extraReviews: reviewed.slice(taken),
     waiting: due.slice(Math.max(0, taken - reviewed.length)),
   });
@@ -207,15 +236,14 @@ export async function readToday(
       day,
       answers,
       history,
-      studiedMs: answers
-        .filter(({ cardId }) => !day.extra.has(cardId))
-        .reduce((sum, { durationMs }) => sum + cappedMs(durationMs), 0),
       load,
       days: (answers.length === 0
         ? window.days
         : [...window.days, totalOf(answers, new Set(lastBefore.keys()))]
       ).slice(-studyDayWindow),
-      dailyMinutes: minutes.dailyMinutes,
+      daysBefore: window.days,
+      goals: goals.goals,
+      before: dueBefore.before,
       startedToday: firstAnswers.length,
       states: states.states,
       model,
@@ -223,6 +251,7 @@ export async function readToday(
       streakBefore: before.streak,
       week: week.week,
       studied: week.studied,
+      studyTime: time.study,
       timeZone,
     },
   };
@@ -256,25 +285,26 @@ function reviewsAtStart(
 }
 
 /**
- * The daily study minutes the user set, read from its own `study_settings` row, or
- * `defaultDailyMinutes` with none.
+ * When each card of [records], its answers before the day that starts at [start], was due then, as
+ * the engine computes it again under [models]: the stored state holds the day's answers too. A card
+ * whose answers the engine refuses is taken as due at [start].
  */
-async function readDailyMinutes(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-): Promise<{ dailyMinutes: number } | { failure: ServerFailure | "unreadable" }> {
-  const read = await supabase
-    .from("study_settings")
-    .select("daily_minutes")
-    .eq("user_id", userId)
-    .abortSignal(AbortSignal.timeout(requestTimeoutMs))
-    .maybeSingle();
-  if (read.error) return { failure: classifyFailure(read.error, read.status) };
-  if (read.data === null) return { dailyMinutes: defaultDailyMinutes };
-  const minutes = count(field(read.data, "daily_minutes"));
-  return minutes === null || minutes < minDailyMinutes || minutes > maxDailyMinutes
-    ? { failure: "unreadable" }
-    : { dailyMinutes: minutes };
+async function statesBefore(
+  records: ReadonlyMap<CardId, (FuzzedReviewRecord & { id: string })[]>,
+  models: ModelChange[],
+  start: number,
+): Promise<{ before: Today["before"] } | { failure: ServerFailure }> {
+  const before: Today["before"] = {};
+  if (records.size === 0) return { before };
+  const engine = await readyServerEngine();
+  if ("failure" in engine) return engine;
+  for (const [cardId, answers] of records) {
+    answers.sort((a, b) => Number(a.at - b.at) || (a.id < b.id ? -1 : 1));
+    const scheduled = scheduleOf(answers, models);
+    const schedule = "error" in scheduled ? null : scheduled.schedule;
+    before[cardId] = { due: schedule ? toMilliseconds(schedule.due) : start };
+  }
+  return { before };
 }
 
 /**
@@ -282,7 +312,7 @@ async function readDailyMinutes(
  * `study_days_before` reads in one request, each answer counted up to `answerCapMs`. A server from
  * before ADR 0335 counts no missed cards.
  */
-async function readStudyDays(
+export async function readStudyDays(
   supabase: Awaited<ReturnType<typeof createClient>>,
   start: number,
   timeZone: string,
@@ -327,20 +357,30 @@ async function readStudyDays(
   return { days };
 }
 
-/**
- * How many new cards the study day starting at [start] has room for with no review due in it, at
- * the user's [dailyMinutes] and, under [model], the pace of the study days before it.
- */
-export async function newCardsOn(
+/** The goals [Today] holds, [date] being today's. */
+async function readLatestGoals(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  start: number,
-  timeZone: string,
-  dailyMinutes: number,
-  model: Model,
-): Promise<{ cards: number } | { failure: ServerFailure | "unreadable" }> {
-  const window = await readStudyDays(supabase, start, timeZone);
-  if ("failure" in window) return window;
-  return { cards: dailyNewCards(dayLoad(window.days, 0, model), dailyMinutes) };
+  userId: string,
+  date: string,
+): Promise<{ goals: DayGoal[] } | { failure: ServerFailure | "unreadable" }> {
+  if (date < firstGoalDay) return { goals: [] };
+  const read = await supabase
+    .from("study_goals")
+    .select("day, goal, finished, met")
+    .eq("user_id", userId)
+    .lte("day", date)
+    .gt("goal", 0)
+    .order("day", { ascending: false })
+    .limit(leastGoalDays + 1)
+    .abortSignal(AbortSignal.timeout(requestTimeoutMs));
+  if (read.error) return { failure: classifyFailure(read.error, read.status) };
+  const goals: DayGoal[] = [];
+  for (const row of read.data as unknown[]) {
+    const goal = parseGoal(row);
+    if (!goal) return { failure: "unreadable" };
+    goals.push(goal);
+  }
+  return { goals };
 }
 
 /** [value] when it is a whole number at least zero, or null. */

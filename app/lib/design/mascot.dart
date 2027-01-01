@@ -70,18 +70,23 @@ class Mascot extends StatelessWidget {
     required this.expression,
     required this.size,
     this.plays = false,
+    this.still = false,
   });
 
   final MascotExpression expression;
   final double size;
   final bool plays;
 
+  /// Whether it never moves, whatever its size.
+  final bool still;
+
   @override
   Widget build(BuildContext context) {
     final motion = _Motion.of(expression, size);
     return ExcludeSemantics(
       child:
-          motion == null ||
+          still ||
+              motion == null ||
               !mascotsMove ||
               MediaQuery.disableAnimationsOf(context)
           ? Image.asset(

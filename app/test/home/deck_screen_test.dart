@@ -13,6 +13,8 @@ import 'package:knowno/design/app_list_row.dart';
 import 'package:knowno/design/app_text_field.dart';
 import 'package:knowno/design/bottom_actions.dart';
 import 'package:knowno/design/mascot.dart';
+import 'package:knowno/design/raised_icon_button.dart';
+import 'package:knowno/design/screen_skeleton.dart' show ScreenHeader;
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/deck_screen.dart';
 import 'package:knowno/photo_import/photo_import.dart';
@@ -21,7 +23,6 @@ import 'package:knowno/study/study.dart' show BridgeMarkupEngine, StudyScreen;
 import '../deck/two_sides.dart';
 import '../deck/whole_cards.dart';
 import '../photo_import/fakes.dart';
-import '../study/minutes_sheet.dart';
 import '../word_breaks.dart';
 import '../contrast.dart';
 import 'deck_screens.dart';
@@ -32,18 +33,10 @@ List<String> _rowFronts(WidgetTester tester) => [
     plainText(row.front),
 ];
 
-/// The text drawn on the hatch in every card row on screen, top to bottom.
+/// Each card row's back as written, top to bottom.
 List<String> _answers(WidgetTester tester) => [
-  for (final text in tester.widgetList<RichText>(
-    find.descendant(
-      of: find.byWidgetPredicate(
-        (widget) =>
-            widget is DecoratedBox && widget.decoration is HatchDecoration,
-      ),
-      matching: find.byType(RichText),
-    ),
-  ))
-    text.text.toPlainText().replaceAll('\u2060', ''),
+  for (final row in tester.widgetList<CardBackRow>(find.byType(CardBackRow)))
+    plainText(row.back),
 ];
 
 /// The deck page's "이 노트 학습" button, with its count or without.
@@ -95,18 +88,13 @@ void main() {
   testWidgets(
     'a deck with no card offers Add card in the header as a deck with cards does and as the primary under its sentence, with no foot bar, no search and no Study this note',
     (tester) async {
-      List<AppButtonVariant> variants(String label) => [
-        for (final button in tester.widgetList<AppButton>(
-          widgetWithShownText(AppButton, label),
-        ))
-          button.variant,
-      ];
       // Control: a deck with a card offers Study this note and the search.
       var screens = await DeckScreens.open(tester, cards: {'Chat': 'cat'});
       await screens.push((deck) => DeckScreen(deck: deck));
       expect(_studyButton, findsOneWidget);
       expect(widgetWithShownText(AppTextField, 'Search cards'), findsOneWidget);
-      expect(variants('Add card'), [AppButtonVariant.tonal]);
+      expect(find.byTooltip('Add card'), findsOneWidget);
+      expect(widgetWithShownText(AppButton, 'Add card'), findsNothing);
       await screens.close();
 
       screens = await DeckScreens.open(tester);
@@ -115,18 +103,20 @@ void main() {
       expect(_studyButton, findsNothing);
       expect(find.byType(AppTextField), findsNothing);
       expect(
-        variants('Add card'),
-        unorderedEquals([AppButtonVariant.tonal, AppButtonVariant.primary]),
-      );
-      expect(
         find.descendant(
-          of: find.byType(AppBar),
-          matching: widgetWithShownText(AppButton, 'Add card'),
+          of: find.byType(ScreenHeader),
+          matching: find.byTooltip('Add card'),
         ),
         findsOneWidget,
       );
+      expect(
+        tester
+            .widget<AppButton>(widgetWithShownText(AppButton, 'Add card'))
+            .variant,
+        AppButtonVariant.primary,
+      );
       expect(find.byType(BottomActions), findsNothing);
-      await screens.tap(widgetWithShownText(AppButton, 'Add card').first);
+      await screens.tap(widgetWithShownText(AppButton, 'Add card'));
       expect(shownText('Enter by hand'), findsOneWidget);
       await screens.close();
     },
@@ -216,27 +206,21 @@ void main() {
   }
 
   testWidgets(
-    'the top bar holds + Add card in the tonal fill 44 high, over the deck\'s name on its own line, leaving Study this note the screen\'s one primary, and a Note settings button at least 44 square whose menu holds Rename, Customize note and Delete note, over the search field and no magnifier',
+    'the top row holds the deck\'s name, then Add card and Note settings, each an icon named for a screen reader and at least 48 square, over the search field, leaving Study this note the screen\'s one primary',
     (tester) async {
       final screens = await DeckScreens.open(tester, cards: cards);
       await screens.push((deck) => DeckScreen(deck: deck));
-      Finder inTopBar(Finder finder) =>
-          find.descendant(of: find.byType(AppBar), matching: finder);
+      Finder inHeader(Finder finder) =>
+          find.descendant(of: find.byType(ScreenHeader), matching: finder);
 
-      // The name sits under the bar, a header, over the search.
-      expect(inTopBar(shownText('French')), findsNothing);
-      final name = shownText('French');
+      final name = inHeader(shownText('French'));
       expect(
         tester.getSemantics(name),
         isSemantics(label: 'French', isHeader: true),
       );
-      expect(
-        tester.getRect(name).top,
-        greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom),
-      );
-      final add = inTopBar(widgetWithShownText(AppButton, 'Add card'));
-      expect(tester.widget<AppButton>(add).variant, AppButtonVariant.tonal);
-      expect(tester.widget<AppButton>(add).glyph, AppGlyph.cardAdd);
+      final add = inHeader(find.byType(RaisedIconButton)).first;
+      expect(tester.widget<RaisedIconButton>(add).icon, AppGlyph.cardAdd);
+      expect(tester.widget<RaisedIconButton>(add).tooltip, 'Add card');
       expect(
         tester
             .widgetList<AppButton>(find.byType(AppButton))
@@ -244,21 +228,21 @@ void main() {
             .map((button) => button.label),
         [tester.widget<AppButton>(_studyButton).label],
       );
-      final drawn = find.descendant(of: add, matching: find.byType(Material));
-      expect(tester.getSize(drawn.first).height, AppSize.tapTarget);
-      final settings = inTopBar(find.byTooltip('Note settings'));
+      final settings = inHeader(find.byTooltip('Note settings'));
       expect(settings, findsOneWidget);
-      expect(tester.getSize(settings).width, greaterThanOrEqualTo(44));
-      expect(tester.getSize(settings).height, greaterThanOrEqualTo(44));
+      for (final button in [add, settings]) {
+        expect(tester.getSize(button).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
       expect(find.byTooltip('Search cards'), findsNothing);
 
-      // The search is always shown, under the bar and not in it.
+      // The search is always shown, under the header and not in it.
       final search = widgetWithShownText(AppTextField, 'Search cards');
       expect(search, findsOneWidget);
-      expect(inTopBar(find.byType(AppTextField)), findsNothing);
+      expect(inHeader(find.byType(AppTextField)), findsNothing);
       expect(
         tester.getRect(search).top,
-        greaterThanOrEqualTo(tester.getRect(name).bottom),
+        greaterThanOrEqualTo(tester.getRect(find.byType(ScreenHeader)).bottom),
       );
 
       await screens.tap(find.byTooltip('Note settings'));
@@ -314,7 +298,7 @@ void main() {
   );
 
   testWidgets(
-    '"Study this note" at the top counts today\'s cards and opens a session over the deck, and the row under it counts the cards with those learned',
+    '"Study this note" at the top opens a session over the deck, and the row under it counts the cards with those learned',
     (tester) async {
       final screens = await DeckScreens.open(
         tester,
@@ -330,12 +314,14 @@ void main() {
         tester.getSemantics(find.text('Cards 3')),
         isSemantics(label: 'Cards 3', isHeader: true),
       );
-      final study = widgetWithShownText(AppButton, 'Study this note · 3');
+      final study = widgetWithShownText(AppButton, 'Study this note');
       expect(study, findsOneWidget);
-      // At the top: under the top bar, above the cards.
+      // At the top: under the header, above the cards.
       expect(
         tester.getTopLeft(study).dy,
-        greaterThanOrEqualTo(tester.getBottomLeft(find.byType(AppBar)).dy),
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(find.byType(ScreenHeader)).dy,
+        ),
       );
       expect(
         tester.getBottomLeft(study).dy,
@@ -379,37 +365,6 @@ void main() {
   );
 
   testWidgets(
-    'a first session asks for the daily study minutes once, before it opens',
-    (tester) async {
-      final screens = await DeckScreens.open(
-        tester,
-        cards: cards,
-        minutesAsked: false,
-      );
-      await screens.push((deck) => DeckScreen(deck: deck));
-
-      await screens.tap(_studyButton);
-      expect(
-        shownText('How many minutes a day will you study?'),
-        findsOneWidget,
-      );
-      expect(find.byType(StudyScreen), findsNothing);
-      await waitForPicker(tester);
-      await screens.tap(find.byTooltip('5 minutes less'));
-      await screens.tap(shownText('Save'));
-
-      expect(screens.session, {screens.deck.id});
-      // Control: once shown, the next session opens at once.
-      screens.navigator.currentState?.pop();
-      await tester.pumpAndSettle();
-      await screens.tap(_studyButton);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(screens.session, {screens.deck.id});
-      await screens.close();
-    },
-  );
-
-  testWidgets(
     'with nothing to study today, or no count yet or none readable, Study this note still opens a session over the deck',
     (tester) async {
       for (final (today, open, label) in [
@@ -417,7 +372,7 @@ void main() {
           'nothing to study',
           () =>
               DeckScreens.open(tester, cards: cards, later: cards.keys.toSet()),
-          'Study this note · 0',
+          'Study this note',
         ),
         (
           'no count yet',
@@ -449,7 +404,7 @@ void main() {
   );
 
   testWidgets(
-    'the cards are one group of rows, each whole with its back on the hatch, and a tap on a row opens that card in the editor',
+    'each card is a row of its own with its back shown, and a tap on a row opens that card in the editor',
     (tester) async {
       final screens = await DeckScreens.open(tester, cards: cards);
       await screens.push((deck) => DeckScreen(deck: deck));
@@ -458,16 +413,18 @@ void main() {
       expect(find.bySemanticsLabel('Chien, back dog'), findsOneWidget);
       // There is no switch to show or hide the backs.
       expect(find.byType(Switch), findsNothing);
-      // One group holds every row, and no row draws a bar or a pencil.
-      expect(find.byType(SliverAppGroup), findsOneWidget);
+      // No group holds the rows, and no row draws a bar or a pencil.
+      expect(find.byType(SliverAppGroup), findsNothing);
+      for (final back in ['cat', 'dog', 'DOG']) {
+        expect(shownText(back), findsOneWidget, reason: back);
+      }
       for (final row in tester.widgetList(find.byType(CardBackRow))) {
         final drawn = find.descendant(
           of: find.byWidget(row),
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is Container ||
-                (widget is DecoratedBox &&
-                    widget.decoration is! HatchDecoration) ||
+                (widget is DecoratedBox && !isHidden(widget.decoration)) ||
                 widget is IconButton,
           ),
         );
@@ -481,7 +438,7 @@ void main() {
     },
   );
   testWidgets(
-    'a cloze card shows its sentence with its blank filled on the hatch, read with its back',
+    'a cloze card shows its sentence with its blank filled and marked, read with its back',
     (tester) async {
       const cloze = ClozeContent('The capital of France is {{c1::Paris}}');
       final screens = await DeckScreens.open(tester, cards: {'Chat': 'cat'});
@@ -499,7 +456,7 @@ void main() {
         (widget) => widget is CardBackRow && widget.front.first == cloze,
       );
       expect(row, findsOneWidget);
-      expect(hatchedBlanksUnder(row), ['Paris']);
+      expect(markedBlanksUnder(row), ['Paris']);
       expect(
         find.bySemanticsLabel(
           'The capital of France is blank, back The capital of France is Paris',
@@ -511,27 +468,23 @@ void main() {
       await screens.close();
     },
   );
-  testWidgets(
-    'each back is on the hatch under its front, in ink-2 against the front in ink',
-    (tester) async {
-      final screens = await DeckScreens.open(tester, cards: cards);
-      await screens.push((deck) => DeckScreen(deck: deck));
-      expect(find.text('Cards 3'), findsOneWidget);
-      final colors = AppColors.of(tester.element(find.byType(DeckScreen)));
-      final back = tester.getRect(shownText('dog'));
-      final front = tester.getRect(shownText('Chien'));
-      expect(back.top, greaterThan(front.bottom), reason: 'under the front');
-      RichText drawn(String text) => tester.widget<RichText>(
-        find
-            .descendant(of: shownText(text), matching: find.byType(RichText))
-            .first,
-      );
-      expect(drawn('dog').text.style?.color, colors.ink2);
-      // Control: the front is drawn in ink.
-      expect(drawn('Chien').text.style?.color, isNot(colors.ink2));
-      await screens.close();
-    },
-  );
+  testWidgets('each back is beside its front, both in ink', (tester) async {
+    final screens = await DeckScreens.open(tester, cards: cards);
+    await screens.push((deck) => DeckScreen(deck: deck));
+    expect(find.text('Cards 3'), findsOneWidget);
+    final colors = AppColors.of(tester.element(find.byType(DeckScreen)));
+    final back = tester.getRect(shownText('dog'));
+    final front = tester.getRect(shownText('Chien'));
+    expect(back.left, greaterThan(front.right), reason: 'beside the front');
+    RichText drawn(String text) => tester.widget<RichText>(
+      find
+          .descendant(of: shownText(text), matching: find.byType(RichText))
+          .first,
+    );
+    expect(drawn('dog').text.style?.color, colors.ink);
+    expect(drawn('Chien').text.style?.color, colors.ink);
+    await screens.close();
+  });
   for (final (name, back, read) in [
     (
       'a new cloze card, with no back,',
@@ -654,7 +607,7 @@ void main() {
     expect(tester.getTopLeft(heading).dy, lessThan(top));
     expect(
       tester.getTopLeft(heading).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.byType(AppBar)).dy),
+      greaterThanOrEqualTo(tester.getBottomLeft(find.byType(ScreenHeader)).dy),
     );
     semantics.dispose();
     await screens.close();
@@ -774,7 +727,7 @@ void main() {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card').first);
+      await screens.tap(find.byTooltip('Add card'));
 
       final sheet = find.byType(BottomSheet);
       Finder within(Finder finder) =>
@@ -797,133 +750,226 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the Add card sheet says how many photos are left, and in their place, once used up, when they are back, with Plus where it is sold',
-    (tester) async {
-      Future<void> check(
-        ExtractionAllowance allowance, {
-        required bool sold,
-        required List<String> says,
-        required bool photos,
-        bool pdf = false,
-      }) async {
-        final db = AppDatabase(NativeDatabase.memory());
-        addTearDown(db.close);
-        var offers = 0;
-        final imports = PhotoImports(
-          pdfs: FakePdfSource(),
-          client: FakeExtractionClient()..todayAllowance = allowance,
-          photos: FakePhotoSource(),
-          preferences: await openPreferences(tester),
-          store: MemoryImportJobStore(),
-          decks: DeckRepository(
-            db,
-            clock: DateTime.now,
-            newId: () => throw UnimplementedError('not called'),
-          ),
-          refiner: null,
+  group('the Add card sheet by what the plan leaves', () {
+    ExtractionAllowance free(int used, {bool pdf = true}) =>
+        ExtractionAllowance(
+          limit: 3,
+          period: LimitPeriod.month,
+          used: used,
+          photosAtOnce: 1,
+          pdf: pdf ? (pagesAtOnce: 1, megabytes: 10) : null,
+        );
+    ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
+        ExtractionAllowance(
+          limit: 100,
+          period: period ?? LimitPeriod.month,
+          used: used,
+          pdf: (pagesAtOnce: 20, megabytes: 20),
+        );
+
+    /// The sheet over a deck of whoever [client] answers for, [offer] being
+    /// made while given, and the ways to add a card it then went on to.
+    Future<(DeckScreens, List<String>)> open(
+      WidgetTester tester,
+      FakeExtractionClient client, {
+      Future<void> Function(BuildContext)? offer,
+    }) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final imports = PhotoImports(
+        pdfs: FakePdfSource(),
+        client: client,
+        photos: FakePhotoSource(),
+        preferences: await openPreferences(tester),
+        store: MemoryImportJobStore(),
+        decks: DeckRepository(
+          db,
+          clock: DateTime.now,
           newId: () => throw UnimplementedError('not called'),
-        );
-        final screens = await DeckScreens.open(
-          tester,
-          photoImport: true,
-          overrides: [
-            photoImportsProvider.overrideWithValue(imports),
-            photoLimitOfferProvider.overrideWithValue(
-              sold ? (_) async => offers++ : null,
-            ),
-          ],
-          // Already January in Korea.
-          clock: () => DateTime.utc(2026, 12, 31, 15),
-        );
-        await screens.push((deck) => DeckScreen(deck: deck));
-        await screens.tap(shownText('Add card').first);
-        for (final line in says) {
-          expect(shownText(line), findsOneWidget, reason: line);
+        ),
+        refiner: null,
+        newId: () => throw UnimplementedError('not called'),
+      );
+      final started = <String>[];
+      final screens = await DeckScreens.open(
+        tester,
+        overrides: [
+          photoImportsProvider.overrideWithValue(imports),
+          photoLimitOfferProvider.overrideWithValue(offer),
+          photoImportProvider.overrideWithValue((_, _) async {
+            started.add('photo');
+            return null;
+          }),
+          pdfImportProvider.overrideWithValue((_, _) async {
+            started.add('pdf');
+            return null;
+          }),
+        ],
+        // Already January in Korea.
+        clock: () => DateTime.utc(2026, 12, 31, 15),
+      );
+      await screens.push((deck) => DeckScreen(deck: deck));
+      await screens.tap(find.byTooltip('Add card'));
+      return (screens, started);
+    }
+
+    const ways = ['Photos', 'PDF file', 'Excel or CSV file', 'Enter by hand'];
+
+    testWidgets(
+      'it says how many photos are left, and with none left looks the same without that',
+      (tester) async {
+        for (final (allowance, left) in [
+          (free(2), '1 left this month'),
+          (plus(4), '96 left this month'),
+          (free(3), null),
+          (plus(100), null),
+        ]) {
+          final (screens, _) = await open(
+            tester,
+            FakeExtractionClient()..todayAllowance = allowance,
+          );
+          for (final way in ways) {
+            expect(shownText(way), findsOneWidget, reason: way);
+          }
+          expect(
+            shownTextContaining('left this month'),
+            left == null ? findsNothing : findsOneWidget,
+          );
+          if (left != null) expect(shownText(left), findsOneWidget);
+          expect(find.byType(Dialog), findsNothing);
+          expect(shownText('Learn about Plus'), findsNothing);
+          await screens.close();
         }
-        expect(shownText('Photos'), photos ? findsOneWidget : findsNothing);
-        expect(shownText('PDF file'), pdf ? findsOneWidget : findsNothing);
-        expect(shownText('Excel or CSV file'), findsOneWidget);
-        expect(shownText('Enter by hand'), findsOneWidget);
-        if (!photos && sold) {
+      },
+    );
+
+    testWidgets(
+      'with photos left a press goes on to them, and by hand does so with none',
+      (tester) async {
+        for (final (way, on) in [('Photos', 'photo'), ('PDF file', 'pdf')]) {
+          final (screens, started) = await open(
+            tester,
+            FakeExtractionClient()..todayAllowance = free(2),
+          );
+          await screens.tap(shownText(way));
+          expect(started, [on]);
+          expect(find.byType(BottomSheet), findsNothing);
+          await screens.close();
+        }
+        final (screens, _) = await open(
+          tester,
+          FakeExtractionClient()..todayAllowance = free(3),
+        );
+        await screens.tap(shownText('Enter by hand'));
+        expect(find.byType(Mascot), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        await screens.close();
+      },
+    );
+
+    testWidgets(
+      'with none left a press of photos or a PDF says so over the sheet, which closing it leaves as it was',
+      (tester) async {
+        for (final (allowance, sold, title, line) in [
+          (
+            free(3),
+            true,
+            "You've used this month's photos",
+            'Subscribe to Plus to use more',
+          ),
+          (
+            free(3),
+            false,
+            "You've used this month's photos",
+            'Available again on February 1',
+          ),
+          (
+            plus(100),
+            false,
+            "You've used this month's photos",
+            'Available again on February 1',
+          ),
+          (
+            plus(100, LimitPeriod.day),
+            false,
+            "You've used today's photos",
+            'Available again tomorrow',
+          ),
+        ]) {
+          final (screens, started) = await open(
+            tester,
+            FakeExtractionClient()..todayAllowance = allowance,
+            offer: sold ? (_) async {} : null,
+          );
+          for (final way in ['Photos', 'PDF file']) {
+            await screens.tap(shownText(way));
+            expect(shownText(title), findsOneWidget);
+            expect(shownText(line), findsOneWidget);
+            expect(
+              shownText('Learn about Plus'),
+              sold ? findsOneWidget : findsNothing,
+            );
+            await screens.tap(shownText('Close'));
+            expect(shownText(title), findsNothing);
+            expect(find.byType(BottomSheet), findsOneWidget);
+          }
+          expect(started, isEmpty);
+          await screens.close();
+        }
+      },
+    );
+
+    testWidgets(
+      'once Plus is bought from there what was pressed goes on, and while it is not the sheet stays',
+      (tester) async {
+        for (final (way, on) in [('Photos', 'photo'), ('PDF file', 'pdf')]) {
+          final client = FakeExtractionClient()..todayAllowance = free(3);
+          var offers = 0;
+          final (screens, started) = await open(
+            tester,
+            client,
+            offer: (_) async {
+              if (++offers == 2) client.todayAllowance = plus(3);
+            },
+          );
+          await screens.tap(shownText(way));
           await screens.tap(shownText('Learn about Plus'));
           expect(offers, 1);
-          expect(find.byType(BottomSheet), findsNothing);
-        } else {
-          expect(shownText('Learn about Plus'), findsNothing);
+          expect(started, isEmpty);
+          expect(find.byType(BottomSheet), findsOneWidget);
+          await screens.tap(shownText(way));
+          await screens.tap(shownText('Learn about Plus'));
+          expect(offers, 2);
+          expect(started, [on]);
+          await screens.close();
         }
-        await screens.close();
-      }
+      },
+    );
 
-      ExtractionAllowance free(int used) => ExtractionAllowance(
-        limit: 1,
-        period: LimitPeriod.month,
-        used: used,
-        photosAtOnce: 1,
-      );
-      ExtractionAllowance withPdf(int used) => ExtractionAllowance(
-        limit: 100,
-        period: LimitPeriod.month,
-        used: used,
-        pdf: (pagesAtOnce: 20, megabytes: 20),
-      );
-      ExtractionAllowance plus(int used, [LimitPeriod? period]) =>
-          ExtractionAllowance(
-            limit: 100,
-            period: period ?? LimitPeriod.month,
-            used: used,
-          );
-      await check(
-        free(0),
-        sold: true,
-        says: ['1 left this month'],
-        photos: true,
-      );
-      await check(
-        plus(4),
-        sold: false,
-        says: ['96 left this month'],
-        photos: true,
-      );
-      await check(
-        withPdf(4),
-        sold: false,
-        says: ['96 left this month'],
-        photos: true,
-        pdf: true,
-      );
-      await check(
-        withPdf(100),
-        sold: false,
-        says: ['Available again on February 1'],
-        photos: false,
-      );
-      await check(
-        free(1),
-        sold: true,
-        says: [
-          "You've used this month's free photo",
-          'Available again on February 1',
-        ],
-        photos: false,
-      );
-      await check(
-        plus(100),
-        sold: false,
-        says: [
-          "You've used this month's 100 photos",
-          'Available again on February 1',
-        ],
-        photos: false,
-      );
-      await check(
-        plus(100, LimitPeriod.day),
-        sold: false,
-        says: ["You've used today's 100 photos", 'Available again tomorrow'],
-        photos: false,
-      );
-    },
-  );
+    testWidgets(
+      'a PDF is offered while the plan is not known, which a press reads again and says where it cannot; a plan known to take none has none',
+      (tester) async {
+        final client = FakeExtractionClient();
+        var (screens, started) = await open(tester, client);
+        await screens.tap(shownText('PDF file'));
+        const unread = "Couldn't check how many you have left. Try again.";
+        expect(shownText(unread), findsOneWidget);
+        expect(started, isEmpty);
+        client.todayAllowance = free(0);
+        await screens.tap(shownText('PDF file'));
+        expect(started, ['pdf']);
+        await screens.close();
+
+        (screens, started) = await open(
+          tester,
+          FakeExtractionClient()..todayAllowance = free(0, pdf: false),
+        );
+        expect(shownText('Photos'), findsOneWidget);
+        expect(shownText('PDF file'), findsNothing);
+        await screens.close();
+      },
+    );
+  });
 
   testWidgets(
     'without photo import, Add card offers by hand and a file, no photo',
@@ -931,7 +977,7 @@ void main() {
       final screens = await DeckScreens.open(tester);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card').first);
+      await screens.tap(find.byTooltip('Add card'));
 
       expect(shownText('Photos'), findsNothing);
       expect(shownText('Excel or CSV file'), findsOneWidget);
@@ -952,7 +998,7 @@ void main() {
       );
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card').first);
+      await screens.tap(find.byTooltip('Add card'));
       await screens.tap(shownText('Excel or CSV file'));
       expect(shownText('Add cards from a file'), findsOneWidget);
       await screens.tap(shownText('Choose file'));
@@ -984,13 +1030,13 @@ void main() {
       final screens = await DeckScreens.open(tester, photoImport: true);
       await screens.push((deck) => DeckScreen(deck: deck));
 
-      await screens.tap(shownText('Add card').first);
+      await screens.tap(find.byTooltip('Add card'));
       await screens.tap(shownText('Photos'));
       expect(find.text('photo import'), findsOneWidget);
       expect(screens.photoImports, [screens.deck.id]);
       screens.navigator.currentState!.pop();
       await tester.pumpAndSettle();
-      await screens.tap(shownText('Add card').first);
+      await screens.tap(find.byTooltip('Add card'));
       await screens.tap(shownText('Enter by hand'));
       expect(shownText('New card'), findsOneWidget);
       await screens.close();
@@ -1007,7 +1053,7 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       Future<void> saveInto(Deck deck) async {
-        await screens.tap(shownText('Add card').first);
+        await screens.tap(find.byTooltip('Add card'));
         await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(PhotoImportSaved(deck));
         await tester.pumpAndSettle();
@@ -1038,7 +1084,7 @@ void main() {
       await screens.push((deck) => DeckScreen(deck: deck));
 
       Future<void> leaveFor(PhotoImportOutcome outcome) async {
-        await screens.tap(shownText('Add card').first);
+        await screens.tap(find.byTooltip('Add card'));
         await screens.tap(shownText('Photos'));
         screens.navigator.currentState!.pop(outcome);
         await tester.pumpAndSettle();
@@ -1120,7 +1166,7 @@ void main() {
       expect(shownText('Delete "Français"?'), findsOneWidget);
       await screens.tap(shownText('Cancel'));
 
-      await screens.tap(shownText('Add card').first);
+      await screens.tap(find.byTooltip('Add card'));
       await screens.tap(shownText('Enter by hand'));
       expect(shownText('Français'), findsOneWidget, reason: "the editor's");
       expect(shownText('French'), findsNothing);
@@ -1202,15 +1248,13 @@ void main() {
         }
         // A screen reader reads it as written, without the joiners.
         expect(find.bySemanticsLabel(line), findsOneWidget);
-        // Adding a card is the screen's one action: the header's button, and
+        // Adding a card is the screen's one action: the header's icon, and
         // the primary under the line.
-        final add = shownText('카드 추가');
-        expect(add, findsNWidgets(2));
-        expect([
-          for (var index = 0; index < 2; index++)
-            tester.getTopLeft(add.at(index)).dy >
-                tester.getBottomLeft(shownText(line)).dy,
-        ], unorderedEquals([false, true]));
+        expect(find.byTooltip('카드 추가'), findsOneWidget);
+        expect(
+          tester.getTopLeft(shownText('카드 추가')).dy,
+          greaterThan(tester.getBottomLeft(shownText(line)).dy),
+        );
         // The mascot stands over it, above the words.
         final mascot = find.byType(Mascot);
         expect(

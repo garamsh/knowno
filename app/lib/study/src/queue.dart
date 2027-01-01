@@ -7,14 +7,11 @@ import 'study_repository.dart';
 /// The daily study minutes while the user has set none (ADR 0085).
 const defaultDailyMinutes = 20;
 
-/// The fewest daily study minutes the user can set.
+/// The fewest daily study minutes a stored setting holds.
 const minDailyMinutes = 5;
 
-/// The most daily study minutes the user can set.
+/// The most daily study minutes a stored setting holds.
 const maxDailyMinutes = 180;
-
-/// The step the daily minutes' − and + move them by.
-const dailyMinuteStep = 5;
 
 /// How many of the latest study days before today the pace is read from.
 const studyDayWindow = 30;

@@ -19,13 +19,15 @@ import { readUserId } from "@/supabase/session";
 import { analyse, type Analysis, type AnalysisAnswer, type AnalysisCard } from "./analysis";
 import { parseAnswers, readModels, stateOf } from "./card-memories";
 import { type AheadCard, daysAhead } from "./days-ahead";
+import { readDayProgress } from "./day-progress";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
-import { type CardStates, newCards, studyDateOf } from "./queue";
+import { type CardStates, studyDateOf } from "./queue";
+import { readExamToday } from "./read-exam";
 import { readToday } from "./read-today";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import type { DayGoal } from "./study-goals";
-import { dayPlanOf } from "./today-list";
+import { dueCards } from "./study-order";
 
 /** A note the 분석 page names, with its cards counted. */
 export type AnalysisNote = { deck: Deck; progress: DeckProgress };
@@ -99,19 +101,35 @@ export async function readAnalysis(): Promise<
     };
   });
   const answers: AnalysisAnswer[] = [...answered.cards.values()].flatMap((card) => card.answers);
-  const plan = dayPlanOf(library.library.cards, states, day, studyDay.today.answers);
-  const left = [...plan.selected.cards, ...plan.relearn];
-  const reviews = new Set(left.flatMap(({ id }) => (states[id] ? [id] : [])));
+  const exam = await readExamToday(studyDay.today);
+  const theirs = exam
+    ? library.library.cards.filter((card) => exam.deckIds.includes(card.deckId))
+    : [];
+  const theirReviewed = new Set(theirs.flatMap(({ id }) => (states[id] ? [id] : [])));
   const ahead = daysAhead({
     cards: reviewed,
-    unstarted: newCards(library.library.cards, states).length,
-    left: { reviews, fresh: left.length - reviews.size },
-    days: studyDay.today.days,
-    answered: studyDay.today.answers.length > 0,
-    dailyMinutes: studyDay.today.dailyMinutes,
+    left: dueCards(
+      reviewed.map(({ id }) => id),
+      states,
+      studyDay.today.answers.filter(({ cardId }) => states[cardId]),
+      day,
+    ),
+    before: studyDay.today.before,
+    startedToday: studyDay.today.startedToday,
+    unstarted: library.library.cards.length - reviewed.length,
+    days: studyDay.today.daysBefore,
     model: studyDay.today.model,
     now,
     timeZone,
+    studyMinutes: studyDay.today.studyTime?.chosen,
+    ...(exam && {
+      exam: {
+        on: exam,
+        cards: theirReviewed,
+        unstarted: theirs.length - theirReviewed.size,
+        head: readDayProgress(studyDay.today, library.library.cards, exam).head,
+      },
+    }),
   });
   const analysis = analyse(cards, answers, now, timeZone, ahead);
 

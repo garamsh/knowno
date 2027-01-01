@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show QueryExecutor;
@@ -32,7 +33,6 @@ import 'account/fake_account_service.dart';
 import 'photo_import/fakes.dart';
 import 'settle_until.dart';
 import 'sharing/fakes.dart';
-import 'study/minutes_sheet.dart';
 import 'sync/fake_sync_server.dart';
 import 'media/fakes.dart';
 import 'word_breaks.dart';
@@ -85,6 +85,19 @@ final _storedLabels = jsonEncode([
     {'label': label, 'name': name},
 ]);
 
+/// Taps [start] and waits for the study session it opens. The session reads the
+/// database, which answers on the real event loop.
+Future<void> openStudy(WidgetTester tester, Finder start) async {
+  await tester.tap(start);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await settleUntil(
+    tester,
+    'the session to load',
+    () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+  );
+}
+
 void main() {
   late Scheduler scheduler;
   late QueryExecutor executor;
@@ -93,9 +106,7 @@ void main() {
   /// Composes the app over an in-memory database and theme storage holding
   /// [themeMode] when given, signed in through [account] when given and as a
   /// restored session otherwise, extracting cards through [extraction] with
-  /// a photo import kept in [jobStore], and sharing decks through [sharing];
-  /// the first-run daily minutes step has shown unless [minutesAsked] is
-  /// false.
+  /// a photo import kept in [jobStore], and sharing decks through [sharing].
   Future<void> pumpApp(
     WidgetTester tester, {
     String? themeMode,
@@ -103,7 +114,6 @@ void main() {
     ExtractionClient? extraction,
     ImportJobStore? jobStore,
     SharingServer? sharing,
-    bool minutesAsked = true,
     bool labelsStored = false,
   }) async {
     SharedPreferencesAsyncPlatform.instance =
@@ -111,7 +121,6 @@ void main() {
           'themeMode': ?themeMode,
           studyCoachShownKey: true,
           if (labelsStored) deckStorageKeys.single: _storedLabels,
-          if (minutesAsked) dailyMinutesAskedKey: true,
         });
     final themeStorage = (await tester.runAsync(
       () => SharedPreferencesWithCache.create(
@@ -190,6 +199,15 @@ void main() {
     );
     semantics.dispose();
     await tester.pumpAndSettle();
+    // The tab's counts are read from the database, which answers on the real
+    // event loop.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpAndSettle();
   }
 
   /// Shows the 노트 tab's first screen, where the decks are listed.
@@ -225,7 +243,7 @@ void main() {
   final studyThisDeck = shownTextContaining('Study this note');
 
   Future<void> addCard(WidgetTester tester, String front, String back) async {
-    await tester.tap(shownText('Add card').first);
+    await tester.tap(find.byTooltip('Add card'));
     await tester.pumpAndSettle();
     await tester.tap(shownText('Enter by hand'));
     await tester.pumpAndSettle();
@@ -240,7 +258,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card').first);
+    await tester.tap(find.byTooltip('Add card'));
     await tester.pumpAndSettle();
     expect(shownText('Enter by hand'), findsOneWidget);
     expect(shownText('Photos'), findsNothing);
@@ -248,7 +266,7 @@ void main() {
 
     await pumpApp(tester, extraction: _NoExtraction());
     await createDeckAndOpen(tester, 'French');
-    await tester.tap(shownText('Add card').first);
+    await tester.tap(find.byTooltip('Add card'));
     await tester.pumpAndSettle();
     await tester.tap(shownText('Photos'));
     await tester.pumpAndSettle();
@@ -356,7 +374,16 @@ void main() {
         expect(client.calls.every((call) => call.cancelled), isTrue);
         expect(find.byType(PhotoImportBar), findsNothing);
 
-        await tester.runAsync(container.read(accountDataProvider).clear);
+        // Cleared between frames: a read under way holds the database until
+        // its frames are pumped.
+        var cleared = false;
+        unawaited(
+          container
+              .read(accountDataProvider)
+              .clear()
+              .then((_) => cleared = true),
+        );
+        await settleUntil(tester, 'the device to be cleared', () => cleared);
         expect(store.state, isNull);
         expect(store.photos, isEmpty);
         await unmountApp(tester);
@@ -374,10 +401,9 @@ void main() {
         await startAndLeave(tester, 3);
 
         await showTab(tester, 'Home');
-        await tester.ensureVisible(shownText('Start'));
+        await tester.ensureVisible(shownText('Study'));
         await tester.pumpAndSettle();
-        await tester.tap(shownText('Start'));
-        await tester.pumpAndSettle();
+        await openStudy(tester, shownText('Study'));
         expect(find.byType(StudyScreen), findsOneWidget);
         expect(barText(tester), 'Reading photos 0/3');
         // Study lays out below the bar, so the bar covers none of its
@@ -390,7 +416,7 @@ void main() {
         );
 
         // Study goes on: a card answered.
-        expect(shownText('0/2'), findsOneWidget);
+        expect(shownText('0 / 2'), findsOneWidget);
         final study = tester.getRect(find.byType(StudyScreen));
         await tester.timedDragFrom(
           Offset(study.center.dx, study.top + study.height * 0.6),
@@ -398,7 +424,7 @@ void main() {
           const Duration(seconds: 1),
         );
         await tester.pumpAndSettle();
-        expect(shownText('1/2'), findsOneWidget);
+        expect(shownText('1 / 2'), findsOneWidget);
 
         expect(client.calls, hasLength(3));
         client.calls[0].answer.complete([word(front: 'face', meaning: '얼굴')]);
@@ -418,7 +444,7 @@ void main() {
         // Reading ends with no dialog and no screen opened.
         expect(find.byType(StudyScreen), findsOneWidget);
         expect(find.byType(Dialog), findsNothing);
-        expect(shownText('1/2'), findsOneWidget);
+        expect(shownText('1 / 2'), findsOneWidget);
 
         await tester.tap(find.byType(PhotoImportBar));
         await tester.pumpAndSettle();
@@ -462,6 +488,14 @@ void main() {
       await pumpApp(tester);
       await createDeckAndOpen(tester, 'French');
       await addCard(tester, 'chat', 'cat');
+      // What the card's change started reading finishes first: a transaction
+      // left open in fake time keeps the reads below waiting.
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AccountGate, skipOffstage: false)),
       );
@@ -609,7 +643,7 @@ void main() {
       addTearDown(tester.view.reset);
       await pumpApp(tester, labelsStored: true);
       await createDeckAndOpen(tester, 'French');
-      await tester.tap(shownText('Add card').first);
+      await tester.tap(find.byTooltip('Add card'));
       await tester.pumpAndSettle();
       await tester.tap(shownText('Enter by hand'));
       await tester.pumpAndSettle();
@@ -758,12 +792,11 @@ void main() {
     await createDeckAndOpen(tester, 'French');
     await addCard(tester, 'Chat', 'cat');
 
-    await tester.tap(studyThisDeck);
-    await tester.pumpAndSettle();
+    await openStudy(tester, studyThisDeck);
 
     expect(shownText('Chat'), findsOneWidget);
     expect(find.byTooltip('Close'), findsOneWidget);
-    expect(shownText('0/1'), findsOneWidget);
+    expect(shownText('0 / 1'), findsOneWidget);
     await unmountApp(tester);
   });
 
@@ -781,12 +814,11 @@ void main() {
       await showTab(tester, 'Home');
 
       expect(shownText('3 cards'), findsOneWidget);
-      await tester.ensureVisible(shownText('Start'));
+      await tester.ensureVisible(shownText('Study'));
       await tester.pumpAndSettle();
-      await tester.tap(shownText('Start'));
-      await tester.pumpAndSettle();
+      await openStudy(tester, shownText('Study'));
 
-      expect(shownText('0/3'), findsOneWidget);
+      expect(shownText('0 / 3'), findsOneWidget);
       await unmountApp(tester);
     },
   );
@@ -800,7 +832,7 @@ void main() {
       expect(studyThisDeck, findsNothing);
       await showTab(tester, 'Home');
       expect(shownText('Make your first card?'), findsOneWidget);
-      expect(shownText('All done'), findsNothing);
+      expect(shownText('No cards to\nreview today'), findsNothing);
 
       // Its one primary opens the deck with its add sheet up; with a card
       // added, 홈 shows the day.
@@ -817,45 +849,18 @@ void main() {
       await showTab(tester, 'Home');
       expect(shownText('Make your first card?'), findsNothing);
       expect(shownText('1 card'), findsOneWidget);
-      expect(shownText('Start'), findsOneWidget);
+      expect(shownText('Study'), findsOneWidget);
       await unmountApp(tester);
     },
   );
 
   testWidgets(
-    "the first-run daily minutes step waits for 홈: none over the deck screen or on 분석 when a deck gets its first card, then once on 홈",
-    (tester) async {
-      await pumpApp(tester, minutesAsked: false);
-      await createDeckAndOpen(tester, 'French');
-      await addCard(tester, 'Chat', 'cat');
-      expect(find.byType(BottomSheet), findsNothing);
-
-      // On 분석, 홈 behind it now has a card.
-      await showTab(tester, 'Analysis');
-      expect(find.byType(BottomSheet), findsNothing);
-      // 노트 again shows the deck it opened, over its first screen.
-      await showNotes(tester);
-      expect(find.byType(DeckScreen), findsOneWidget);
-      expect(find.byType(BottomSheet), findsNothing);
-
-      await showTab(tester, 'Home');
-      await waitForPicker(tester);
-      expect(
-        shownText('How many minutes a day will you study?'),
-        findsOneWidget,
-      );
-      await unmountApp(tester);
-    },
-  );
-
-  testWidgets(
-    'with no card left and one answered today, the deck\'s Study this note and 홈\'s Study open the finished screen',
+    'with no card left and one answered today, the deck\'s Study this note and 홈\'s Study say every card is seen',
     (tester) async {
       await pumpApp(tester);
       await createDeckAndOpen(tester, 'French');
       await addCard(tester, 'Chat', 'cat');
-      await tester.tap(studyThisDeck);
-      await tester.pumpAndSettle();
+      await openStudy(tester, studyThisDeck);
       // Answered "Know" by a swipe of the current card.
       await tester.timedDrag(
         shownText('Chat'),
@@ -878,23 +883,26 @@ void main() {
             });
         return stored;
       });
-      await tester.tap(shownText('Done'));
-      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close'));
+      // The session closes once the deck page has read its counts again.
+      await settleUntil(
+        tester,
+        'the session to close',
+        () => find.byType(StudyScreen).evaluate().isEmpty,
+      );
 
-      await tester.tap(studyThisDeck);
-      await tester.pumpAndSettle();
-      expect(shownText("You met\ntoday's goal"), findsOneWidget);
-      await tester.tap(shownText('Done'));
+      await openStudy(tester, studyThisDeck);
+      expect(shownText("You've seen every card"), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       await showTab(tester, 'Home');
 
-      expect(shownText('All done'), findsOneWidget);
+      expect(shownText('Studied today'), findsOneWidget);
       // 홈 scrolls where the test font makes it taller than its screen.
       await tester.ensureVisible(shownText('Study'));
       await tester.pumpAndSettle();
-      await tester.tap(shownText('Study'));
-      await tester.pumpAndSettle();
-      expect(shownText("You met\ntoday's goal"), findsOneWidget);
+      await openStudy(tester, shownText('Study'));
+      expect(shownText("You've seen every card"), findsOneWidget);
       await unmountApp(tester);
     },
   );
@@ -918,35 +926,19 @@ void main() {
   );
 
   testWidgets(
-    "the account screen's 하루 학습 시간 row opens the minutes picker as a screen, whose Save the row then shows",
-    (tester) async {
-      await pumpApp(tester);
-
-      await showSettings(tester);
-      expect(shownText('Study'), findsOneWidget);
-      await tester.tap(shownText('Daily study time'));
-      await waitForPicker(tester);
-      expect(find.byType(BottomSheet), findsNothing);
-      await tester.tap(find.byTooltip('5 minutes less'));
-      await tester.pumpAndSettle();
-      await tester.tap(shownText('Save'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AccountScreen), findsOneWidget);
-      expect(shownText('15 min'), findsOneWidget);
-      await unmountApp(tester);
-    },
-  );
-
-  testWidgets(
-    "the account screen's 품사 표시 row, under Study beside the minutes, opens the labels the card editor offers",
+    "the account screen's 라벨 row, in 학습 under autoplay, opens the labels the card editor offers",
     (tester) async {
       await pumpApp(tester, labelsStored: true);
 
       await showSettings(tester);
+      await tester.tap(shownText('Study'));
+      await tester.pumpAndSettle();
+      expect(shownText('Daily study time'), findsNothing);
       expect(
         tester.getRect(shownText('Labels')).top,
-        greaterThan(tester.getRect(shownText('Daily study time')).bottom),
+        greaterThan(
+          tester.getRect(shownText('Play front sound automatically')).bottom,
+        ),
       );
       await tester.tap(shownText('Labels'));
       await tester.pumpAndSettle();
@@ -969,23 +961,24 @@ void main() {
     expect(brightness(tester), Brightness.light);
 
     await showSettings(tester);
-    await tester.scrollUntilVisible(shownText('Theme'), 200);
-    await tester.pumpAndSettle();
-    await tester.tap(shownText('Theme'));
+    await tester.tap(shownText('Display'));
     await tester.pumpAndSettle();
     await tester.tap(shownText('Dark'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(brightness(tester), Brightness.dark);
 
     await showSettings(tester);
-    await tester.scrollUntilVisible(shownText('Theme'), 200);
-    await tester.tap(shownText('Theme'));
+    await tester.tap(shownText('Display'));
     await tester.pumpAndSettle();
     await tester.tap(shownText('Light'));
     await tester.pumpAndSettle();
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(brightness(tester), Brightness.light);
@@ -1016,7 +1009,7 @@ void main() {
         await createDeckAndOpen(tester, 'French');
         await addCard(tester, 'Chat', 'cat');
         await showTab(tester, 'Home');
-        expect(shownText('Start'), findsOneWidget);
+        expect(shownText('Study'), findsOneWidget);
         expect(glyphs(), Brightness.light);
         await showTab(tester, 'Analysis');
         expect(glyphs(), onGround);
@@ -1105,7 +1098,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // The add sheet, then by hand.
-        await tester.tap(shownText('Add card').first);
+        await tester.tap(find.byTooltip('Add card'));
         await tester.pumpAndSettle();
         await meetsGuidelines();
         await tester.tap(shownText('Enter by hand'));
@@ -1164,14 +1157,14 @@ void main() {
 
         await showSettings(tester);
         await meetsGuidelines();
-        // The foot is below the rows the screen builds first.
-        await tester.scrollUntilVisible(
-          shownText('Terms of Service'),
-          100,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-        await meetsGuidelines();
+        // Each page a row of the first one opens.
+        for (final row in ['ada@example.com', 'Study', 'Display', 'About']) {
+          await tester.tap(shownText(row));
+          await tester.pumpAndSettle();
+          await meetsGuidelines();
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+        }
         await unmountApp(tester);
       },
     );

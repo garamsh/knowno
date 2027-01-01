@@ -1,0 +1,74 @@
+[
+  {
+    "name": "more finished later",
+    "stored": {"goal": 20, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "fewer finished, from a device that was offline",
+    "stored": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "fewer finished at a later time, on a device that holds not every answer",
+    "stored": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 5, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 12, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "the goal the server took first stands, and is met where the other finished as many",
+    "stored": {"goal": 20, "finished": 9, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 25, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 20, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "and stands though the other was set earlier",
+    "stored": {"goal": 20, "finished": 9, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 30, "finished": 10, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 10, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "and stands where the other is smaller and was reached",
+    "stored": {"goal": 30, "finished": 4, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 12, "finished": 12, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 30, "finished": 12, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "a day met stays met",
+    "stored": {"goal": 20, "finished": 20, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 14, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 20, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "a day of rest gives way to one with a goal",
+    "stored": {"goal": 0, "finished": 0, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 3, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 3, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "and takes the place of none",
+    "stored": {"goal": 20, "finished": 3, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 0, "finished": 0, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 3, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  },
+  {
+    "name": "a day with no card to study, met by a card studied ahead",
+    "stored": {"goal": 0, "finished": 0, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 0, "finished": 0, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 0, "finished": 0, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "and met still where the other device had a goal",
+    "stored": {"goal": 0, "finished": 0, "met": true, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 3, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 3, "met": true, "updatedAt": "2026-12-01T11:00:00.000Z"}
+  },
+  {
+    "name": "the same day again, edited later, is as it was",
+    "stored": {"goal": 20, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"},
+    "saved": {"goal": 20, "finished": 5, "met": false, "updatedAt": "2026-12-01T11:00:00.000Z"},
+    "kept": {"goal": 20, "finished": 5, "met": false, "updatedAt": "2026-12-01T10:00:00.000Z"}
+  }
+]

@@ -66,56 +66,23 @@ describe("a card's progress", () => {
 describe("the next review", () => {
   const due = (at: number) => ({ lastReview: at - day, due: at });
   const today = studyDay(now, [], "UTC", 20);
+  const after = (times: number[], at = today, zone = "UTC") =>
+    nextReviewOf(times.map(due), at, zone)?.after ?? null;
 
-  it("is the first later day with a card due, each day from 04:00 to 04:00", () => {
-    expect(
-      nextReviewOf(
-        [
-          // Due today, before the day ends: not a later day's.
-          due(Date.UTC(2026, 9, 15, 3, 59)),
-          // 04:00 starts tomorrow's study day.
-          due(Date.UTC(2026, 9, 15, 4)),
-          due(Date.UTC(2026, 9, 16, 3, 59)),
-          due(Date.UTC(2026, 9, 16, 4)),
-        ],
-        today,
-        "UTC",
-        20,
-      ),
-    ).toEqual({ after: 1, cards: 2 });
-    // The last of the seven days ends at 04:00 on 21 October.
-    expect(nextReviewOf([due(Date.UTC(2026, 9, 21, 3, 59))], today, "UTC", 20)).toEqual({
-      after: 6,
-      cards: 1,
-    });
-    expect(
-      nextReviewOf(
-        [due(Date.UTC(2026, 9, 15, 3, 59)), due(Date.UTC(2026, 9, 21, 4))],
-        today,
-        "UTC",
-        20,
-      ),
-    ).toBeNull();
-  });
-
-  it("counts no more cards than the day takes", () => {
-    const cards = Array.from({ length: 30 }, () => due(Date.UTC(2026, 9, 15, 12)));
-    expect(nextReviewOf(cards, today, "UTC", 20)).toEqual({ after: 1, cards: 20 });
-    expect(nextReviewOf(cards, today, "UTC", 40)).toEqual({ after: 1, cards: 30 });
+  it("is the first later day with a card due, each day from 04:00 to 04:00, however far", () => {
+    // Due today, before the day ends, is not a later day's; 04:00 starts tomorrow's study day.
+    expect(after([Date.UTC(2026, 9, 15, 3, 59), Date.UTC(2026, 9, 15, 4)])).toBe(1);
+    expect(after([Date.UTC(2026, 9, 21, 3, 59)])).toBe(6);
+    expect(after([Date.UTC(2026, 9, 24, 4)])).toBe(10);
+    expect(after([Date.UTC(2026, 9, 15, 3, 59)])).toBeNull();
   });
 
   it("follows 04:00 local time across a change of offset", () => {
-    // 11:00 on 31 October 2025 in Los Angeles; 03:00 and 03:59 on 2 November, at UTC-8 after the
-    // change, are still 1 November's.
-    const before = studyDay(Date.UTC(2025, 9, 31, 18), [], "America/Los_Angeles", 20);
-    expect(
-      nextReviewOf(
-        [due(Date.UTC(2025, 10, 2, 11)), due(Date.UTC(2025, 10, 2, 11, 59))],
-        before,
-        "America/Los_Angeles",
-        20,
-      ),
-    ).toEqual({ after: 1, cards: 2 });
+    // 11:00 on 31 October 2025 in Los Angeles; 03:00 on 2 November, at UTC-8 after the change, is
+    // still 1 November's.
+    const zone = "America/Los_Angeles";
+    const before = studyDay(Date.UTC(2025, 9, 31, 18), [], zone, 20);
+    expect(after([Date.UTC(2025, 10, 2, 11)], before, zone)).toBe(1);
   });
 });
 

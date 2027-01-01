@@ -1,6 +1,6 @@
 # ADR 0241: Set a paid plan from RevenueCat's current entitlements, keep store grants beside admin grants, and refuse MCP to 무료
 
-> Status: accepted
+> Status: accepted; its refusal sentence naming 플러스 superseded by ADR-0373
 > Date: 2026-11-10
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

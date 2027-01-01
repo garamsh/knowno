@@ -174,7 +174,7 @@ reset role;
 select is(pg_temp.refine('d', array[pg_temp.set_of('max')]), 'started', 'it refines a set');
 select is(pg_temp.refine('d', null), 'started', 'and a note');
 select is(pg_temp.refine('b', array[pg_temp.set_of('one')]), 'not_open', 'Free stays closed');
-select is(pg_temp.refine('a', null), 'not_open', 'and so does an admin, on 스페셜');
+select is(pg_temp.refine('a', null), 'started', 'and an admin, on 스페셜, refines whatever the terms say');
 
 -- Free opened, with 3 a set.
 

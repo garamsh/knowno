@@ -19,18 +19,12 @@ import { loadEngine } from "../engine";
 import init, { schedule } from "@/design/engine-wasm/knowno_engine_wasm.js";
 import type { AnswerWrite } from "../answer-write";
 import type { StudyCard } from "../session";
-import { paceOf } from "../study-time";
 import { textContent } from "@/testing/content";
 
 /** A day with no answer stored in it before the session. */
 const noAnswerToday = {
   answers: [],
-  studiedMs: 0,
   met: false,
-  streakBefore: 0,
-  weekBefore: [],
-  grassBefore: 0,
-  date: 0,
 };
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -387,7 +381,7 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
-        every="/study"
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
@@ -404,17 +398,15 @@ describe("a study session's writes", () => {
           known: [],
           history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: { [card.id]: before },
-          pace: paceOf([], "fsrs7"),
-          dailyMinutes: 20,
-          goal: null,
+          goalDay: null,
           today: noAnswerToday,
-          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-          unfinished: true,
+          elsewhere: 0,
         }}
       />,
     );
@@ -458,7 +450,7 @@ describe("a study session's writes", () => {
 
     render(
       <StudyScreen
-        every="/study"
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
@@ -470,17 +462,15 @@ describe("a study session's writes", () => {
           known: [],
           history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: {},
-          pace: paceOf([], "fsrs7"),
-          dailyMinutes: 20,
-          goal: null,
+          goalDay: null,
           today: noAnswerToday,
-          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-          unfinished: true,
+          elsewhere: 0,
         }}
       />,
     );
@@ -501,7 +491,7 @@ describe("a study session's writes", () => {
   it("schedules a new card's first answer from that answer alone", async () => {
     render(
       <StudyScreen
-        every="/study"
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
@@ -513,17 +503,15 @@ describe("a study session's writes", () => {
           known: [],
           history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: {},
-          pace: paceOf([], "fsrs7"),
-          dailyMinutes: 20,
-          goal: null,
+          goalDay: null,
           today: noAnswerToday,
-          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-          unfinished: true,
+          elsewhere: 0,
         }}
       />,
     );
@@ -548,7 +536,7 @@ describe("a study session's writes", () => {
     const before = { lastReview: earlier.at, due: start - day };
     render(
       <StudyScreen
-        every="/study"
+        nextCards={vi.fn()}
         loading={null}
         plan={{
           startedAt: start,
@@ -565,17 +553,15 @@ describe("a study session's writes", () => {
           known: [],
           history: {},
           model: "fsrs6",
-          resumed: false,
           earlier: null,
           more: [],
-          extra: [],
+          unsent: 0,
+          unsentDue: 0,
+          target: { cards: 9, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
           before: { [card.id]: before },
-          pace: paceOf([], "fsrs7"),
-          dailyMinutes: 20,
-          goal: null,
+          goalDay: null,
           today: noAnswerToday,
-          elsewhere: { cards: 0, timeSpentMs: 0, left: { cards: 0, minutes: 0 } },
-          unfinished: true,
+          elsewhere: 0,
         }}
       />,
     );

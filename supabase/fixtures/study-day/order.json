@@ -1,0 +1,153 @@
+{
+  "start": "2026-10-14T04:00:00Z",
+  "end": "2026-10-15T04:00:00Z",
+  "cases": [
+    {
+      "name": "due cards in the order read, then new ones oldest first, then the least likely recalled",
+      "cards": [
+        {"id": "new late", "createdAt": "2026-09-03T00:00:00Z"},
+        {"id": "due b", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-13T09:00:00Z", "due": "2026-10-14T20:00:00Z", "recall": 0.88},
+        {"id": "ahead high", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.97},
+        {"id": "due a", "createdAt": "2026-09-02T00:00:00Z", "lastReview": "2026-10-13T09:00:00Z", "due": "2026-10-14T05:00:00Z", "recall": 0.9},
+        {"id": "new early", "createdAt": "2026-09-02T00:00:00Z"},
+        {"id": "ahead low", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-04T09:00:00Z", "due": "2026-11-20T09:00:00Z", "recall": 0.91},
+        {"id": "ahead middle", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-10T09:00:00Z", "due": "2026-10-16T09:00:00Z", "recall": 0.94}
+      ],
+      "first": ["due b", "due a", "new early", "new late"],
+      "fresh": 2,
+      "backlog": false,
+      "early": ["due b", "due a", "ahead low", "ahead middle", "ahead high"],
+      "due": 2
+    },
+    {
+      "name": "due by the last second before 04:00, and not at 04:00",
+      "cards": [
+        {"id": "last", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-13T09:00:00Z", "due": "2026-10-15T03:59:59Z", "recall": 0.9},
+        {"id": "next", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-13T09:00:00Z", "due": "2026-10-15T04:00:00Z", "recall": 0.9}
+      ],
+      "first": ["last"],
+      "fresh": 0,
+      "backlog": false,
+      "early": ["last", "next"],
+      "due": 1
+    },
+    {
+      "name": "studied ahead, an equal recall goes to the lower id",
+      "cards": [
+        {"id": "c", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.95},
+        {"id": "a", "createdAt": "2026-09-03T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.95},
+        {"id": "b", "createdAt": "2026-09-02T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.95}
+      ],
+      "first": [],
+      "fresh": 0,
+      "backlog": false,
+      "early": ["a", "b", "c"],
+      "due": 0
+    },
+    {
+      "name": "a card answered today is in neither order: missed or known, new, due or ahead",
+      "cards": [
+        {"id": "new missed", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T08:00:00Z", "due": "2026-10-14T08:10:00Z", "recall": 0.6, "answers": [["2026-10-14T08:00:00Z", false]]},
+        {"id": "due known", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T08:01:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.99, "answers": [["2026-10-14T08:01:00Z", true]]},
+        {"id": "due missed", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T08:02:00Z", "due": "2026-10-15T08:02:00Z", "recall": 0.7, "answers": [["2026-10-14T08:02:00Z", false]]},
+        {"id": "missed then known", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T08:04:00Z", "due": "2026-10-16T09:00:00Z", "recall": 0.8, "answers": [["2026-10-14T08:03:00Z", false], ["2026-10-14T08:04:00Z", true]]},
+        {"id": "known then missed", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T08:06:00Z", "due": "2026-10-15T08:06:00Z", "recall": 0.75, "answers": [["2026-10-14T08:05:00Z", true], ["2026-10-14T08:06:00Z", false]]},
+        {"id": "ahead known", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T08:07:00Z", "due": "2026-10-28T09:00:00Z", "recall": 0.99, "answers": [["2026-10-14T08:07:00Z", true]]},
+        {"id": "ahead", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.95},
+        {"id": "due", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-13T09:00:00Z", "due": "2026-10-14T09:00:00Z", "recall": 0.9},
+        {"id": "new", "createdAt": "2026-09-01T00:00:00Z"}
+      ],
+      "first": ["due", "new"],
+      "fresh": 1,
+      "backlog": false,
+      "early": ["due", "ahead"],
+      "due": 3
+    },
+    {
+      "name": "a card answered at 03:59, the day before, is studied again",
+      "cards": [
+        {"id": "missed", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-14T03:59:59Z", "due": "2026-10-14T04:09:59Z", "recall": 0.6, "answers": [["2026-10-14T03:59:59Z", false]]}
+      ],
+      "first": ["missed"],
+      "fresh": 0,
+      "backlog": false,
+      "early": ["missed"],
+      "due": 1
+    },
+    {
+      "name": "in a backlog every due card is taken, the earliest due first, before every new one",
+      "cards": [
+        {"id": "new", "createdAt": "2026-09-01T00:00:00Z"},
+        {"id": "due 0", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-09-14T09:00:00Z", "due": "2026-10-13T09:00:00Z", "recall": 0.5},
+        {"id": "due 1", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-09-14T09:00:00Z", "due": "2026-10-12T09:00:00Z", "recall": 0.5},
+        {"id": "due 2", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-09-14T09:00:00Z", "due": "2026-10-11T09:00:00Z", "recall": 0.5},
+        {"id": "due 3", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-09-14T09:00:00Z", "due": "2026-10-10T09:00:00Z", "recall": 0.5},
+        {"id": "due 4", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-09-14T09:00:00Z", "due": "2026-10-09T09:00:00Z", "recall": 0.5},
+        {"id": "ahead", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.95}
+      ],
+      "first": ["due 4", "due 3", "due 2", "due 1", "due 0", "new"],
+      "fresh": 1,
+      "backlog": true,
+      "early": ["due 0", "due 1", "due 2", "due 3", "due 4", "ahead"],
+      "due": 5
+    },
+    {
+      "name": "a card whose recall is unknown is not studied ahead",
+      "cards": [
+        {"id": "unknown", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z"},
+        {"id": "known", "createdAt": "2026-09-01T00:00:00Z", "lastReview": "2026-10-12T09:00:00Z", "due": "2026-10-20T09:00:00Z", "recall": 0.95}
+      ],
+      "first": [],
+      "fresh": 0,
+      "backlog": false,
+      "early": ["known"],
+      "due": 0
+    },
+    {
+      "name": "no card is left",
+      "cards": [],
+      "first": [],
+      "fresh": 0,
+      "backlog": false,
+      "early": [],
+      "due": 0
+    }
+  ],
+  "goalOrders": [
+    {
+      "name": "a day not backlogged holds every review, so its cards come as read",
+      "ordered": ["r1", "r2", "r3", "n1", "n2", "n3"],
+      "fresh": 3,
+      "head": {"reviews": 3, "fresh": 2},
+      "expect": ["r1", "r2", "r3", "n1", "n2", "n3"]
+    },
+    {
+      "name": "in a backlog the new cards of the goal come before the other reviews",
+      "ordered": ["r1", "r2", "r3", "r4", "n1", "n2", "n3"],
+      "fresh": 3,
+      "head": {"reviews": 2, "fresh": 2},
+      "expect": ["r1", "r2", "n1", "n2", "r3", "r4", "n3"]
+    },
+    {
+      "name": "opened again past the goal's reviews, its new cards come first",
+      "ordered": ["r3", "r4", "n2", "n3"],
+      "fresh": 2,
+      "head": {"reviews": 0, "fresh": 1},
+      "expect": ["n2", "r3", "r4", "n3"]
+    },
+    {
+      "name": "with new cards alone left, they come as read",
+      "ordered": ["n1", "n2"],
+      "fresh": 2,
+      "head": {"reviews": 0, "fresh": 2},
+      "expect": ["n1", "n2"]
+    },
+    {
+      "name": "fewer reviews in the notes chosen than the goal holds",
+      "ordered": ["r1", "n1", "n2"],
+      "fresh": 2,
+      "head": {"reviews": 5, "fresh": 1},
+      "expect": ["r1", "n1", "n2"]
+    }
+  ]
+}
