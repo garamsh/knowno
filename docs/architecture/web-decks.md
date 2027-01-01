@@ -4,6 +4,8 @@ The web's `decks` feature: the deck list, a deck's page, the first run with no d
 
 ## Current decisions
 
+Exam mode's row over the notes and its item first in a note's menu are `study`'s, handed to the pages by the route ([`web-study.md`](web-study.md) §Exam).
+
 ### Reads
 
 - The 노트 page (`/decks`) reads `decks`' `readDeckList` and `study`'s `readToday` together, as 홈 does ([`web-study.md`](web-study.md)); `/decks/[id]` reads `readLibrary` over the deck it names (that deck with its description, and its cards with both sides), `readToday` and the user's display name (`readDisplayName`), together; its title reads the same `readLibrary` through React's `cache` (`read-deck.ts` beside the page), so the page and its title make one request (#281).
