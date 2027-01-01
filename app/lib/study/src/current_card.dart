@@ -162,62 +162,66 @@ class _CurrentCardState extends State<CurrentCard>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Semantics(
-            container: true,
-            label: l10n.currentCardSemantics(
-              spokenCells(l10n, drawnCellsOf(widget.card), revealed: false),
-            ),
-            customSemanticsActions: {
-              CustomSemanticsAction(label: l10n.know): () =>
-                  _commit(Answer.know),
-              CustomSemanticsAction(label: l10n.dontKnow): () =>
-                  _commit(Answer.dontKnow),
-              if (_sound case final sound?)
-                CustomSemanticsAction(label: l10n.playAudio): () =>
-                    playAudio(context, sound),
-            },
-            excludeSemantics: true,
-            child: GestureDetector(
-              // The card follows the finger from where it touched down.
-              dragStartBehavior: DragStartBehavior.down,
-              onHorizontalDragStart: (_) => widget.onDragStart?.call(),
-              onHorizontalDragUpdate: _onDragUpdate,
-              onHorizontalDragEnd: _onDragEnd,
-              onHorizontalDragCancel: _springBack,
-              child: Stack(
-                clipBehavior: Clip.none,
-                fit: StackFit.expand,
-                children: [
-                  if (widget.next)
-                    const Positioned(
-                      left: StudyStyle.nextInset,
-                      right: StudyStyle.nextInset,
-                      top: StudyStyle.nextDrop,
-                      bottom: -StudyStyle.nextDrop,
-                      child: _NextCard(key: Key('nextCard')),
-                    ),
-                  AnimatedBuilder(
-                    animation: _drag,
-                    builder: (context, child) => Transform.translate(
-                      offset: Offset(_drag.value, 0),
-                      child: Transform.rotate(
-                        angle: _drag.value * StudyStyle.tiltPerPixel,
-                        child: _DragFeedback(
-                          offset: _drag.value,
-                          child: child!,
+          // Its content says nothing of the height the card asks for.
+          child: SizedBox(
+            height: StudyStyle.currentMinHeight,
+            child: Semantics(
+              container: true,
+              label: l10n.currentCardSemantics(
+                spokenCells(l10n, drawnCellsOf(widget.card), revealed: false),
+              ),
+              customSemanticsActions: {
+                CustomSemanticsAction(label: l10n.know): () =>
+                    _commit(Answer.know),
+                CustomSemanticsAction(label: l10n.dontKnow): () =>
+                    _commit(Answer.dontKnow),
+                if (_sound case final sound?)
+                  CustomSemanticsAction(label: l10n.playAudio): () =>
+                      playAudio(context, sound),
+              },
+              excludeSemantics: true,
+              child: GestureDetector(
+                // The card follows the finger from where it touched down.
+                dragStartBehavior: DragStartBehavior.down,
+                onHorizontalDragStart: (_) => widget.onDragStart?.call(),
+                onHorizontalDragUpdate: _onDragUpdate,
+                onHorizontalDragEnd: _onDragEnd,
+                onHorizontalDragCancel: _springBack,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  fit: StackFit.expand,
+                  children: [
+                    if (widget.next)
+                      const Positioned(
+                        left: StudyStyle.nextInset,
+                        right: StudyStyle.nextInset,
+                        top: StudyStyle.nextDrop,
+                        bottom: -StudyStyle.nextDrop,
+                        child: _NextCard(key: Key('nextCard')),
+                      ),
+                    AnimatedBuilder(
+                      animation: _drag,
+                      builder: (context, child) => Transform.translate(
+                        offset: Offset(_drag.value, 0),
+                        child: Transform.rotate(
+                          angle: _drag.value * StudyStyle.tiltPerPixel,
+                          child: _DragFeedback(
+                            offset: _drag.value,
+                            child: child!,
+                          ),
                         ),
                       ),
+                      child: switch (widget.demo) {
+                        final answer? => _Demo(
+                          answer: answer,
+                          progress: widget.demoProgress,
+                          child: CardFace.of(widget.card),
+                        ),
+                        null => CardFace.of(widget.card),
+                      },
                     ),
-                    child: switch (widget.demo) {
-                      final answer? => _Demo(
-                        answer: answer,
-                        progress: widget.demoProgress,
-                        child: CardFace.of(widget.card),
-                      ),
-                      null => CardFace.of(widget.card),
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

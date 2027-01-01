@@ -46,6 +46,7 @@ import '../find_glyph.dart';
 import '../media/fakes.dart';
 import '../word_breaks.dart';
 import 'fixtures.dart';
+import '../app_fonts.dart';
 import 'study_storage.dart';
 
 /// Schedules every review one day out, at once.
@@ -3177,6 +3178,82 @@ void main() {
             reason: 'no answer, so no grade',
           );
           await study.close();
+        },
+      );
+    }
+  });
+
+  // Last in the file: the fonts it loads, which set how much room the words
+  // take, stay for every test after them.
+  group('with the app\'s fonts', () {
+    setUpAll(loadAppFonts);
+
+    for (final height in [640.0, 711.0]) {
+      testWidgets(
+        'on a 320 by $height phone at twice the text size the goal\'s card and '
+        'the card for every card seen show their line whole above their buttons',
+        (tester) async {
+          final study = await _open(
+            tester,
+            ['a'],
+            size: Size(320, height),
+            textScale: 2,
+            locale: const Locale('ko'),
+          );
+
+          void expectLineWhole(String line, List<String> buttons) {
+            final scroll = find.descendant(
+              of: find.byType(MomentCard),
+              matching: find.byType(SingleChildScrollView),
+            );
+            expect(
+              tester.getRect(shownText(line)).bottom,
+              lessThanOrEqualTo(tester.getRect(scroll).bottom),
+            );
+            for (final label in buttons) {
+              final button = widgetWithShownText(AppButton, label);
+              expect(button.hitTestable(), findsOneWidget, reason: label);
+              expect(tester.getRect(button).bottom, lessThanOrEqualTo(height));
+            }
+          }
+
+          await study.know();
+          await study.settle();
+          await _act(tester, find.byType(PreviousCardView), '모른다로 바꾸기');
+          await study.settle();
+          expectLineWhole('원하면 이어서 학습할 수 있어요', ['이어서 학습하기', '오늘은 여기까지']);
+
+          await _act(tester, find.byType(PreviousCardView), '안다로 바꾸기');
+          await study.reopen();
+          await study.settle();
+          expectLineWhole('다음 복습은 내일이에요', ['완료']);
+        },
+      );
+
+      testWidgets(
+        'on a 320 by $height phone at twice the text size every step of the '
+        'coach keeps its buttons on screen',
+        (tester) async {
+          await _open(
+            tester,
+            ['a', 'b', 'c'],
+            size: Size(320, height),
+            textScale: 2,
+            locale: const Locale('ko'),
+            coachShown: false,
+          );
+          for (final next in ['다음', '다음', '시작하기']) {
+            await tester.pump(const Duration(milliseconds: 500));
+            for (final label in ['이전', next]) {
+              expect(
+                tester.getRect(widgetWithShownText(AppButton, label)).bottom,
+                lessThanOrEqualTo(height),
+                reason: label,
+              );
+            }
+            await tester.tap(widgetWithShownText(AppButton, next));
+            await tester.pump();
+          }
         },
       );
     }
