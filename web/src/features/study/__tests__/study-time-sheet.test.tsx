@@ -1,0 +1,189 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { DeckId } from "@/features/decks";
+import { unreachableMessage } from "@/design/read-failure";
+
+import type { ExamSetup } from "../components/exam-types";
+import { StudyTimeSheet } from "../components/study-time-sheet";
+
+const deck = "a" as DeckId;
+
+function setupOf(over: Partial<ExamSetup> = {}) {
+  return {
+    plus: true,
+    today: "2027-01-01",
+    notes: [{ id: deck, name: "한국사", cards: 96 }],
+    exam: null,
+    preview: vi.fn(() =>
+      Promise.resolve({
+        plan: {
+          daysLeft: 30,
+          perDay: 44,
+          minutes: 9,
+          covers: 96,
+          total: 96,
+          perDayForAll: 44,
+          shortOfTime: false,
+        },
+      }),
+    ),
+    save: vi.fn(() => Promise.resolve({ saved: true as const })),
+    end: vi.fn(() => Promise.resolve({ saved: true as const })),
+    ...over,
+  } satisfies ExamSetup;
+}
+
+const press = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element);
+    await Promise.resolve();
+  });
+};
+
+function open(over: Partial<Parameters<typeof StudyTimeSheet>[0]> = {}) {
+  const props = {
+    minutes: 10,
+    started: false,
+    preview: (minutes: number) =>
+      minutes * 5 >= 700 ? { cards: 700, all: true } : { cards: minutes * 5, all: false },
+    exam: setupOf(),
+    save: vi.fn(() => Promise.resolve({ saved: true as const })),
+    close: vi.fn(),
+    ...over,
+  };
+  render(<StudyTimeSheet {...props} />);
+  return props;
+}
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const figure = () => button(/직접 쓰기$/);
+
+describe("the study time sheet", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("follows − and +, the arrow keys and the times often picked, and keeps only on 저장", async () => {
+    const props = open();
+    expect(figure()).toHaveAccessibleName("10분, 직접 쓰기");
+    expect(button("줄이기")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText("바꾼 시간은 내일부터예요")).toBeNull();
+
+    await press(button("늘리기"));
+    expect(figure()).toHaveAccessibleName("15분, 직접 쓰기");
+    expect(screen.getByText("약 75장")).toBeInTheDocument();
+    fireEvent.keyDown(button("늘리기"), { key: "ArrowUp" });
+    fireEvent.keyDown(button("늘리기"), { key: "ArrowRight" });
+    fireEvent.keyDown(figure(), { key: "ArrowLeft" });
+    expect(figure()).toHaveAccessibleName("20분, 직접 쓰기");
+
+    await press(button("2시간"));
+    expect(button("2시간")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("약 600장")).toBeInTheDocument();
+    await press(button("늘리기"));
+    expect(screen.getByText("가진 카드 700장 모두")).toBeInTheDocument();
+    expect(props.save).not.toHaveBeenCalled();
+
+    await press(button("저장"));
+    expect(props.save).toHaveBeenCalledWith(150);
+    expect(props.close).toHaveBeenCalled();
+  });
+
+  it("goes on while + is held, and adds no step on letting go", () => {
+    vi.useFakeTimers();
+    open();
+    const more = button("늘리기");
+    fireEvent.pointerDown(more);
+    act(() => {
+      vi.advanceTimersByTime(450 + 130 * 2);
+    });
+    fireEvent.pointerUp(more);
+    fireEvent.click(more);
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(figure()).toHaveAccessibleName("25분, 직접 쓰기");
+  });
+
+  it("takes a typed time to the nearest one that can be kept, and drops it on Escape", async () => {
+    const props = open();
+    await press(figure());
+    const minutes = screen.getByRole("textbox", { name: "분" });
+    expect(minutes).toHaveFocus();
+    fireEvent.change(minutes, { target: { value: "47" } });
+    expect(screen.getByText("약 225장")).toBeInTheDocument();
+    fireEvent.keyDown(minutes, { key: "Escape" });
+    expect(figure()).toHaveAccessibleName("10분, 직접 쓰기");
+    expect(figure()).toHaveFocus();
+    expect(props.close).not.toHaveBeenCalled();
+
+    await press(figure());
+    fireEvent.change(screen.getByRole("textbox", { name: "시간" }), { target: { value: "99" } });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "분" }), { key: "Enter" });
+    expect(figure()).toHaveAccessibleName("24시간, 직접 쓰기");
+
+    await press(figure());
+    fireEvent.change(screen.getByRole("textbox", { name: "시간" }), { target: { value: "1" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "분" }), { target: { value: "28" } });
+    await press(button("저장"));
+    expect(props.save).toHaveBeenCalledWith(90);
+  });
+
+  it("says a new time counts from tomorrow once a card was answered", () => {
+    open({ started: true });
+    expect(screen.getByText("바꾼 시간은 내일부터예요")).toBeInTheDocument();
+  });
+
+  it("keeps the time and says why where it could not be saved, and saves it on another press", async () => {
+    const save = vi
+      .fn()
+      .mockResolvedValueOnce({ saved: false, failure: "unreachable" })
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ saved: true });
+    const props = open({ save });
+    await press(button("30분"));
+    await press(button("저장"));
+    expect(screen.getByRole("alert")).toHaveTextContent(unreachableMessage);
+    expect(figure()).toHaveAccessibleName("30분, 직접 쓰기");
+    await press(button("저장"));
+    expect(screen.getByRole("alert")).toHaveTextContent("저장하지 못했어요");
+    expect(props.close).not.toHaveBeenCalled();
+    await press(button("저장"));
+    expect(props.close).toHaveBeenCalled();
+  });
+
+  it("opens the note list's 시험 모드 screen, and what 플러스 opens without it", async () => {
+    open();
+    await press(button("시험에 맞추기"));
+    expect(screen.getByRole("dialog", { name: "시험 모드" })).toBeInTheDocument();
+  });
+
+  it("shows an account without 플러스 what 플러스 opens", async () => {
+    open({ exam: setupOf({ plus: false }) });
+    await press(button("시험에 맞추기"));
+    expect(screen.getByRole("dialog", { name: "시험에 맞춰 공부해 볼까요?" })).toBeInTheDocument();
+  });
+
+  it("stands the exam in the time's place, and turns it off only once asked", async () => {
+    const exam = setupOf({ exam: { date: "2027-01-31", deckIds: [deck] } });
+    open({ exam });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText("시험까지 30일")).toBeInTheDocument();
+    expect(screen.getByText("하루 약 44장")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /직접 쓰기$/ })).toBeNull();
+
+    await press(button("시간으로 맞추기"));
+    const question = screen.getByRole("dialog", { name: "시험 모드를 끌까요?" });
+    expect(question).toHaveAccessibleDescription("하루 10분으로 바뀌어요");
+    await press(button("취소"));
+    expect(exam.end).not.toHaveBeenCalled();
+
+    await press(button("시간으로 맞추기"));
+    await press(button("끄기"));
+    expect(exam.end).toHaveBeenCalled();
+  });
+});
