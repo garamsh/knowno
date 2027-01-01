@@ -1,11 +1,10 @@
-// The daily study time a user picks, as its sheet offers it: 10 minutes to 24 hours, by fives.
+import { maxStudyMinutes, minStudyMinutes, studyMinutesStep } from "./time-goal";
 
-export const leastStudyMinutes = 10;
-export const mostStudyMinutes = 24 * 60;
+// The daily study time a user picks, as its sheet offers it.
 
 /** What − and + stop at: by 5 up to an hour, by 30 up to three hours, then by the hour. */
 const stops: readonly number[] = [
-  ...Array.from({ length: 11 }, (_, index) => leastStudyMinutes + index * 5),
+  ...Array.from({ length: 11 }, (_, index) => minStudyMinutes + index * studyMinutesStep),
   ...[90, 120, 150, 180],
   ...Array.from({ length: 21 }, (_, index) => (index + 4) * 60),
 ];
@@ -18,7 +17,8 @@ export function nextStop(minutes: number, by: 1 | -1): number {
 
 /** The time nearest [minutes] that can be kept. */
 export function nearestStudyMinutes(minutes: number): number {
-  return Math.max(leastStudyMinutes, Math.min(mostStudyMinutes, Math.round(minutes / 5) * 5));
+  const stepped = Math.round(minutes / studyMinutesStep) * studyMinutesStep;
+  return Math.max(minStudyMinutes, Math.min(maxStudyMinutes, stepped));
 }
 
 /** [minutes] in words: "10분", "1시간", "1시간 30분". */

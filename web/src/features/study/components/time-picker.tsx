@@ -4,13 +4,8 @@ import { type KeyboardEvent, useEffect, useRef } from "react";
 
 import { AppIcon } from "@/design/app-icon";
 
-import {
-  leastStudyMinutes,
-  mostStudyMinutes,
-  nearestStudyMinutes,
-  nextStop,
-  studyMinutesWords,
-} from "../study-minutes";
+import { nearestStudyMinutes, nextStop, studyMinutesWords } from "../study-minutes";
+import { maxStudyMinutes, minStudyMinutes } from "../time-goal";
 
 /** How long − or + is held before it goes on by itself, and how often it then steps. */
 const holdAfter = 450;
@@ -80,7 +75,7 @@ export function TimePicker({
     return true;
   };
   const stepButton = (by: 1 | -1) => {
-    const end = by > 0 ? shown >= mostStudyMinutes : shown <= leastStudyMinutes;
+    const end = by > 0 ? shown >= maxStudyMinutes : shown <= minStudyMinutes;
     const again = () => {
       held.current = true;
       if (step(by)) hold.current = setTimeout(again, stepEvery);

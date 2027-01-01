@@ -10,6 +10,7 @@ import { Sheet } from "@/design/sheet";
 
 import { daysUntil, examCountdown } from "../exam-days";
 import { studyMinutesWords } from "../study-minutes";
+import type { TimePreview } from "../time-goal";
 import { ExamOpen } from "./exam-entry";
 import type { ExamSetup } from "./exam-types";
 import { TimePicker, type Typed, typedMinutes } from "./time-picker";
@@ -17,7 +18,7 @@ import { TimePicker, type Typed, typedMinutes } from "./time-picker";
 const notSaved = "저장하지 못했어요. 다시 시도해 주세요.";
 
 /** What a time gets through: about how many cards, and whether they are all there are. */
-export type TimePreview = (minutes: number) => { cards: number; all: boolean };
+export type PreviewOfTime = (minutes: number) => TimePreview;
 
 type Written = Awaited<ReturnType<ExamSetup["save"]>>;
 
@@ -38,7 +39,7 @@ export function StudyTimeSheet({
   minutes: number;
   /** Whether a card was answered today, which keeps a new time for tomorrow. */
   started: boolean;
-  preview: TimePreview;
+  preview: PreviewOfTime;
   /** 시험 모드 as the note list has it, an exam that is on with it. */
   exam: ExamSetup;
   save: (minutes: number) => Promise<Written>;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { saveStudyTimeChoice } from "@/features/study/actions";
 import {
   type ChatLine,
   ChatBubble,
@@ -28,6 +29,10 @@ import {
   studyDateOf,
   studyDayStart,
   studyHref,
+  studyMinutesWords,
+  StudyTimeAsk,
+  StudyTimeGoal,
+  timePreviewOf,
 } from "@/features/study";
 
 import { Mascot, type MascotExpression } from "@/design/brand";
@@ -49,6 +54,7 @@ import {
 import { HomeScene } from "@/design/home-scene";
 import { sceneClear } from "@/design/home-scene-clear";
 import { ProfileButton, readInitial } from "./profile-button";
+import { studyTimeOf } from "./read-study-time";
 import { SkyThemeColor } from "@/design/sky-theme-color";
 
 /**
@@ -59,7 +65,8 @@ import { SkyThemeColor } from "@/design/sky-theme-color";
  * cards studied over the goal; and on a day with no review due that it rests. With notes but no
  * card, how to start, and no streak; with no note, how to start. A day that cannot be counted puts
  * why in the streak's place over "공부하기". With a failed read of the notes, why. From 1024 px the
- * side menu's lockup draws the app's name, so 홈's is read and not drawn.
+ * side menu's lockup draws the app's name, so 홈's is read and not drawn. Where the day is counted
+ * from a study time (ADR 0381), "오늘의 목표" opens it, and the question of another is asked here.
  */
 export async function Today() {
   const [read, today, initial, owner, exam] = await Promise.all([
@@ -148,6 +155,13 @@ export async function Today() {
   const examDays =
     exam && daysUntil(studyDateOf(studyDayStart(readAt, timeZone), timeZone), exam.date);
 
+  // The day's time, for an account it is counted for; another's 홈 is as it was.
+  const time = progress.time;
+  const studyTime = await studyTimeOf(progress, today.today);
+  const about = time
+    ? minutes !== null && `약 ${studyMinutesWords(minutes)}`
+    : minutes !== null && `약 ${String(minutes)}분`;
+
   return (
     <Home
       initial={initial}
@@ -172,13 +186,17 @@ export async function Today() {
           </>
         ) : (
           <>
-            <Figure label="오늘의 목표">{goal}장</Figure>
+            <Figure label="오늘의 목표" opener={studyTime && <StudyTimeGoal time={studyTime} />}>
+              {goal}장
+            </Figure>
             {/* Its line's place is kept where the time cannot be told. */}
             <ExamLines days={examDays}>
               <Line id="hero-time">
                 {finished > 0
                   ? `${String(finished)}장 공부했어요`
-                  : minutes !== null && `약 ${String(minutes)}분`}
+                  : time?.stretched && about
+                    ? `복습할 카드가 많아요, ${about}`
+                    : about}
               </Line>
             </ExamLines>
           </>
@@ -186,7 +204,21 @@ export async function Today() {
       }
       ground={<StreakDays streak={streak} week={week} />}
       grass={grass}
-      actions={<EnterLink href={href} label="공부하기" />}
+      actions={
+        <>
+          <EnterLink href={href} label="공부하기" />
+          {time?.ask && owner !== null && (
+            <StudyTimeAsk
+              owner={owner}
+              way={time.ask.way}
+              current={time.chosen}
+              minutes={time.ask.minutes}
+              cards={timePreviewOf(time.ask.minutes, time.basis).cards}
+              save={saveStudyTimeChoice}
+            />
+          )}
+        </>
+      }
     />
   );
 }
@@ -200,13 +232,24 @@ function Title({ children }: { children: ReactNode }) {
   );
 }
 
-/** The sky's heading: [label] over a count, a large figure. */
-function Figure({ label, children }: { label: string; children: ReactNode }) {
+/** The sky's heading: [label] over a count, a large figure, [opener] standing where it is drawn. */
+function Figure({
+  label,
+  opener,
+  children,
+}: {
+  label: string;
+  opener?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
-      <span className="text-label">{label}</span>{" "}
-      <span className="font-display text-hero-figure break-keep tabular-nums">{children}</span>
-    </h2>
+    <>
+      {opener}
+      <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
+        <span className={opener ? "sr-only" : "text-label"}>{label}</span>{" "}
+        <span className="font-display text-hero-figure break-keep tabular-nums">{children}</span>
+      </h2>
+    </>
   );
 }
 
