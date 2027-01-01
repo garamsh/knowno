@@ -172,7 +172,7 @@ void main() {
     await _tap(tester, find.byTooltip(_ko.examNextMonth));
     await _tap(tester, _day(14));
     expect(find.byType(ExamDates), findsNothing);
-    expect(find.text('11월 14일 토요일'), findsOneWidget);
+    expect(shownText('11월 14일 토요일'), findsOneWidget);
     expect(find.text(_ko.examRemaining(30)), findsOneWidget);
 
     // No note, or one with no card, turns nothing on.
