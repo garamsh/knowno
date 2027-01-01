@@ -239,3 +239,12 @@ final purchaseOfferProvider = Provider<Future<void> Function(BuildContext)?>((
       ? showPlusPage
       : null;
 });
+
+/// Whether the account is known to be without 플러스, so what 플러스 holds is
+/// locked. A plan that is not known locks nothing.
+final planLockedProvider = Provider<bool>(
+  (ref) => switch (ref.watch(planProvider)) {
+    PlanKnown(:final standing) => standing.canBuy,
+    _ => false,
+  },
+);

@@ -5081,6 +5081,120 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'말랑이와 지난 대화'**
   String get settingsPastConversation;
+
+  /// The row, the menu item and the sheet of exam mode.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험 모드'**
+  String get examMode;
+
+  /// Under 시험 모드 while it is off.
+  ///
+  /// In ko, this message translates to:
+  /// **'날짜에 맞춰 할 양을 정해요'**
+  String get examRowOff;
+
+  /// The study days left until the exam.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험까지 {days}일'**
+  String examDaysLeft(int days);
+
+  /// The exam's date and how many notes it covers.
+  ///
+  /// In ko, this message translates to:
+  /// **'{date}, 노트 {count}개'**
+  String examRowOn(String date, int count);
+
+  /// In place of the days left on the exam's day.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘이 시험 날이에요'**
+  String get examToday;
+
+  /// Heading of the exam sheet's date.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험 날짜'**
+  String get examDate;
+
+  /// Beside the chosen date.
+  ///
+  /// In ko, this message translates to:
+  /// **'{days}일 남음'**
+  String examRemaining(int days);
+
+  /// Heading of the exam sheet's notes.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험에 나오는 노트'**
+  String get examNotes;
+
+  /// What an exam asks of a day.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 평균 약 {cards}장, 약 {minutes}분'**
+  String examPerDay(int cards, int minutes);
+
+  /// Under examPerDay.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험 날 기억나도록 나눴어요'**
+  String get examSpread;
+
+  /// First line when there is not time for every card.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {cards}장씩 하면'**
+  String examShortPerDay(int cards);
+
+  /// Second line when there is not time for every card.
+  ///
+  /// In ko, this message translates to:
+  /// **'{total}장 중 약 {covers}장을 볼 수 있어요'**
+  String examShortCovers(int total, int covers);
+
+  /// Third line when there is not time for every card.
+  ///
+  /// In ko, this message translates to:
+  /// **'모두 보려면 하루 평균 약 {cards}장'**
+  String examShortForAll(int cards);
+
+  /// The exam sheet's button while off.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험 모드 켜기'**
+  String get examTurnOn;
+
+  /// Under 저장 while exam mode is on.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험 모드 끄기'**
+  String get examTurnOff;
+
+  /// Title of the popup for an account without 플러스.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험에 맞춰 공부해 볼까요?'**
+  String get examPlusTitle;
+
+  /// Line of that popup.
+  ///
+  /// In ko, this message translates to:
+  /// **'플러스를 구독하면 쓸 수 있어요'**
+  String get examPlusLine;
+
+  /// The exam calendar's button.
+  ///
+  /// In ko, this message translates to:
+  /// **'이전 달'**
+  String get examPreviousMonth;
+
+  /// The exam calendar's button.
+  ///
+  /// In ko, this message translates to:
+  /// **'다음 달'**
+  String get examNextMonth;
 }
 
 class _AppLocalizationsDelegate

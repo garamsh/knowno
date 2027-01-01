@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../design/home_grass.dart';
-import '../../design/mascot.dart';
-import '../../design/theme.dart';
+import 'home_grass.dart';
+import 'mascot.dart';
+import 'theme.dart';
 
 /// A plant of [CardMeadow]: where its root stands and how large it is drawn.
 typedef _Planted = ({

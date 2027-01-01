@@ -132,6 +132,9 @@ abstract final class AppSize {
   /// A photo in a pile of those that failed.
   static const pilePhoto = Size(46, 58);
 
+  /// A screen below this height, such as a 375 by 667 phone's, is short.
+  static const shortScreen = 700.0;
+
   /// The mascot beside a state.
   static const mascotState = 52.0;
 

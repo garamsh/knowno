@@ -83,7 +83,7 @@ Below 1024 px the header row goes, and each row is a card of its own, as a row a
 
 ### Sheet and dialog
 
-Every modal on the phone: `AppSheet` opened by `showAppSheet`, but for the card that says a limit is met, `showMascotDialog` ([ADR 0362](../adr/0362-say-that-a-limit-is-met-as-the-thing-is-pressed-on-a-card-the-mascot-stands-on.md)); the web's dialogs follow the same parts.
+Every modal on the phone: `AppSheet` opened by `showAppSheet`, but for the card the mascot stands on, `showMascotDialog`, which says that a limit is met or that a thing is 플러스's, ([ADR 0362](../adr/0362-say-that-a-limit-is-met-as-the-thing-is-pressed-on-a-card-the-mascot-stands-on.md)); the web's dialogs follow the same parts.
 
 ![Sheet: a drag handle, a title, one sentence of body, a group of rows as content and one full-width primary action pinned at the foot, with no cancel.](images/sheet.png)
 ![Confirmation: a question title, the consequence in one sentence, then cancel and, last, the red final button.](images/sheet-confirm.png)
@@ -92,7 +92,7 @@ Every modal on the phone: `AppSheet` opened by `showAppSheet`, but for the card 
 2. Title in `title` (`deckName` when it holds a name the user wrote), named by [`copy.md`](copy.md) §Forms.
 3. Body, optional: one or two sentences in `secondary`.
 4. Content: rows (on `ground`), a field, a choice.
-5. Actions, pinned above the keyboard, full width, the primary last; no cancel.
+5. Actions, pinned above the keyboard, full width, the primary last; no cancel. Exam mode's sheet alone keeps a quiet "시험 모드 끄기" under its primary.
 
 Insets `AppSpace.gutter` at the sides, `AppSpace.s12` above and `AppSpace.s16` below; the `sheet` radius; a blurred shadow, since a sheet floats. A confirmation is `showAppConfirm`: a question title, the consequence in one sentence, then a cancel and, last, the red `destructiveFinal` button. It may carry one optional quiet text button before the cancel, which does not close the sheet, used only where the consequence names something the user must act on elsewhere (today account deletion on a store plan, with 구독 관리); the consequence is then one sentence plus one naming it. The web's `Confirm` has no such button, since the web deletes no account.
 
