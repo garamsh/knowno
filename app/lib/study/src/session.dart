@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../deck/deck.dart';
 import '../../database/database.dart' show ScheduleModelRow;
 import 'day_progress.dart';
+import 'exam_today.dart';
 import 'failure.dart';
 import 'model.dart';
 import 'overview.dart' show chartDays;
@@ -679,17 +680,52 @@ class StudySession extends ChangeNotifier {
         for (final card in answeredToday) card.id,
       ]);
       final answeredIds = {for (final card in answeredToday) card.id};
+      // A session over notes of the user's choosing keeps its own order, an
+      // exam or none.
+      var exam = await readExamToday(_repository, now, _offsetAt);
+      if (exam != null &&
+          (await cards.watchDecks().first).any(
+            (deck) => !decks.ids.contains(deck.id),
+          )) {
+        exam = null;
+      }
+      bool chosen(Card card) => exam!.deckIds.contains(card.deckId);
+      // A card the exam takes before it is due is queued as one due as the day
+      // ends.
+      var ordering = states;
+      if (exam != null) {
+        final dueBy = examDueBy(exam, _day.end, _offsetAt);
+        ordering = {...states};
+        for (final card in read.where(chosen)) {
+          final state = states[card.id];
+          if (state != null &&
+              !state.due.isBefore(_day.end) &&
+              state.due.isBefore(dueBy)) {
+            ordering[card.id] = CardState(
+              stability: state.stability,
+              stabilityFast: state.stabilityFast,
+              difficulty: state.difficulty,
+              lastReview: state.lastReview,
+              due: _day.end.subtract(const Duration(seconds: 1)),
+            );
+          }
+        }
+      }
       final selected = studyOrder(
         read,
-        states,
+        ordering,
         answered: answeredIds,
         end: _day.end,
       );
-      final ordered = goalOrder(
-        orderQueue(selected, _random),
-        fresh: selected.fresh,
-        head: progress.head,
-      );
+      final queue = orderQueue(selected, _random);
+      final ordered = exam == null
+          ? goalOrder(queue, fresh: selected.fresh, head: progress.head)
+          : examOrder(
+              queue,
+              fresh: selected.fresh,
+              head: progress.head,
+              chosen: chosen,
+            );
       _queue.addAll(ordered);
       if (progress.due > progress.reviews) {
         _backlog.addAll([

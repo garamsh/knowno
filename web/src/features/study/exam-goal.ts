@@ -115,7 +115,7 @@ export function examPlanOf(
     perDay,
     minutes: minutesOf(perDay),
     covers: short
-      ? Math.min(total, Math.floor(((suggested * daysLeft) / examNewCardAnswers(daysLeft)) * 0.9))
+      ? cards.started.length + startable(cards, 0.88 * suggested * daysLeft, daysLeft)
       : total,
     total,
     perDayForAll,
@@ -124,27 +124,48 @@ export function examPlanOf(
 }
 
 /**
+ * The reviews of [cards] due in the study day [daysLeft] study days before an exam: on the last one,
+ * those due on the exam's day too.
+ */
+export function examDueCount({ started }: ExamCards, daysLeft: number): number {
+  const last = daysLeft === 1 ? 1 : 0;
+  return started.filter((card) => card.dueIn <= last).length;
+}
+
+/**
  * The cards of the study day [daysLeft] study days before an exam last saved [savedDaysLeft] days
- * before it, over [cards], for a user who studied [days], scheduled by [model].
+ * before it, over [cards], for a user who studied [days], and [savedDays] before the day it was
+ * saved, scheduled by [model].
  */
 export function examGoalOf(
   days: readonly StudyDayTotal[],
   {
     daysLeft,
     savedDaysLeft,
+    savedDays,
     cards,
     model,
-  }: { daysLeft: number; savedDaysLeft: number; cards: ExamCards; model: Model },
+  }: {
+    daysLeft: number;
+    savedDaysLeft: number;
+    savedDays: readonly StudyDayTotal[];
+    cards: ExamCards;
+    model: Model;
+  },
 ): ExamDay {
-  // On the last study day the cards due on the exam's day are taken too.
-  const last = daysLeft === 1 ? 1 : 0;
-  const due = cards.started.filter((card) => card.dueIn <= last).length;
+  const due = examDueCount(cards, daysLeft);
   if (daysLeft <= 0) return { reviews: due, fresh: 0 };
 
-  const pace = paceOf(days, model);
-  const suggested = suggestedCards(days, Math.trunc((pace.reviewMs + pace.firstMs) / 2));
+  const suggestedBy = (studied: readonly StudyDayTotal[]) => {
+    const pace = paceOf(studied, model);
+    return suggestedCards(studied, Math.trunc((pace.reviewMs + pace.firstMs) / 2));
+  };
   const need = needPerDay(cards, daysLeft);
-  const ceiling = need > suggested ? suggested : Math.max(suggested, Math.ceil(1.5 * need));
+  // Short of time, the day holds what the plan said as it was saved: the usual time grows as the
+  // exam's days are studied, and would raise what is suggested with it.
+  const said = suggestedBy(savedDays);
+  const short = need > said;
+  const ceiling = short ? said : Math.max(suggestedBy(days), Math.ceil(1.5 * need));
 
   let reviews = due;
   if (due > ceiling) {
@@ -158,7 +179,10 @@ export function examGoalOf(
     savedDaysLeft < 10
       ? Math.max(0, Math.min(1, savedDaysLeft - 1))
       : Math.min(28, Math.max(3, Math.round(savedDaysLeft / 5)));
-  const share = daysLeft > reviewOnly ? Math.ceil(cards.unstarted / (daysLeft - reviewOnly)) : 0;
+  // Short of time, only the new cards there is time for are shared out, counted again each day
+  // over the whole of what is suggested: `covers` says 0.88 of that, which is what is seen.
+  const toStart = short ? startable(cards, said * daysLeft, daysLeft) : cards.unstarted;
+  const share = daysLeft > reviewOnly ? Math.ceil(toStart / (daysLeft - reviewOnly)) : 0;
   return { reviews, fresh: Math.min(share, Math.max(0, ceiling - reviews)) };
 }
 
@@ -177,12 +201,28 @@ function suggestedCards(days: readonly StudyDayTotal[], cardMs: number): number 
   return Math.max(1, Math.trunc(time / cardMs));
 }
 
-/** The answers a day it takes to see every card of [cards] in [daysLeft] study days. */
-function needPerDay({ unstarted, started }: ExamCards, daysLeft: number): number {
+/** The answers the started cards of [started] take in the [daysLeft] study days left. */
+function answersOfStarted(started: readonly ExamCard[], daysLeft: number): number {
   const last = daysLeft === 1 ? 1 : 0;
-  let answers = unstarted * examNewCardAnswers(daysLeft);
+  let answers = 0;
   for (const card of started) {
     if (card.dueIn < daysLeft + last) answers += startedAnswers(card, daysLeft);
   }
-  return answers / daysLeft;
+  return answers;
+}
+
+/** The answers a day it takes to see every card of [cards] in [daysLeft] study days. */
+function needPerDay({ unstarted, started }: ExamCards, daysLeft: number): number {
+  return (
+    (unstarted * examNewCardAnswers(daysLeft) + answersOfStarted(started, daysLeft)) / daysLeft
+  );
+}
+
+/**
+ * The new cards of [cards] that [answers] answers in the [daysLeft] study days left have room to
+ * start, beside those the started ones take.
+ */
+function startable({ unstarted, started }: ExamCards, answers: number, daysLeft: number): number {
+  const room = answers - answersOfStarted(started, daysLeft);
+  return Math.min(unstarted, Math.floor(Math.max(0, room) / examNewCardAnswers(daysLeft)));
 }

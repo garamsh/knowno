@@ -2,6 +2,7 @@ import type { CardId } from "@/features/decks";
 
 import { recallAt, toSeconds } from "./engine-server";
 import type { CardState, CardStates } from "./queue";
+import type { ExamOrder } from "./exam-today";
 import { answeredIn, earlyOrder, missedIn, studyOrder } from "./study-order";
 import type { DayAnswer } from "./today-list";
 
@@ -27,9 +28,10 @@ function recallOf({ fsrs7, lastReview, due }: CardState, now: number): number {
  * The next `cardsPerPage` cards to study of [cards] that the page does not already hold, [held]:
  * the due ones, then the new ones, then those studied early, with the counts left unsent. The first
  * [share] new ones, which the day's goal still holds (`goalOrder`), are on the page whatever the due
- * ones before them. The engine must be loaded.
+ * ones before them. While an [exam] orders the session, its notes' cards come first in each, and
+ * count as due until its time (`examOrder`). The engine must be loaded.
  */
-export function upcomingPage<C extends Studyable>(
+export function upcomingPage<C extends Studyable & { deckId?: string }>(
   cards: readonly C[],
   states: CardStates,
   day: { start: number; end: number },
@@ -37,15 +39,31 @@ export function upcomingPage<C extends Studyable>(
   now: number,
   held: ReadonlySet<string> = new Set(),
   share = 0,
+  exam: ExamOrder | null = null,
 ) {
   const answered = answeredIn(answers, day);
-  const selected = studyOrder(cards, states, { answered, end: day.end });
+  const chosen = ({ deckId }: C) => deckId !== undefined && !!exam?.deckIds.includes(deckId);
+  // A card the exam takes before it is due is queued as one due as the day ends.
+  let ordering = states;
+  if (exam && exam.dueBy > day.end) {
+    ordering = { ...states };
+    for (const card of cards.filter(chosen)) {
+      const state = states[card.id];
+      if (state && state.due >= day.end && state.due < exam.dueBy) {
+        ordering[card.id] = { ...state, due: day.end - 1 };
+      }
+    }
+  }
+  const selected = studyOrder(cards, ordering, { answered, end: day.end });
   const { backlog } = selected;
-  const due = selected.cards.slice(0, selected.cards.length - selected.fresh);
-  const fresh = selected.cards.slice(due.length);
+  const theirsFirst = (list: C[]) =>
+    exam ? [...list.filter(chosen), ...list.filter((card) => !chosen(card))] : list;
+  const dueCount = selected.cards.length - selected.fresh;
+  const due = theirsFirst(selected.cards.slice(0, dueCount));
+  const fresh = theirsFirst(selected.cards.slice(dueCount));
   const recalls = new Map<CardId, number>();
   for (const { id } of cards) {
-    const state = states[id];
+    const state = ordering[id];
     if (state && state.due >= day.end) recalls.set(id, recallOf(state, now));
   }
   const early = earlyOrder(cards, recalls, answered);
