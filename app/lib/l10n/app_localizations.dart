@@ -5307,7 +5307,7 @@ abstract class AppLocalizations {
   /// The same line on a day the reviews make longer than the picked time.
   ///
   /// In ko, this message translates to:
-  /// **'복습할 카드가 많아요, 약 {time}'**
+  /// **'복습할 카드가 많아요,​ 약 {time}'**
   String homeStretched(String time);
 
   /// The title of the sheet asking once for a longer daily time.

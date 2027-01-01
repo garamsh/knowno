@@ -518,12 +518,7 @@ class _SkyState extends State<_Sky> {
     Widget words(String text, TextStyle style, {bool header = false}) => _clear(
       Semantics(
         header: header,
-        child: Text(
-          keepWords(text),
-          semanticsLabel: text,
-          textAlign: TextAlign.center,
-          style: style.copyWith(color: colors.onHero),
-        ),
+        child: ClauseLine(text, style: style.copyWith(color: colors.onHero)),
       ),
     );
     return ColoredBox(

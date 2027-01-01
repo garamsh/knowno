@@ -8,8 +8,11 @@ import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/src/exam_sheet.dart';
+import 'package:knowno/home/src/goal_chip.dart';
+import 'package:knowno/home/src/home_screen.dart';
 import 'package:knowno/home/src/open_study_time.dart';
 import 'package:knowno/home/src/study_time_ask.dart';
+import 'package:knowno/home/src/study_time_row.dart';
 import 'package:knowno/home/src/study_time_sheet.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/study.dart';
@@ -60,6 +63,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await _settle(tester);
 }
+
+var _ids = 0;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -189,4 +194,47 @@ void main() {
     expect(find.byType(StudyTimeSheet), findsNothing);
     expect(find.byType(ExamSheet), findsOneWidget);
   });
+
+  testWidgets(
+    'where exam mode is not open, 홈 shows nothing of the study time',
+    (tester) async {
+      await start(tester);
+      final repository = DeckRepository(
+        db,
+        clock: () => homeNow,
+        newId: () => 'id${_ids++}',
+      );
+      await tester.runAsync(() async {
+        final deck = (await repository.createDeck('영어')).id;
+        await repository.addCard(
+          deck,
+          front: [const TextContent('a')],
+          back: [const TextContent('b')],
+        );
+      });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deckRepositoryProvider.overrideWithValue(repository),
+            ...homeOverrides(db, storage: storage),
+            ...examOverrides(FakeExam(), open: false),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('ko'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(shownText(_ko.homeGoal), findsOneWidget);
+      expect(find.byType(GoalChip), findsNothing);
+      expect(find.byType(StudyTimeAskSheet), findsNothing);
+      expect(find.byType(StudyTimeRow), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    },
+  );
 }

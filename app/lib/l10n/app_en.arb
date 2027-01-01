@@ -901,7 +901,7 @@
   "@studyTimeEndExam": {"description": "Turns exam mode off."},
   "homeAboutTime": "About {time}",
   "@homeAboutTime": {"description": "홈's line under today's count before the first answer, for a picked study time.", "placeholders": {"time": {"type": "String"}}},
-  "homeStretched": "Lots to review, about {time}",
+  "homeStretched": "Lots to review,\u200b about {time}",
   "@homeStretched": {"description": "The same line on a day the reviews make longer than the picked time.", "placeholders": {"time": {"type": "String"}}},
   "studyTimeAskUp": "Study {time} a day instead?",
   "@studyTimeAskUp": {"description": "The title of the sheet asking once for a longer daily time.", "placeholders": {"time": {"type": "String"}}},

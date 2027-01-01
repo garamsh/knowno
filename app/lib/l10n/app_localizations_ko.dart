@@ -3316,7 +3316,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String homeStretched(String time) {
-    return '복습할 카드가 많아요, 약 $time';
+    return '복습할 카드가 많아요,​ 약 $time';
   }
 
   @override

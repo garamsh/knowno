@@ -348,6 +348,15 @@ class _Figure extends StatelessWidget {
     final unit = AppType.headline.copyWith(color: colors.ink);
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
+    // A hair space parts a number from its unit.
+    Widget part(int count, String words) => Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '$count', style: number),
+          TextSpan(text: '\u200a$words', style: unit),
+        ],
+      ),
+    );
     return Semantics(
       container: true,
       button: true,
@@ -361,20 +370,16 @@ class _Figure extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppSize.flatButton),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  if (hours > 0) ...[
-                    TextSpan(text: '$hours', style: number),
-                    TextSpan(text: l10n.studyTimeHourUnit, style: unit),
-                  ],
-                  if (hours > 0 && rest > 0) TextSpan(text: ' ', style: unit),
-                  if (rest > 0 || hours == 0) ...[
-                    TextSpan(text: '$rest', style: number),
-                    TextSpan(text: l10n.studyTimeMinuteUnit, style: unit),
-                  ],
-                ],
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: AppSpace.s8,
+              children: [
+                if (hours > 0) part(hours, l10n.studyTimeHourUnit),
+                if (rest > 0 || hours == 0)
+                  part(rest, l10n.studyTimeMinuteUnit),
+              ],
             ),
           ),
         ),

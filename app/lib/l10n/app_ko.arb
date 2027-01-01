@@ -1837,7 +1837,7 @@
   "@studyTimeEndExam": {"description": "Turns exam mode off."},
   "homeAboutTime": "약 {time}",
   "@homeAboutTime": {"description": "홈's line under today's count before the first answer, for a picked study time.", "placeholders": {"time": {"type": "String"}}},
-  "homeStretched": "복습할 카드가 많아요, 약 {time}",
+  "homeStretched": "복습할 카드가 많아요,\u200b 약 {time}",
   "@homeStretched": {"description": "The same line on a day the reviews make longer than the picked time.", "placeholders": {"time": {"type": "String"}}},
   "studyTimeAskUp": "하루 {time}으로 늘려 볼까요?",
   "@studyTimeAskUp": {"description": "The title of the sheet asking once for a longer daily time.", "placeholders": {"time": {"type": "String"}}},

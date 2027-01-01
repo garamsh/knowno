@@ -85,7 +85,7 @@ class SliverEmptyState extends StatelessWidget {
                   const SizedBox(height: _underTitle),
                   Semantics(
                     liveRegion: !first,
-                    child: _Line(
+                    child: ClauseLine(
                       line,
                       style: AppType.body.copyWith(color: colors.muted),
                     ),
@@ -105,44 +105,6 @@ class SliverEmptyState extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// [text] centred. A line of it that holds [clauseBreak] and does not fit
-/// breaks there first, each side wrapping on its own only if it still does not.
-class _Line extends StatelessWidget {
-  const _Line(this.text, {required this.style});
-
-  final String text;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget said(String words, {String? label}) => Text(
-      keepWords(words),
-      semanticsLabel: label,
-      textAlign: TextAlign.center,
-      style: style,
-    );
-    if (!text.contains(clauseBreak)) return said(text, label: text);
-    return Semantics(
-      label: text.replaceAll(clauseBreak, ''),
-      excludeSemantics: true,
-      child: Column(
-        children: [
-          for (final line in text.split('\n'))
-            Wrap(
-              alignment: WrapAlignment.center,
-              // The space stays with the clause before it, to part the two.
-              children: line
-                  .replaceAll('$clauseBreak ', '\u00a0\n')
-                  .split('\n')
-                  .map(said)
-                  .toList(),
-            ),
-        ],
       ),
     );
   }

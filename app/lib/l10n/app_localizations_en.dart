@@ -3661,7 +3661,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeStretched(String time) {
-    return 'Lots to review, about $time';
+    return 'Lots to review,​ about $time';
   }
 
   @override
