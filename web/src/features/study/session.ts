@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Card, CardId } from "@/features/decks";
 
 import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
+import { goalOrder } from "./study-order";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
 import {
@@ -88,8 +89,16 @@ export type SessionPlan = {
   before: CardStates;
   /** The FSRS version the account runs, which sets when a card is shown again. */
   model: Model;
-  /** Today's goal over every deck and the reviews due today (`readDayProgress`). */
-  target: { cards: number; reviewsDue: number };
+  /**
+   * Today's goal over every deck, the reviews it holds and those due today, and the reviews and
+   * new cards it still holds, which the session takes first (`readDayProgress`).
+   */
+  target: {
+    cards: number;
+    reviews: number;
+    reviewsDue: number;
+    head: { reviews: number; fresh: number };
+  };
   /** The date whose goal the session's answers keep, or null on a day whose goal is not kept. */
   goalDay: string | null;
   today: {
@@ -215,6 +224,9 @@ export class StudySession {
   private readonly states: CardStates;
   private unsent: number;
   private unsentDue: number;
+  /** The new cards of the day's goal, and how many reviews a later page may still put before them. */
+  private readonly share: Set<CardId>;
+  private reviewsAhead: number;
   private readonly answers: Answered[] = [];
   /** The notice the screen holds over the next card until `goOn`. */
   private notice: "reached" | "cleared" | null = null;
@@ -242,7 +254,11 @@ export class StudySession {
   ) {
     this.random = seededRandom(plan.startedAt);
     const ordered = orderQueue(plan.queue, this.random);
-    this.queue = [...ordered, ...plan.more];
+    const { head } = plan.target;
+    this.queue = [...goalOrder(ordered, plan.queue.fresh, head), ...plan.more];
+    const due = ordered.length - plan.queue.fresh;
+    this.share = new Set(ordered.slice(due, due + head.fresh).map(({ id }) => id));
+    this.reviewsAhead = Math.max(0, head.reviews - due);
     this.states = { ...plan.before };
     this.unsent = plan.unsent;
     this.unsentDue = plan.unsentDue;
@@ -312,14 +328,14 @@ export class StudySession {
    * backlogged day answered with other cards still to come.
    */
   private noticeAfter(answeredDue: boolean): "reached" | "cleared" | null {
-    const { cards, reviewsDue } = this.plan.target;
+    const { cards, reviews, reviewsDue } = this.plan.target;
     if (!this.reached && cards > 0 && this.studied() >= cards) {
       this.reached = true;
       return "reached";
     }
     const left = this.due.size + this.unsentDue;
     const more = this.queue.length + this.unsent > 0;
-    if (reviewsDue > cards && !this.cleared && answeredDue && left === 0 && more) {
+    if (reviewsDue > reviews && !this.cleared && answeredDue && left === 0 && more) {
       this.cleared = true;
       return "cleared";
     }
@@ -342,7 +358,12 @@ export class StudySession {
     const added = due.filter(fresh);
     const others = rest.filter(fresh);
     const waited = this.queue.length === 0;
-    this.queue.push(...added, ...others);
+    // The reviews the goal still holds go before its new cards, where those are still to show.
+    const at = this.queue.findIndex((card) => this.share.has(card.id));
+    const ahead = at === -1 ? [] : added.slice(0, this.reviewsAhead);
+    this.queue.splice(Math.max(at, 0), 0, ...ahead);
+    this.reviewsAhead -= ahead.length;
+    this.queue.push(...added.slice(ahead.length), ...others);
     for (const card of added) this.due.add(card.id);
     for (const card of [...added, ...others]) this.cards.add(card.id);
     Object.assign(this.states, before);

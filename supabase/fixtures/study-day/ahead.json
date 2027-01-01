@@ -1,5 +1,5 @@
 {
-  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, and 'reviewed' is how many of those answered today had an answer before it.",
+  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, 'reviewed' is how many of those answered today were reviews due as it started, and 'unstarted', none where absent, how many cards were never answered.",
   "cases": [
     {
       "name": "no card",
@@ -327,6 +327,33 @@
       ],
       "reviewed": 0,
       "expect": [3, 4, 1, 1, 0, 0, 0]
+    },
+    {
+      "name": "new cards are started beside the reviews until none is left",
+      "now": "2027-01-20T20:00:00+09:00",
+      "days": [
+        {
+          "count": 14,
+          "reviewMs": 250000,
+          "reviews": 25,
+          "firstMs": 150000,
+          "firstAnswers": 5,
+          "reviewCards": 25,
+          "firstMisses": 1,
+          "reviewMisses": 2
+        }
+      ],
+      "cards": [
+        {
+          "count": 40,
+          "memory": [60.0, 40.0, 5.0],
+          "last": "2027-01-02T20:00:00+09:00",
+          "due": "2027-01-22T20:00:00+09:00"
+        }
+      ],
+      "reviewed": 0,
+      "unstarted": 12,
+      "expect": [5, 43, 1, 4, 4, 4, 3]
     }
   ]
 }

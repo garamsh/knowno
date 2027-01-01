@@ -99,7 +99,7 @@ describe("a card shown again in its day", () => {
         more: [],
         unsent: 0,
         unsentDue: 0,
-        target: { cards: 0, reviewsDue: 0 },
+        target: { cards: 0, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
         before,
         model,
         goalDay: null,

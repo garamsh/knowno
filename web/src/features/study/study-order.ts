@@ -24,6 +24,26 @@ export function studyOrder<C extends { id: CardId; createdAt: number }>(
 }
 
 /**
+ * The cards of [ordered], those of `studyOrder` once ordered, its last [fresh] the new ones, as a
+ * session takes them: the reviews the day's goal still holds, [head.reviews], then the new cards it
+ * still holds, [head.fresh], then the other reviews and the other new cards.
+ */
+export function goalOrder<C>(
+  ordered: readonly C[],
+  fresh: number,
+  head: { reviews: number; fresh: number },
+): C[] {
+  const reviews = ordered.slice(0, ordered.length - fresh);
+  const news = ordered.slice(ordered.length - fresh);
+  return [
+    ...reviews.slice(0, head.reviews),
+    ...news.slice(0, head.fresh),
+    ...reviews.slice(head.reviews),
+    ...news.slice(head.fresh),
+  ];
+}
+
+/**
  * The cards of [cards] to study ahead once those of `studyOrder` are done: the least likely to be
  * recalled now first, a tie going to the lower card id. Only a card with a probability in [recalls]
  * and not [answered] in the day is taken, so a card just studied ahead does not come again.

@@ -257,8 +257,9 @@ void main() {
     firstGoalDay = DateTime.utc(2026, 10);
     addTearDown(() => firstGoalDay = shippedGoalDay);
     final device = await _device(tester, ['a', 'b', 'c']);
+    final scheduler = (await tester.runAsync(Scheduler.load))!;
     final shown = (await tester.runAsync(
-      () => readDayProgress(device.cards, device.study, _now, _utc),
+      () => readDayProgress(device.cards, device.study, scheduler, _now, _utc),
     ))!;
     expect(shown.goal, 3);
 

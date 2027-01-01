@@ -1,7 +1,7 @@
 import type { CardId } from "@/features/decks";
 import { type MemoryParts, studyAhead } from "@/design/engine-wasm/knowno_engine_wasm.js";
 
-import { dueCountsOf, reviewGoalOf, usualCards } from "./daily-goal";
+import { dayShares, dueCountsOf, usualCards } from "./daily-goal";
 import { studyDayEnd, studyDayStart } from "./queue";
 import { habitsOf, paceOf, type StudyDayTotal } from "./study-time";
 import type { Model } from "./waiting-cards";
@@ -22,24 +22,28 @@ const studiedAfterMs = 12 * 3_600_000;
 export type AheadCard = { id: CardId; memory: MemoryParts; due: number };
 
 /**
- * The reviews each of the `upcomingDays` study days after today is expected to hold, tomorrow's
- * first, across every deck (ADR 0366).
+ * The cards each of the `upcomingDays` study days after today is expected to hold, tomorrow's
+ * first, across every deck (ADR 0366, ADR 0371).
  *
- * Each day takes its reviews up to its goal's (`reviewGoalOf`), the earliest due first, by the usual
- * of [days], which stands for the whole week, and leaves the rest to the day after; with no day to
- * tell the usual it takes them all. Today is finished first: the cards of [left] missed in it, then
- * its others up to its goal. A card answered comes back when the engine schedules it, the user
- * missing the share of reviews they have missed until now. No new card is started, and none is added.
+ * Each day takes its goal's reviews (`dayShares`), the earliest due first, by the usual of [days],
+ * which stands for the whole week, and leaves the rest to the day after; with no day to tell the
+ * usual it takes them all. Beside them it starts its goal's new cards while the [unstarted] ones
+ * last. Today is finished first: the cards of [left] missed in it, then its others and its new cards
+ * up to its goal. A card answered comes back when the engine schedules it, the user missing the share
+ * of reviews they have missed until now. No card is added.
  *
- * [cards] are the live cards reviewed, [left] those of them today has left (`dueCards`), [reviewed]
- * how many of those answered today had an answer before it, and [days] the study days of the window
- * before today, oldest first. The engine must be loaded. A card the engine refuses is thrown, as one
- * it computed the memory of is not.
+ * [cards] are the live cards reviewed, [left] those of them today has left (`dueCards`), [before]
+ * when each of those answered today with an earlier answer was due as the day started,
+ * [startedToday] the cards first answered today, and [days] the study days of the window before
+ * today, oldest first. The engine must be loaded. A card the engine refuses is thrown, as one it
+ * computed the memory of is not.
  */
 export function daysAhead({
   cards,
   left,
-  reviewed,
+  before,
+  startedToday,
+  unstarted,
   days,
   model,
   now,
@@ -47,17 +51,20 @@ export function daysAhead({
 }: {
   cards: readonly AheadCard[];
   left: ReadonlySet<CardId>;
-  reviewed: number;
+  before: Partial<Record<CardId, { due: number }>>;
+  startedToday: number;
+  unstarted: number;
   days: readonly StudyDayTotal[];
   model: Model;
   now: number;
   timeZone: string;
 }): number[] {
   const misses = habitsOf(days).reviewMisses;
-  const { reviewMs } = paceOf(days, model);
+  const { reviewMs, firstMs } = paceOf(days, model);
   const usual = usualCards(days);
   let current = [...cards];
   let studied = 0;
+  let begun = 0;
 
   /**
    * The cards due before [end], the earliest first, a tie going to the lower card id, so every client
@@ -66,24 +73,29 @@ export function daysAhead({
   const dueBy = (end: number) =>
     current.filter(({ due }) => due < end).sort((a, b) => a.due - b.due || (a.id < b.id ? -1 : 1));
 
-  /** The reviews of the goal of the study day that starts at [start]. */
-  const goalOf = (start: number, answered: ReadonlySet<CardId>, reviewed: number) => {
+  /** The goal of the study day that starts at [start], with [news] cards not started. */
+  const goalOf = (
+    start: number,
+    answered: ReadonlySet<CardId>,
+    earlier: Partial<Record<CardId, { due: number }>>,
+    news: number,
+  ) => {
     const states = Object.fromEntries(current.map((card) => [card.id, card]));
-    const due = dueCountsOf(states, { start, timeZone, answered, reviewed });
-    return usual === null ? due.today : reviewGoalOf(due, usual);
+    const due = dueCountsOf(states, { start, timeZone, answered, before: earlier });
+    return dayShares(due, usual, news);
   };
 
   /**
-   * Studies [taken] at [at], for as long as they take at the user's pace, in the day that ends at
-   * [end].
+   * Studies [taken] and [fresh] new cards at [at], for as long as they take at the user's pace, in
+   * the day that ends at [end].
    */
-  const study = (taken: AheadCard[], at: number, end: number) => {
-    if (taken.length === 0) return;
+  const study = (taken: AheadCard[], fresh: number, at: number, end: number) => {
+    if (taken.length + fresh === 0) return;
     const outcome = studyAhead(
       {
-        cards: taken.map(({ memory }) => memory),
+        cards: [...taken.map(({ memory }) => memory), ...Array.from({ length: fresh }, () => null)],
         at: toSeconds(at),
-        until: toSeconds(at + taken.length * reviewMs),
+        until: toSeconds(at + taken.length * reviewMs + fresh * firstMs),
         end: toSeconds(end),
         misses,
         before: studied,
@@ -92,12 +104,18 @@ export function daysAhead({
     );
     if ("error" in outcome)
       throw new Error(`the engine refused a day ahead: ${outcome.error.kind}`);
-    studied += taken.length;
+    studied += taken.length + fresh;
     const after = new Map(taken.map(({ id }, index) => [id, outcome.ok[index]]));
     current = current.map((card) => {
       const next = after.get(card.id);
       return next ? { ...card, memory: next.memory, due: Number(next.due) * 1000 } : card;
     });
+    for (const { memory, due } of outcome.ok.slice(taken.length)) {
+      begun += 1;
+      // A card started has no id to be told by, so the order it was started in stands for one.
+      const id = `new ${String(begun).padStart(6, "0")}` as CardId;
+      current.push({ id, memory, due: Number(due) * 1000 });
+    }
   };
 
   let start = studyDayStart(now, timeZone);
@@ -106,14 +124,19 @@ export function daysAhead({
     cards.flatMap(({ id, memory }) => (memory.lastReview >= toSeconds(start) ? [id] : [])),
   );
   const missed = cards.filter(({ id }) => left.has(id) && answered.has(id));
-  const more = Math.max(0, goalOf(start, answered, reviewed) - answered.size);
+  const reviewed = Object.values(before).filter((state) => state && state.due < end).length;
+  let news = unstarted;
+  const today = goalOf(start, answered, before, unstarted + startedToday);
+  const freshToday = Math.max(0, today.fresh - startedToday);
+  news -= freshToday;
   study(
     [
       ...missed,
       ...dueBy(end)
         .filter(({ id }) => !answered.has(id))
-        .slice(0, more),
+        .slice(0, Math.max(0, today.reviews - reviewed)),
     ],
+    freshToday,
     now,
     end,
   );
@@ -121,9 +144,11 @@ export function daysAhead({
   while (counts.length < upcomingDays) {
     start = end;
     end = studyDayEnd(start, timeZone);
-    const taken = dueBy(end).slice(0, goalOf(start, new Set(), 0));
-    counts.push(taken.length);
-    study(taken, start + studiedAfterMs, end);
+    const goal = goalOf(start, new Set(), {}, news);
+    const taken = dueBy(end).slice(0, goal.reviews);
+    news -= goal.fresh;
+    counts.push(taken.length + goal.fresh);
+    study(taken, goal.fresh, start + studiedAfterMs, end);
   }
   return counts;
 }

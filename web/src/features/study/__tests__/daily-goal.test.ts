@@ -30,7 +30,7 @@ type Fixture = {
     start: string;
     cards: [string, string][];
     answered: string[];
-    reviewed: number;
+    before: [string, string][];
     due: DueCounts;
   }[];
 };
@@ -50,7 +50,7 @@ describe("the day's goal", () => {
 });
 
 describe("the reviews a goal is counted from", () => {
-  it.each(counts)("$name", ({ timeZone, start, cards, answered, reviewed, due }) => {
+  it.each(counts)("$name", ({ timeZone, start, cards, answered, before, due }) => {
     const states = Object.fromEntries(
       cards.map(([name, at]) => [name, { lastReview: 0, due: Date.parse(at) }]),
     );
@@ -59,7 +59,7 @@ describe("the reviews a goal is counted from", () => {
         start: Date.parse(start),
         timeZone,
         answered: new Set(answered as CardId[]),
-        reviewed,
+        before: Object.fromEntries(before.map(([name, due]) => [name, { due: Date.parse(due) }])),
       }),
     ).toEqual(due);
   });

@@ -4,18 +4,18 @@ import type { CardId } from "@/features/decks";
 
 import type { Answer } from "../answer-write";
 import { stateOf } from "../card-memories";
-import { dueCountsOf, reviewGoalOf, usualCards } from "../daily-goal";
+import { dayShares, dueCountsOf, usualCards } from "../daily-goal";
 import { type AheadCard, daysAhead, upcomingDays } from "../days-ahead";
 import { loadEngine } from "../engine";
 import { type FuzzedReviewRecord, recallAt, scheduleOf, toSeconds } from "../engine-server";
 import { type CardStates, orderQueue, studyDayEnd, studyDayStart } from "../queue";
 import { type Random, seededRandom } from "../random";
-import { dueCards, studyOrder } from "../study-order";
+import { dueCards, goalOrder, studyOrder } from "../study-order";
 import { type StudyDayTotal, totalOf } from "../study-time";
 import { type GivenAnswer, repeatAt } from "../waiting-cards";
 
-// The days ahead 분석 shows against the reviews a session then gives, in the order it opens with and
-// up to each day's review goal: made-up notes studied day after day.
+// The days ahead 분석 shows against the cards a session then gives, in the order it opens with and up
+// to each day's reviews and new cards: made-up notes studied day after day.
 // app/test/study/upcoming_test.dart holds the app to the same.
 
 const timeZone = "Asia/Seoul";
@@ -37,9 +37,9 @@ class Study {
   private readonly records = new Map<CardId, FuzzedReviewRecord[]>();
   private readonly memories = new Map<CardId, AheadCard["memory"]>();
   private readonly states: CardStates = {};
-  /** The answers of the day holding now, and the cards of them that had one before it. */
+  /** The answers of the day holding now, and when the reviewed cards of them were due before it. */
   private answers: Given[] = [];
-  private reviewed = new Set<CardId>();
+  private before: Partial<Record<CardId, { due: number }>> = {};
 
   constructor(cards: number, seed: number) {
     this.random = seededRandom(seed);
@@ -51,34 +51,38 @@ class Study {
 
   /** Goes to the evening [day] days after the first. */
   goTo(day: number): void {
-    if (this.answers.length > 0) this.days.push(totalOf(this.answers, this.reviewed));
+    if (this.answers.length > 0)
+      this.days.push(totalOf(this.answers, new Set(Object.keys(this.before) as CardId[])));
     this.answers = [];
-    this.reviewed = new Set();
+    this.before = {};
     this.now = first + day * dayMs;
   }
 
-  /** The reviews waiting today, none answered yet, and those of its goal by the [usual] cards. */
-  reviews(usual: number | null): { due: number; goal: number } {
+  /**
+   * The reviews waiting today, none answered yet, and those of its goal by the [usual] cards, and
+   * the new cards it holds beside them.
+   */
+  reviews(usual: number | null): { due: number; goal: number; fresh: number } {
     const start = studyDayStart(this.now, timeZone);
-    const due = dueCountsOf(this.states, { start, timeZone, answered: new Set(), reviewed: 0 });
-    return { due: due.today, goal: usual === null ? due.today : reviewGoalOf(due, usual) };
+    const due = dueCountsOf(this.states, { start, timeZone, answered: new Set(), before: {} });
+    const shares = dayShares(due, usual, this.cards.length - this.memories.size);
+    return { due: due.today, goal: shares.reviews, fresh: shares.fresh };
   }
 
   /**
-   * Studies the first [most] cards of the session, the new ones only where [fresh], and then those of
+   * Studies the first [most] cards of the session, whose goal still holds [head], and then those of
    * them missed until each is known; returns how many it gave.
    */
-  studyFirst(most: number, fresh: boolean): number {
+  studyFirst(most: number, head = { reviews: 0, fresh: 0 }): number {
     const day = this.day();
     const queue = studyOrder(this.cards, this.states, { answered: new Set(), end: day.end });
-    const given = orderQueue(queue, this.random)
-      .slice(0, fresh ? undefined : queue.cards.length - queue.fresh)
-      .slice(0, most);
+    const given = goalOrder(orderQueue(queue, this.random), queue.fresh, head).slice(0, most);
     let missed = given
       .map(({ id }) => id)
       .filter((id) => {
         const memory = this.memories.get(id);
-        if (memory) this.reviewed.add(id);
+        const state = this.states[id];
+        if (state) this.before[id] = { due: state.due };
         const recalled = memory ? recallAt(memory, this.now) : { recall: 0.76 };
         if (!("recall" in recalled)) throw new Error(recalled.error.kind);
         return !this.answer(id, recalled.recall);
@@ -106,7 +110,10 @@ class Study {
         return state ? [{ id, memory, due: state.due }] : [];
       }),
       left: dueCards(ids, this.states, this.answers, this.day()),
-      reviewed: this.reviewed.size,
+      before: this.before,
+      startedToday:
+        new Set(this.answers.map(({ cardId }) => cardId)).size - Object.keys(this.before).length,
+      unstarted: this.cards.length - this.memories.size,
       days: this.days,
       model: "fsrs7",
       now: this.now,
@@ -227,20 +234,21 @@ describe("the days ahead against the reviews a session gives", () => {
       const study = new Study(user.cards, seed);
       for (const [day, cards] of user.days.entries()) {
         study.goTo(day);
-        study.studyFirst(cards, true);
+        study.studyFirst(cards);
       }
       const today = user.days.length + user.away;
       study.goTo(today);
       const usual = usualCards(study.days);
       const behind: boolean[] = [];
       const studyReviews = () => {
-        const { due, goal } = study.reviews(usual);
-        const given = study.studyFirst(goal, false);
-        expect(given).toBe(Math.min(due, goal));
+        const { due, goal, fresh } = study.reviews(usual);
+        const most = Math.min(due, goal) + fresh;
+        const given = study.studyFirst(most, { reviews: goal, fresh });
+        expect(given).toBe(most);
         behind.push(due > goal);
         return given;
       };
-      if (user.days.length === 0) study.studyFirst(40, true);
+      if (user.days.length === 0) study.studyFirst(40);
       else if (user.todayDone) studyReviews();
       const days = study.shown();
       if (!user.todayDone) studyReviews();

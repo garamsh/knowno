@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../../deck/deck.dart' show CardId;
 import 'daily_goal.dart';
+import 'day_progress.dart' show statesBefore;
 import 'model.dart';
 import 'queue.dart';
 import 'rust/api/engine.dart' show Model;
@@ -17,26 +18,30 @@ const upcomingDays = 7;
 /// middle of the day.
 const _studiedAfter = Duration(hours: 12);
 
-/// The reviews each of the [upcomingDays] study days after today is expected to
-/// hold, tomorrow's first, across every deck (ADR 0366).
+/// The cards each of the [upcomingDays] study days after today is expected to
+/// hold, tomorrow's first, across every deck (ADR 0366, ADR 0371).
 ///
-/// Each day takes its reviews up to its goal's ([reviewGoalOf]), the earliest
-/// due first, by the usual of [days], which stands for the whole week, and
-/// leaves the rest to the day after; with no day to tell the usual it takes them
-/// all. Today is finished first: the cards of [left] missed in it, then its
-/// others up to its goal. A card answered comes back when the engine schedules
-/// it, the user missing the share of reviews they have missed until now. No new
-/// card is started, and none is added.
+/// Each day takes its goal's reviews ([dayShares]), the earliest due first, by
+/// the usual of [days], which stands for the whole week, and leaves the rest to
+/// the day after; with no day to tell the usual it takes them all. Beside them
+/// it starts its goal's new cards while the [unstarted] ones last. Today is
+/// finished first: the cards of [left] missed in it, then its others and its new
+/// cards up to its goal. A card answered comes back when the engine schedules
+/// it, the user missing the share of reviews they have missed until now. No card
+/// is added.
 ///
 /// [states] are the states of the live cards reviewed, [left] those of them
-/// today has left ([dueCards]), [reviewed] how many of those answered today had
-/// an answer before it, and [days] the study days of the window before today,
-/// oldest first.
+/// today has left ([dueCards]), [before] the state each of those answered today
+/// with an earlier answer had as the day started, [startedToday] the cards first
+/// answered today, and [days] the study days of the window before today, oldest
+/// first.
 Future<List<int>> daysAhead(
   Scheduler scheduler, {
   required Map<CardId, CardState> states,
   required Set<CardId> left,
-  required int reviewed,
+  required Map<CardId, CardState> before,
+  required int startedToday,
+  required int unstarted,
   required List<StudyDayTotal> days,
   required Model model,
   required DateTime now,
@@ -47,6 +52,7 @@ Future<List<int>> daysAhead(
   final usual = usualCards(days);
   final current = {...states};
   var studied = 0;
+  var begun = 0;
 
   /// The cards due before [end], the earliest first, a tie going to the lower
   /// card id, so every client takes and misses the same ones.
@@ -59,38 +65,58 @@ Future<List<int>> daysAhead(
         return byDue != 0 ? byDue : a.value.compareTo(b.value);
       });
 
-  /// The reviews of the goal of the study day that starts at [start].
-  int goalOf(DateTime start, Set<CardId> answered, int reviewed) {
+  /// The goal of the study day that starts at [start], with [news] cards not
+  /// started.
+  ({int reviews, int fresh}) goalOf(
+    DateTime start,
+    Set<CardId> answered,
+    Map<CardId, CardState> earlier,
+    int news,
+  ) {
     final due = dueCountsOf(
       current,
       start: start,
       answered: answered,
-      reviewed: reviewed,
+      before: earlier,
       offsetAt: offsetAt,
     );
-    return usual == null ? due.today : reviewGoalOf(due, usual: usual);
+    return dayShares(due, usual: usual, unstarted: news);
   }
 
-  /// Studies [cards] at [at], for as long as they take at the user's pace, in
-  /// the day that ends at [end].
+  /// Studies [cards] and [fresh] new cards at [at], for as long as they take at
+  /// the user's pace, in the day that ends at [end].
   Future<void> study(
     List<CardId> cards, {
+    required int fresh,
     required DateTime at,
     required DateTime end,
   }) async {
-    if (cards.isEmpty) return;
+    final taken = cards.length + fresh;
+    if (taken == 0) return;
     final after = await scheduler.studyAhead(
-      [for (final card in cards) current[card]],
+      [
+        for (final card in cards) current[card],
+        for (var i = 0; i < fresh; i++) null,
+      ],
       model,
       at: at,
-      until: at.add(Duration(milliseconds: cards.length * pace.reviewMs)),
+      until: at.add(
+        Duration(
+          milliseconds: cards.length * pace.reviewMs + fresh * pace.firstMs,
+        ),
+      ),
       dayEnd: end,
       misses: misses,
       before: studied,
     );
-    studied += cards.length;
+    studied += taken;
     for (final (index, card) in cards.indexed) {
       current[card] = after[index].state;
+    }
+    for (final card in after.skip(cards.length)) {
+      // A card started has no id to be told by, so the order it was started in
+      // stands for one.
+      current[CardId('new ${'${++begun}'.padLeft(6, '0')}')] = card.state;
     }
   }
 
@@ -101,14 +127,18 @@ Future<List<int>> daysAhead(
       if (!state.lastReview.isBefore(start)) id,
   };
   final waiting = dueBy(end).where((id) => !answered.contains(id));
+  final reviewed = before.values.where((state) => state.due.isBefore(end));
+  var news = unstarted;
+  final today = goalOf(start, answered, before, unstarted + startedToday);
+  final freshToday = max(0, today.fresh - startedToday);
+  news -= freshToday;
   await study(
     [
       for (final id in left)
         if (answered.contains(id)) id,
-      ...waiting.take(
-        max(0, goalOf(start, answered, reviewed) - answered.length),
-      ),
+      ...waiting.take(max(0, today.reviews - reviewed.length)),
     ],
+    fresh: freshToday,
     at: now,
     end: end,
   );
@@ -116,15 +146,22 @@ Future<List<int>> daysAhead(
   while (counts.length < upcomingDays) {
     start = end;
     end = studyDayEnd(start, offsetAt);
-    final cards = dueBy(end).take(goalOf(start, const {}, 0)).toList();
-    counts.add(cards.length);
-    await study(cards, at: start.add(_studiedAfter), end: end);
+    final goal = goalOf(start, const {}, const {}, news);
+    final cards = dueBy(end).take(goal.reviews).toList();
+    news -= goal.fresh;
+    counts.add(cards.length + goal.fresh);
+    await study(
+      cards,
+      fresh: goal.fresh,
+      at: start.add(_studiedAfter),
+      end: end,
+    );
   }
   return counts;
 }
 
-/// [daysAhead] at [now] of the live cards' [states], every deck's, from what
-/// [repository] stores.
+/// [daysAhead] at [now] of the live cards' [states], every deck's, and the
+/// [unstarted] cards beside them, from what [repository] stores.
 ///
 /// A failed read throws the `StudyFailure` that reports it, and a refused card
 /// the `SchedulingFailure`.
@@ -132,6 +169,7 @@ Future<List<int>> readDaysAhead(
   Scheduler scheduler,
   StudyRepository repository, {
   required Map<CardId, CardState> states,
+  required int unstarted,
   required DateTime now,
   UtcOffsetAt offsetAt = localOffsetAt,
 }) async {
@@ -141,9 +179,13 @@ Future<List<int>> readDaysAhead(
       if (states.containsKey(answer.card))
         (card: answer.card, answer: answer.answer, at: answer.at),
   ];
-  final earlier = await repository.latestAnswersBefore([
-    ...{for (final answer in answers) answer.card},
-  ], start);
+  final answered = {for (final answer in answers) answer.card};
+  final before = await statesBefore(
+    scheduler,
+    repository,
+    answered.toList(),
+    start,
+  );
   return daysAhead(
     scheduler,
     states: states,
@@ -158,7 +200,9 @@ Future<List<int>> readDaysAhead(
         extra: const {},
       ),
     ),
-    reviewed: earlier.length,
+    before: before,
+    startedToday: answered.length - before.length,
+    unstarted: unstarted,
     days: await readStudyDays(repository, start, offsetAt),
     model: latestModel(await repository.scheduleModels()),
     now: now,

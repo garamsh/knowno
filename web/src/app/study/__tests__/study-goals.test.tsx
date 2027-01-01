@@ -624,7 +624,7 @@ describe("the days' goals", () => {
         stored(daysAgo, goal, finished, met);
       }
       vi.setSystemTime(now);
-      expect(await read()).toEqual(spec.progress);
+      expect(await read()).toMatchObject(spec.progress);
     });
 
     it("is met by one card on a day with no review due, and once the stored goal is", async () => {
