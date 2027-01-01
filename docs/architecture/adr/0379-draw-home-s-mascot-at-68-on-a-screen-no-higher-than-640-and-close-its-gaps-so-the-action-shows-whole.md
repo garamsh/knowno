@@ -13,7 +13,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 ## Decision
 
 - **On a screen no higher than 640, 홈's mascot is 68**, on both clients, with 18 over the sky's words. Every higher screen keeps 140.
-- **The app closes its other gaps there too**: the sky's top, its words' lines and the ground's spacing, so that at the default text size nothing on 홈 scrolls and the action is whole above the tab bar.
+- **Both clients close their other gaps there too**: the sky's top, its words' lines and the ground's spacing, so that at the default text size nothing on 홈 scrolls and the action is whole above the tab bar.
 - At a text size too large for the screen the page still scrolls, as ADR 0193 has it.
 
 This supersedes ADR 0193's one size on every screen.
