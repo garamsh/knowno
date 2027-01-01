@@ -122,9 +122,9 @@ void main() {
     },
   );
 
-  test('it opens on 2027-01-04 in Korea, and counts the days after it for a '
+  test('it opens on 2027-01-02 in Korea, and counts the days after it for a '
       'user who picked no time', () async {
-    final opens = DateTime.utc(2027, 1, 3, 15);
+    final opens = DateTime.utc(2027, 1, 1, 15);
     expect(
       await readStudyTime(
         study,
@@ -136,7 +136,7 @@ void main() {
 
     final read = await readStudyTime(study, opens, _utc);
 
-    expect(read?.since, DateTime.utc(2027, 1, 4));
+    expect(read?.since, DateTime.utc(2027, 1, 2));
   });
 
   test('from the day it opens every user is counted from the time', () async {

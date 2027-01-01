@@ -9,7 +9,7 @@ import { parseGoal } from "./study-days";
 import { type AskDay, defaultStudyMinutes } from "./time-goal";
 
 /** The date after which a user who picked no time has their days counted for an ask. */
-const unpickedSince = "2027-01-04";
+const unpickedSince = "2027-01-02";
 
 /** How many of the days studied an ask reads at most. */
 const askDays = 14;

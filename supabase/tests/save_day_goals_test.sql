@@ -49,18 +49,18 @@ $$;
 select results_eq(
   $$select d::date from generate_series('2026-12-25'::date, '2027-01-20', '1 day') as d
     where private.keeps_day_goal(d::date, '2027-01-05 13:59:59Z') order by 1$$,
-  $$values ('2027-01-04'::date), ('2027-01-05'::date)$$,
+  $$values ('2027-01-03'::date), ('2027-01-04'::date), ('2027-01-05'::date)$$,
   'the days kept are those from the first to the last begun in the first time zone');
 select ok(private.keeps_day_goal('2027-01-06', '2027-01-05 14:00Z'),
   'which takes the next day in at 04:00 there');
-select ok(not private.keeps_day_goal('2027-01-03', '2027-06-01 12:00Z'),
+select ok(not private.keeps_day_goal('2027-01-02', '2027-06-01 12:00Z'),
   'the day before the first is left out however late it is sent');
 
 -- The rest runs with an earlier first day, so that it stores rows whatever day it runs on. The last
 -- day is still the function's own.
 do $$ begin execute replace(
   pg_get_functiondef('private.keeps_day_goal(date, timestamptz)'::regprocedure),
-  quote_literal('2027-01-04'), quote_literal('2026-11-01')); end $$;
+  quote_literal('2027-01-03'), quote_literal('2026-11-01')); end $$;
 
 select pg_temp.sign_in('a');
 

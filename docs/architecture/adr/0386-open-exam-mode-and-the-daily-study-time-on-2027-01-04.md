@@ -1,6 +1,6 @@
 # ADR 0386: Open exam mode and the daily study time on 2027-01-04
 
-> Status: accepted
+> Status: accepted; its day of 2027-01-04 superseded by [ADR 0388](0388-open-what-waited-for-a-date-on-2027-01-02.md)
 > Date: 2027-01-02
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

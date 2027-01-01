@@ -46,12 +46,6 @@ async function choose(page: Page, item: string) {
 }
 
 /**
- * Sets the page's clock to the day the policy that covers a public note's subject takes effect, from
- * which 노트 공개 asks for one, whatever the day of the run. Its timers run on.
- */
-const onPolicyDay = (page: Page) => page.clock.setFixedTime("2027-01-04T00:00:00+09:00");
-
-/**
  * Signs up a fresh user, hands the browser its session, and returns a client acting as it beside
  * its id.
  */
@@ -160,7 +154,6 @@ test("renames, decorates, publishes, makes private and deletes a note as the use
   expect(await stored()).toMatchObject({ icon: "cover:snail" });
 
   // 노트 공개, asking for the display name the first time and for the subject.
-  await onPolicyDay(page);
   await choose(page, "노트 공개");
   const publish = page.getByRole("dialog", { name: '"Français" 공개' });
   await publish.getByRole("textbox", { name: "공개 이름" }).fill("가람");
@@ -352,7 +345,6 @@ test("shows a note the server is still checking as waiting, never as public, and
   await db.from("profiles").upsert({ display_name: "가람" }, { onConflict: "user_id" });
 
   await page.goto(`/decks/${deckId}`);
-  await onPolicyDay(page);
   await choose(page, "노트 공개");
   const publish = page.getByRole("dialog", { name: '"Waiting" 공개' });
   // A press on the words, as the radio itself is drawn by them.

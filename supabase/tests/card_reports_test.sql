@@ -17,8 +17,8 @@ insert into public.decks
   (id, user_id, name, visibility, published_at, created_at, updated_at) values
   ('d0000000-0000-4000-8000-00000000007a', '00000000-0000-4000-8000-00000000000a', 'French', 'public', now(), now(), now());
 
-select is((select card_reports_from from private.triage_settings), '2027-01-04 00:00+09'::timestamptz,
-  'card reports are taken from the day the privacy policy takes effect');
+select is((select card_reports_from from private.triage_settings), '2027-01-02 00:00+09'::timestamptz,
+  'card reports are taken from 2027-01-02 in Korea');
 -- now() stands still in a transaction, so the day is moved instead.
 update private.triage_settings set card_reports_from = now() + interval '1 microsecond';
 set local role authenticated;

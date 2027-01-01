@@ -19,8 +19,7 @@ const limits = [
 ] as const;
 
 /**
- * One plan's reread terms, an empty limit none. Opening a closed plan is asked first, since until
- * the privacy policy takes effect only the testing plan is opened.
+ * One plan's reread terms, an empty limit none. Opening a closed plan is asked first.
  */
 export function RereadTermsForm({ name, terms }: { name: string; terms: RereadTerms }) {
   const [state, action, pending] = useActionState<RereadTermsState, FormData>(setRereadTerms, {
@@ -77,7 +76,7 @@ export function RereadTermsForm({ name, terms }: { name: string; terms: RereadTe
       {asking !== null && (
         <Confirm
           title={`${name} 다시 읽기를 열까요?`}
-          consequence="처리방침 시행일(2027-01-04) 전에는 시험용 요금제(프로)만 엽니다"
+          consequence="이 요금제를 쓰는 사람에게 다시 읽기가 열립니다"
           confirmLabel="열기"
           destructive={false}
           onConfirm={() => {

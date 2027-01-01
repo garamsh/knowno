@@ -57,10 +57,7 @@ select is_empty($$select * from public.study_time_choices$$, 'another user reads
 reset role;
 
 select pg_temp.sign_in('c');
-select case when now() < '2027-01-04 00:00+09'
-  then throws_ok($$select pg_temp.pick(30)$$, '42501', null,
-    'before the opening day the server takes no pick of an account not designated')
-  else ok(pg_temp.pick(30), 'from the opening day the server takes every account''s pick') end;
+select ok(pg_temp.pick(30), 'the server takes the pick of an account not designated');
 reset role;
 
 select pg_temp.sign_in(null);

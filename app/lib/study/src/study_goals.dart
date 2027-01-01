@@ -12,10 +12,9 @@ import 'study_repository.dart';
 @visibleForTesting
 DateTime firstGoalDay = shippedGoalDay;
 
-/// The date [firstGoalDay] ships at: the day the privacy policy that names the
-/// goals takes effect, from which `save_day_goals` keeps them too.
+/// The date [firstGoalDay] ships at, from which `save_day_goals` keeps them too.
 @visibleForTesting
-final shippedGoalDay = DateTime.utc(2027, 1, 4);
+final shippedGoalDay = DateTime.utc(2027, 1, 3);
 
 /// Whether the goal of the study day of [date] is kept.
 bool keepsGoal(DateTime date) => !date.isBefore(firstGoalDay);

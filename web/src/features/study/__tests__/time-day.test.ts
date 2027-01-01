@@ -144,9 +144,9 @@ describe("today counted from the picked study time", () => {
     expect((await progress()).time?.ask).toBeNull();
   });
 
-  it("counts the days after 2027-01-04 for a user who picked no time", async () => {
+  it("counts the days after 2027-01-02 for a user who picked no time", async () => {
     postgrest.examModeOpen = true;
-    const dates = ["2027-01-04", "2027-01-05", "2027-01-06"];
+    const dates = ["2027-01-02", "2027-01-03", "2027-01-04"];
     dates.forEach((date, index) => {
       postgrest.seed("study_goals", goalRow(date, 2, 2));
       const at = Date.parse(`${date}T12:00:00Z`);
@@ -160,7 +160,7 @@ describe("today counted from the picked study time", () => {
       "UTC",
     );
 
-    // 2027-01-05 and 2027-01-06: the day itself is not counted.
+    // 2027-01-03 and 2027-01-04: the day itself is not counted.
     expect(read).toMatchObject({ study: { days: [{ cards: 1 }, { cards: 1 }] } });
   });
 
