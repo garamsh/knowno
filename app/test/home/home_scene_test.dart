@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/design/theme.dart';
-import 'package:knowno/design/home_scene.dart';
+import 'package:knowno/design/home_grass.dart';
+import 'package:knowno/home/src/home_scene.dart';
 
 /// A part's name in tools/brand/home-scene/scene.svg: cloud1 as cloud-1.
 String _name(ScenePart part) =>

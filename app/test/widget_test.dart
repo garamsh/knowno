@@ -883,11 +883,13 @@ void main() {
             });
         return stored;
       });
-      // The finished screen shows as the session is left, and 완료 closes it.
       await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-      await tester.tap(shownText('Done'));
-      await tester.pumpAndSettle();
+      // The session closes once the deck page has read its counts again.
+      await settleUntil(
+        tester,
+        'the session to close',
+        () => find.byType(StudyScreen).evaluate().isEmpty,
+      );
 
       await openStudy(tester, studyThisDeck);
       expect(shownText("You've seen every card"), findsOneWidget);

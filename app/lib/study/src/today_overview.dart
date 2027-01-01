@@ -63,7 +63,7 @@ typedef TodayOverviewBuilder = Widget Function(
 );
 
 /// Reads [decks]' [TodayOverview]: today's goal over every deck, the streak as
-/// the finished screen counts it and the last week; shows it through
+/// 홈 shows it and the last week; shows it through
 /// [builder]. Reading it changes no answer and no card's memory.
 ///
 /// It is read again when [decks] changes, whenever the route that shows it
@@ -93,6 +93,9 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
 
   @override
   DeckSelection get decks => widget.decks;
+
+  @override
+  Future<Object?> get shown => _overview;
 
   @override
   void read() => _overview = _readOverview();

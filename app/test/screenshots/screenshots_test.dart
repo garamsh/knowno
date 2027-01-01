@@ -810,7 +810,11 @@ void main() {
       // The today card once some of the day's cards are done.
       await tap(tester, find.byTooltip(ko.close));
       await untilWritten(tester);
-      await tester.binding.handlePopRoute();
+      await settleUntil(
+        tester,
+        'the screen before the session',
+        () => find.byType(StudyScreen).evaluate().isEmpty,
+      );
       await tester.pumpAndSettle();
       await showHome(tester);
       await shot(tester, '16a1-today-started');
@@ -823,7 +827,7 @@ void main() {
       await tester.pumpAndSettle();
       for (
         var tries = 0;
-        tries < 10 && find.byType(FinishView).evaluate().isEmpty;
+        tries < 10 && shownText(ko.allSeenTitle).evaluate().isEmpty;
         tries++
       ) {
         await answer(ko.know);
@@ -832,6 +836,11 @@ void main() {
       await largest(tester, '15-study-complete');
       await tap(tester, shownText(ko.studyDone));
       await untilWritten(tester);
+      await settleUntil(
+        tester,
+        'the screen before the session',
+        () => find.byType(StudyScreen).evaluate().isEmpty,
+      );
 
       // The empty deck has no card to study yet.
       final container = ProviderScope.containerOf(
@@ -857,8 +866,6 @@ void main() {
       );
       await shot(tester, '15c-study-no-card');
       await tap(tester, find.byTooltip(ko.close));
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
 
       await shot(tester, '16-deck-list');
       await showRecord(tester);

@@ -55,10 +55,6 @@ const plan: SessionPlan = {
   today: {
     answers: [],
     met: false,
-    streakBefore: 0,
-    weekBefore: [],
-    grassBefore: 0,
-    date: 0,
   },
   elsewhere: 0,
 };

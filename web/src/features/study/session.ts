@@ -6,16 +6,7 @@ import type { Answer, AnswerWrite, SessionReview } from "./answer-write";
 import { examOrder, goalOrder } from "./study-order";
 import { type CardStates, orderQueue, reinsert, type SelectedQueue } from "./queue";
 import { type Random, seededRandom } from "./random";
-import {
-  type CountedDays,
-  type CountedToday,
-  countsToday,
-  type DayState,
-  type StudiedDay,
-  grassWith,
-  streakOf,
-  todayState,
-} from "./study-days";
+import { countsToday } from "./study-days";
 import { countedGoal, type DayGoal, stillFinishes } from "./study-goals";
 import { todayOf } from "./today-list";
 import { type GivenAnswer, type Model, repeatAt, WaitingCards } from "./waiting-cards";
@@ -108,14 +99,6 @@ export type SessionPlan = {
     answers: { cardId: CardId; answer: Answer; reviewedAt: number; durationMs: number }[];
     /** Whether the day's goal was met before the session opened. */
     met: boolean;
-    /** Study days in a row before today whose goal was met. */
-    streakBefore: number;
-    /** The study days before today that the streak's week shows, oldest first. */
-    weekBefore: StudiedDay[];
-    /** The grass on 홈 of the days before today. */
-    grassBefore: number;
-    /** Today's calendar date, at midnight UTC. */
-    date: number;
   };
   /** The cards answered today in the decks the session leaves out. */
   elsewhere: number;
@@ -148,28 +131,11 @@ export type PreviousAnswer = {
   changed: boolean;
 };
 
-/** What a session studied, which its finished screen tells. */
-export type SessionFinish = {
-  /** The cards it answered, each once however often, and the time they were on screen. */
-  cards: number;
-  timeSpentMs: number;
-  /** Whether today is met. */
-  met: boolean;
-  /** The streak and its week, today's last; null while the server has yet to count them. */
-  days: CountedDays | null;
-  /**
-   * How far today's goal was done when the session opened, from 0 to 1, where the session's own
-   * answers then met it, and null otherwise, as after an answer given once that day was over.
-   */
-  metFrom: number | null;
-};
-
 /**
  * What the screen shows: the current card; `reached`, once, as the session's answers meet today's
  * goal; `cleared`, once, as a backlogged day's due cards are all answered; `loading` while the
  * next cards are yet to be sent; `allSeen` once no card is left to study, with `reached` where the
- * answer that left none also met today's goal; what the session
- * studied once it is ended; or nothing, for decks with no card.
+ * answer that left none also met today's goal; or nothing, for decks with no card.
  */
 export type SessionView = {
   /** Oldest first. */
@@ -193,7 +159,6 @@ export type SessionView = {
   | { kind: "cleared" }
   | { kind: "loading" }
   | { kind: "allSeen"; reached: boolean }
-  | { kind: "complete"; finish: SessionFinish }
   | { kind: "empty" }
 );
 
@@ -203,7 +168,7 @@ type Answered = { card: StudyCard; answer: Answer; first: Answer; review: Sessio
 /**
  * One study session with no quota for the day: the due cards, then the new ones, then those
  * studied early, a card missed shown again by the rules of study.md. It tells once that today's
- * goal is met, and goes on until no card is left or it is ended. Every random choice, the queue's
+ * goal is met, and goes on until no card is left. Every random choice, the queue's
  * order, each re-show gap and each answer's fuzz factor, comes from one source seeded with the
  * start time. An answer or a toggle changes the session at once and returns what to write, if
  * anything.
@@ -235,7 +200,6 @@ export class StudySession {
   /** Whether each notice was given or is not to be. */
   private reached: boolean;
   private cleared = false;
-  private ended = false;
   private shownAt: number;
   /** When the page was last hidden while the card on screen waited, or null while it is visible. */
   private pausedAt: number | null = null;
@@ -243,10 +207,6 @@ export class StudySession {
   private awayMs = 0;
   /** Whether the day's goal was met at any time. */
   private met = false;
-  /** What the server counted after the day was over, null until it has; undefined before. */
-  private daysNow: CountedToday | null | undefined;
-  /** How far the day's goal was done when the session opened, from 0 to 1. */
-  private readonly openedAt: number;
   private snapshot: SessionView;
 
   constructor(
@@ -285,7 +245,6 @@ export class StudySession {
     this.shownAt = plan.startedAt;
     const studied = this.studied();
     this.reached = plan.target.cards > 0 && studied >= plan.target.cards;
-    this.openedAt = plan.target.cards > 0 ? Math.min(1, studied / plan.target.cards) : 0;
     this.snapshot = this.build();
   }
 
@@ -313,7 +272,7 @@ export class StudySession {
   /** Answers the card on screen, shows the next, and returns the write that records it. */
   answer(answer: Answer): AnswerWrite | null {
     const card = this.queue[0];
-    if (!card || this.notice || this.ended) return null;
+    if (!card || this.notice) return null;
     const now = this.clock();
     this.queue.shift();
     const review: SessionReview = {
@@ -329,7 +288,7 @@ export class StudySession {
     this.bringWaiting(now);
     this.notice = this.noticeAfter(wasDue);
     this.show(now);
-    this.changedAt(now);
+    this.snapshot = this.build();
     return { cardId: card.id, review, change: "answer", editedAt: now, ...this.dayGoal(now) };
   }
 
@@ -388,12 +347,9 @@ export class StudySession {
     return { ids: [...this.cards], queued: this.queue.length, unsent: this.unsent };
   }
 
-  /** Ends a session with an answer of its own, which then tells what it studied. */
-  end(): boolean {
-    if (this.answers.length === 0) return false;
-    this.ended = true;
-    this.snapshot = this.build();
-    return true;
+  /** Whether the session holds an answer of its own. */
+  get answered(): boolean {
+    return this.answers.length > 0;
   }
 
   /** The cards answered today over every deck, each once. */
@@ -421,21 +377,6 @@ export class StudySession {
         }),
       ...(now >= day.end && { dayOver: true }),
     };
-  }
-
-  /**
-   * Builds the view an answer or a toggle at [now] leaves; once the day is over, its streak and week
-   * wait for the server's count.
-   */
-  private changedAt(now: number): void {
-    if (now >= this.plan.day.end) this.daysNow = null;
-    this.snapshot = this.build();
-  }
-
-  /** Takes the [days] the server counted once an answer given after the day was stored. */
-  counted(days: CountedToday): void {
-    this.daysNow = days;
-    this.snapshot = this.build();
   }
 
   /**
@@ -515,7 +456,7 @@ export class StudySession {
     const isLast = !this.answers.slice(position + 1).some((later) => later.card.id === card.id);
     const now = this.clock();
     this.toggleQueued(card, answer, isLast, now);
-    this.changedAt(now);
+    this.snapshot = this.build();
     return {
       cardId: card.id,
       review: answered.review,
@@ -557,37 +498,6 @@ export class StudySession {
     if (!ended || answer === "know") return;
     this.bringWaiting(now);
     this.show(now);
-  }
-
-  /** What the session studied, with [done] of its cards of the day done. */
-  private finish(): SessionFinish {
-    const { today, goalDay, day, target } = this.plan;
-    const state: DayState = goalDay
-      ? todayState(countedGoal(goalDay, target.cards, this.studied(), this.met), this.met)
-      : this.met
-        ? "met"
-        : target.reviewsDue === 0 && this.studied() === 0
-          ? "rest"
-          : "missed";
-    // Past the day's end it can no longer be met.
-    const before = this.met || this.clock() < day.end ? today.streakBefore : 0;
-    const grass = grassWith(today.grassBefore, state);
-    return {
-      cards: new Set(this.answers.map(({ card }) => card.id)).size,
-      timeSpentMs: this.answers.reduce((sum, { review }) => sum + review.durationMs, 0),
-      met: this.met,
-      // After an answer given once the day was over, the server counts them.
-      days:
-        this.daysNow === undefined
-          ? {
-              streak: before + streakOf([state]),
-              week: [...today.weekBefore, { date: today.date, state }],
-              grass,
-              grew: grass > today.grassBefore,
-            }
-          : this.daysNow,
-      metFrom: this.daysNow === undefined && this.met && !today.met ? this.openedAt : null,
-    };
   }
 
   private build(): SessionView {
@@ -634,7 +544,6 @@ export class StudySession {
       target: this.plan.target.cards,
       earlier: this.answers.length === 0 ? this.plan.earlier : null,
     };
-    if (this.ended) return { ...counts, kind: "complete", finish: this.finish() };
     if (this.plan.cardless) return { ...counts, kind: "empty" };
     const current = this.queue[0];
     // A stop goes on to a card; with none left to go on to, it is the session's end.

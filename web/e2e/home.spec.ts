@@ -1222,16 +1222,16 @@ test("draws 알아몰라 once on 홈 from 1024 px, the side menu's lockup, and s
   }
 });
 
-test("tells on 홈's sky what a session finished: a note with no card left, then the day's goal met", async ({
+test("leaves a finished session at once: a note with no card left, then the day's goal met", async ({
   page,
   context,
   baseURL,
 }) => {
   if (!baseURL) throw new Error("skipped without local stack");
-  // Two screens at three sizes in two themes each.
+  // A screen at three sizes in two themes.
   test.setTimeout(90_000);
 
-  const { userId, db } = await signUp(context, baseURL, "finish");
+  const { userId, db } = await signUp(context, baseURL, "leave");
   const time = new Date(Date.now() - 86_400_000).toISOString();
   const studied = { id: randomUUID(), name: "영단어 기본", color: "blue", words: ["ephemeral"] };
   await addDeck(db, userId, studied, time);
@@ -1272,9 +1272,6 @@ test("tells on 홈's sky what a session finished: a note with no card left, then
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "오늘의 목표 3장", exact: true })).toBeVisible();
-  const mascot = page.locator(".size-mascot-hero").first();
-  await untilMascotSettled(mascot);
-  const standing = await mascot.boundingBox();
 
   await page.goto(`/study?decks=${studied.id}&from=deck`);
   const front = page.getByRole("group", { name: "앞면", exact: true });
@@ -1285,13 +1282,9 @@ test("tells on 홈's sky what a session finished: a note with no card left, then
     async () => (await seen.count()) > 0,
   );
   await page.getByRole("button", { name: "완료", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "1장 공부했어요!" })).toBeVisible();
-  // The mascot stands where 홈 has it.
-  await untilMascotSettled(mascot);
-  expect(await mascot.boundingBox()).toEqual(standing);
-  await capture(page, "finish-note");
+  // Back at the note the session was opened from.
+  await expect(page).toHaveURL(`/decks/${studied.id}`);
 
-  await page.getByRole("link", { name: "완료", exact: true }).click();
   await page.goto("/");
   await page.getByRole("link", { name: "공부하기", exact: true }).click();
   await expect(front).toHaveText(/^(고려|조선)$/);
@@ -1305,10 +1298,11 @@ test("tells on 홈's sky what a session finished: a note with no card left, then
   await capture(page, "study-goal");
 
   await page.getByRole("link", { name: "오늘은 여기까지", exact: true }).click();
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "오늘 공부한 카드 3장" })).toBeVisible();
 });
 
-test("a session finished and left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
+test("a session left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
   page,
   context,
   baseURL,
@@ -1336,13 +1330,9 @@ test("a session finished and left for 홈 asks the next cards when 홈 opens it 
     );
   }
   expect(asked.size).toBe(4);
-  // Ended with cards left, which tells what was studied.
+  // Left with cards left.
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("heading", { name: "4장 공부했어요!" })).toBeVisible();
-
-  await page.getByRole("link", { name: "완료", exact: true }).click();
   await expect(page).toHaveURL("/");
-  // The router keeps the page just left, and shows it again.
   await page.getByRole("link", { name: "공부하기", exact: true }).click();
   await expect(front).toBeVisible();
   expect(asked).not.toContain(await front.innerText());

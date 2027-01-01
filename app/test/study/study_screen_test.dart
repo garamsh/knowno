@@ -16,8 +16,6 @@ import 'package:knowno/design/app_section_label.dart';
 import 'package:knowno/study/src/card_memory.dart';
 import 'package:knowno/study/src/card_preview_screen.dart';
 import 'package:knowno/study/src/coach_hand_drawing.dart';
-import 'package:knowno/study/src/finish_view.dart';
-import 'package:knowno/study/src/streak_days.dart';
 import 'package:knowno/study/src/study_coach.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
@@ -290,7 +288,6 @@ class _Study {
 
   /// Closes the screen and lets the answers it queued land.
   Future<void> close() async {
-    // A finished screen shown as the session is left is closed with it.
     navigator.currentState!.pop();
     await tester.pumpAndSettle();
     await tester.runAsync(
@@ -777,7 +774,6 @@ void main() {
       final (names, states) = _deck(_quota + 2, today: _quota);
       final study = await _open(tester, names, states: states);
 
-      expect(find.byType(FinishView), findsNothing);
       expect(study.current, 'c30 front');
       expect(shownText(_earlier), findsOneWidget);
       expect(find.byType(PreviousPlaceholder), findsNothing);
@@ -1643,23 +1639,6 @@ void main() {
         expect(replay.bottom, lessThanOrEqualTo(_phone.height));
       },
     );
-
-    testWidgets(
-      'at text scale $textScale the finished screen keeps its action on the '
-      'screen, with no overflow',
-      (tester) async {
-        final study = await _open(tester, ['a'], textScale: textScale);
-        await study.know();
-        await study.leave();
-
-        expect(find.byType(FinishView), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        expect(
-          tester.getRect(widgetWithShownText(AppButton, 'Done')).bottom,
-          lessThanOrEqualTo(_phone.height),
-        );
-      },
-    );
   }
 
   testWidgets(
@@ -1891,7 +1870,7 @@ void main() {
   );
 
   testWidgets('an answer given once the day is over is stored and counted '
-      'in the finished screen\'s streak', (tester) async {
+      'in the streak', (tester) async {
     final study = await _open(tester, ['a', 'b']);
     await study.know();
     // In the study day after the one the session opened in.
@@ -1899,7 +1878,7 @@ void main() {
     await study.settle();
     await study.leave();
 
-    expect(tester.widget<StreakDays>(find.byType(StreakDays)).streak, 2);
+    expect((await study.overview()).streak, 2);
   });
 
   testWidgets(
@@ -2167,7 +2146,7 @@ void main() {
     ),
   ]) {
     testWidgets(
-      '$name mid-session closes the screen, and the answers given are still written',
+      '$name mid-session goes back to the screen before, and the answers given are still written',
       (tester) async {
         final study = await _open(tester, ['a', 'b', 'c']);
         await study.know();
@@ -2177,10 +2156,6 @@ void main() {
         await leave(tester);
         await tester.pumpAndSettle();
 
-        // What the session finished shows first, and 완료 closes it.
-        expect(find.byType(FinishView), findsOneWidget);
-        await tester.tap(widgetWithShownText(AppButton, 'Done'));
-        await tester.pumpAndSettle();
         expect(find.byType(StudyScreen), findsNothing);
         final reviews = await tester.runAsync(
           () => study.db.select(study.db.reviews).get(),
@@ -2190,23 +2165,67 @@ void main() {
     );
   }
 
-  testWidgets('going back from the finished screen closes it, and every answer '
-      'is still written', (tester) async {
-    final study = await _open(tester, ['a', 'b']);
-    await study.know();
-    await study.know();
-    await study.leave();
-    expect(find.byType(FinishView), findsOneWidget);
+  for (final (name, cards, leave) in [
+    (
+      'the close button',
+      ['a', 'b'],
+      (WidgetTester tester) => tester.tap(find.byTooltip('Close')),
+    ),
+    (
+      '완료 once every card is seen',
+      ['a'],
+      (WidgetTester tester) =>
+          tester.tap(widgetWithShownText(AppButton, 'Done')),
+    ),
+  ]) {
+    testWidgets(
+      '$name shows the screen before with the answers counted as it comes back',
+      (tester) async {
+        final study = await _open(tester, cards);
+        await study.close();
+        // The screen before, which reads the day as 홈 does.
+        unawaited(
+          study.navigator.currentState!.push(
+            MaterialPageRoute<void>(
+              builder: (_) => TodayOverviewReader(
+                decks: study.decks,
+                builder: (context, overview) => Text(
+                  overview is TodayOverview
+                      ? 'home ${overview.progress.finished}'
+                      : 'home',
+                ),
+              ),
+            ),
+          ),
+        );
+        await study.settle();
+        unawaited(
+          study.navigator.currentState!.push(
+            MaterialPageRoute<void>(
+              builder: (_) => StudyScreen(decks: study.decks),
+            ),
+          ),
+        );
+        await _loaded(tester);
+        await tester.pumpAndSettle();
+        await study.know();
 
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+        await leave(tester);
+        // The first frame that draws the screen before.
+        final home = find.textContaining('home');
+        for (var tries = 0; tries < 40 && home.evaluate().isEmpty; tries++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
 
-    expect(find.byType(StudyScreen), findsNothing);
-    final reviews = await tester.runAsync(
-      () => study.db.select(study.db.reviews).get(),
+        expect(tester.widget<Text>(home).data, 'home 1');
+        study.navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+      },
     );
-    expect(reviews, hasLength(2));
-  });
+  }
 
   group('the coach', () {
     /// The horizontal offsets of the text reading [text] from [place] over
@@ -2747,7 +2766,7 @@ void main() {
         expect(shownText('0 / 2'), findsOneWidget);
 
         // "Don't know" shows it again, so the session goes on, its previous
-        // card open to a tap, rather than ending on the finished screen.
+        // card open to a tap, rather than ending.
         await study.dontKnow();
 
         expect(shownText('1 / 2'), findsOneWidget);
