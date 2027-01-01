@@ -308,4 +308,20 @@ void main() {
       );
     });
   }
+
+  testWidgets('at the largest text on a small phone the time, − and + stand '
+      'over 저장 unscrolled', (tester) async {
+    final handle = tester.ensureSemantics();
+    const screen = Size(320, 568);
+    await _open(tester, minutes: 90, screen: screen, scale: 3.12);
+    final save = tester.getRect(_button(_ko.save)).top;
+    for (final part in [
+      _figure(90),
+      _step(_ko.studyTimeLess),
+      _step(_ko.studyTimeMore),
+    ]) {
+      expect(tester.getRect(part).bottom, lessThanOrEqualTo(save));
+    }
+    handle.dispose();
+  });
 }

@@ -14,6 +14,12 @@ import '../../l10n/app_localizations.dart';
 import '../../study/study.dart';
 import 'study_time_steps.dart';
 
+/// The most the sheet's title and buttons grow with the text size, and its
+/// large time: past it the time and − and + no longer stand on one screen
+/// with "저장".
+const studyTimeHeldScale = 1.3;
+const _figureScale = 2.0;
+
 /// The times picked at one press.
 const _quick = [10, 30, 60, 120];
 
@@ -140,6 +146,7 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final exam = _exam;
+    final compact = MediaQuery.sizeOf(context).height <= AppSize.smallScreen;
     void close() => Navigator.of(context).pop();
     final problem = switch (_problem) {
       final failure? => _Problem(failure),
@@ -148,9 +155,19 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
     if (exam != null && _asking) {
       return AppSheet(
         title: l10n.studyTimeEndExamTitle,
-        body: l10n.studyTimeEndExamLine(studyTimeWords(l10n, _minutes)),
         onClose: close,
-        content: problem,
+        compact: compact,
+        maxScale: studyTimeHeldScale,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s12,
+          children: [
+            StudyTimeLine(
+              l10n.studyTimeEndExamLine(studyTimeWords(l10n, _minutes)),
+            ),
+            ?problem,
+          ],
+        ),
         actions: [
           AppButton(
             label: l10n.cancel,
@@ -183,9 +200,11 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
     return AppSheet(
       title: l10n.studyTimeTitle,
       onClose: close,
+      compact: compact,
+      maxScale: studyTimeHeldScale,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.s12,
+        spacing: compact ? AppSpace.s8 : AppSpace.s12,
         children: exam != null
             ? [
                 _ExamCard(exam),
@@ -205,10 +224,12 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
                   onTypingDone: () => _pick(_typed),
                   onStep: _step,
                   onQuick: _pick,
+                  compact: compact,
                 ),
                 _Holds(preview: _preview, startedToday: widget.startedToday),
                 _Row(
                   label: l10n.studyTimeByExam,
+                  compact: compact,
                   onTap: () => Navigator.of(context).pop(StudyTimeNext.exam),
                 ),
                 ?problem,
@@ -247,6 +268,7 @@ class _TimeCard extends StatelessWidget {
     required this.onTypingDone,
     required this.onStep,
     required this.onQuick,
+    required this.compact,
   });
 
   final int minutes;
@@ -258,6 +280,7 @@ class _TimeCard extends StatelessWidget {
   final VoidCallback onTypingDone;
   final bool Function({required bool forward}) onStep;
   final ValueChanged<int> onQuick;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -273,14 +296,17 @@ class _TimeCard extends StatelessWidget {
         );
     final less = step(AppGlyph.minus, l10n.studyTimeLess, forward: false);
     final more = step(AppGlyph.plus, l10n.studyTimeMore, forward: true);
-    final time = typing
-        ? _Fields(
-            hours: hours,
-            rest: rest,
-            onChanged: onTyped,
-            onDone: onTypingDone,
-          )
-        : _Figure(minutes: minutes, onPressed: onType);
+    final time = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _figureScale,
+      child: typing
+          ? _Fields(
+              hours: hours,
+              rest: rest,
+              onChanged: onTyped,
+              onDone: onTypingDone,
+            )
+          : _Figure(minutes: minutes, onPressed: onType),
+    );
     final quick = [
       for (final time in _quick)
         _QuickButton(
@@ -299,10 +325,10 @@ class _TimeCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.row),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpace.s16),
+        padding: EdgeInsets.all(compact ? AppSpace.s12 : AppSpace.s16),
         child: LayoutBuilder(
           builder: (context, constraints) => Column(
-            spacing: AppSpace.s16,
+            spacing: compact ? AppSpace.s12 : AppSpace.s16,
             children: [
               if (scale < 1.3)
                 Row(
@@ -698,10 +724,11 @@ class _ExamCard extends StatelessWidget {
 
 /// A row of its own that leads somewhere.
 class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.onTap});
+  const _Row({required this.label, required this.onTap, this.compact = false});
 
   final String label;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -716,7 +743,9 @@ class _Row extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSize.flatButton),
+            constraints: BoxConstraints(
+              minHeight: compact ? AppSize.bar : AppSize.flatButton,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpace.s16,
@@ -745,6 +774,20 @@ class _Row extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The line under a question's title, in the size of running text.
+class StudyTimeLine extends StatelessWidget {
+  const StudyTimeLine(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    keepWords(text),
+    semanticsLabel: text,
+    style: AppType.body.copyWith(color: AppColors.of(context).muted),
+  );
 }
 
 /// Why a count or a write failed.

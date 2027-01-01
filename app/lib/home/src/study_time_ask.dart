@@ -138,11 +138,16 @@ class _StudyTimeAskSheetState extends State<StudyTimeAskSheet> {
     };
     return AppSheet(
       title: widget.up ? l10n.studyTimeAskUp(to) : l10n.studyTimeAskDown(to),
-      body: l10n.studyTimeAskLine(widget.cards),
       onClose: () => Navigator.of(context).pop(),
-      content: problem == null
-          ? null
-          : Semantics(
+      compact: MediaQuery.sizeOf(context).height <= AppSize.smallScreen,
+      maxScale: studyTimeHeldScale,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s12,
+        children: [
+          StudyTimeLine(l10n.studyTimeAskLine(widget.cards)),
+          if (problem != null)
+            Semantics(
               liveRegion: true,
               child: Text(
                 keepWords(problem),
@@ -153,6 +158,8 @@ class _StudyTimeAskSheetState extends State<StudyTimeAskSheet> {
                 ),
               ),
             ),
+        ],
+      ),
       actions: [
         AppButton(
           label: l10n.studyTimeChange(to),
