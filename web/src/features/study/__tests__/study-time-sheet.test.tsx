@@ -153,7 +153,7 @@ describe("the study time sheet", () => {
     expect(props.close).toHaveBeenCalled();
   });
 
-  it("opens the note list's 시험 모드 screen, and what 플러스 opens without it", async () => {
+  it("opens the 시험 모드 screen, and what 플러스 opens without it", async () => {
     open();
     expect(button(/^시험 모드/)).toHaveTextContent("시험 모드날짜에 맞춰 할 양을 정해요");
     expect(screen.queryByText("플러스")).toBeNull();

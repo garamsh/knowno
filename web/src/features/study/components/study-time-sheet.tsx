@@ -44,7 +44,7 @@ export function StudyTimeSheet({
   started: boolean;
   /** Null while an exam counts the day, where no time is picked. */
   preview: PreviewOfTime | null;
-  /** 시험 모드 as the note list has it, an exam that is on with it. */
+  /** What 시험 모드's button and sheet are drawn from, an exam that is on with it. */
   exam: ExamSetup;
   save: (minutes: number) => Promise<Written>;
   close: () => void;

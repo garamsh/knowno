@@ -11,7 +11,7 @@ export type ExamWrite = { saved: true } | { saved: false; failure: ServerFailure
 
 export type ExamPreview = { plan: ExamPlan } | { failure: ServerFailure | "unreadable" };
 
-/** What the exam row and sheet are drawn from, and what they call. */
+/** What the exam button and sheet are drawn from, and what they call. */
 export type ExamSetup = {
   /** Whether the account may turn it on: 플러스 or above. */
   plus: boolean;
