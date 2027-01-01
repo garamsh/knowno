@@ -456,13 +456,13 @@ const sections: readonly LegalSection[] = [
     heading: "시행일과 변경",
     body: (
       <>
-        <p>이 개인정보 처리방침은 2027년 1월 4일부터 시행합니다.</p>
+        <p>이 개인정보 처리방침은 2027년 1월 2일부터 시행합니다.</p>
         <p>
-          2027년 1월 4일 전까지는{" "}
+          2027년 1월 1일까지는{" "}
           <Link href="/privacy/2026-12-22" className="underline">
             2026년 12월 22일부터 시행한 글
           </Link>
-          이 적용됩니다. 그 글에서 바뀌는 점은 다음과 같습니다.
+          이 적용됐습니다. 그 글에서 바뀐 점은 다음과 같습니다.
         </p>
         <ul>
           <li>
@@ -559,7 +559,7 @@ export default function PrivacyPage() {
   return (
     <LegalDocument
       title="개인정보 처리방침"
-      effectiveDate="2027년 1월 4일"
+      effectiveDate="2027년 1월 2일"
       intro={
         <>
           <p>
@@ -567,7 +567,7 @@ export default function PrivacyPage() {
             개인정보를 보호하고, 그 처리에 관한 사항을 다음과 같이 알려 드립니다.
           </p>
           <p>
-            이 글은 2027년 1월 4일부터 시행합니다. 그 전까지 적용되는 글은{" "}
+            이 글은 2027년 1월 2일부터 시행합니다. 그 전에 적용된 글은{" "}
             <Link href="/privacy/2026-12-22" className="underline">
               2026년 12월 22일부터 시행한 글
             </Link>

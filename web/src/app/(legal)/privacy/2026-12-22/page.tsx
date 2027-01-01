@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { LegalDocument, type LegalSection } from "@/features/legal";
 
-/** The version in force from 2026-12-22 to 2027-01-03, kept word for word as it was published. */
+/** The version in force from 2026-12-22 to 2027-01-01, kept word for word as it was published. */
 export const metadata: Metadata = { title: "개인정보 처리방침 · 알아몰라" };
 
 const contact = "sauce@garam.sh";
@@ -354,7 +354,7 @@ export default function PrivacyPage() {
       intro={
         <>
           <p>
-            이전 글입니다. 2026년 12월 22일부터 2027년 1월 3일까지 적용됩니다.{" "}
+            이전 글입니다. 2026년 12월 22일부터 2027년 1월 1일까지 적용됩니다.{" "}
             <Link href="/privacy" className="underline">
               최신 글 보기
             </Link>
