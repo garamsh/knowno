@@ -21,7 +21,8 @@ import 'time_goal.dart';
 /// day had due as it started, and those of them the goal holds; the reviews and
 /// new cards the goal still holds, which a session takes first; whether the day
 /// is met; the whole minutes the goal takes, null where too few answers tell
-/// them; and the picked study time, where today is counted from it (ADR 0381).
+/// them; the picked study time, where today is counted from it (ADR 0381); and
+/// its minutes wherever the time is open, an exam on or not, null where not.
 typedef DayProgress = ({
   int goal,
   int finished,
@@ -31,6 +32,7 @@ typedef DayProgress = ({
   bool met,
   int? minutes,
   DayTime? time,
+  int? studyMinutes,
 });
 
 /// The [DayProgress] of the study day holding [now], from what is stored,
@@ -83,9 +85,8 @@ Future<DayProgress> readDayProgress(
     _ => null,
   };
   final exam = await readExamToday(repository, now, offsetAt);
-  final timed = exam == null
-      ? await readStudyTime(repository, now, offsetAt)
-      : null;
+  final picked = await readStudyTime(repository, now, offsetAt);
+  final timed = exam == null ? picked : null;
   final DailyGoal goal;
   final int goalDue;
   final ({int reviews, int fresh}) head;
@@ -187,6 +188,7 @@ Future<DayProgress> readDayProgress(
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),
     minutes: goal.minutes,
     time: time,
+    studyMinutes: picked?.chosen,
   );
 }
 

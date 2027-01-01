@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:knowno/account/account.dart' show paidPlanProvider;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
@@ -43,6 +44,7 @@ const DayProgress _today = (
   met: false,
   minutes: 10,
   time: null,
+  studyMinutes: null,
 );
 
 Future<void> _settle(WidgetTester tester) async {
@@ -100,7 +102,17 @@ void main() {
                 body: StudyTimeAsking(
                   time: time,
                   child: TextButton(
-                    onPressed: () => openStudyTime(context, ref, _today, time!),
+                    onPressed: () => openStudyTime(context, ref, (
+                      goal: _today.goal,
+                      finished: _today.finished,
+                      due: _today.due,
+                      reviews: _today.reviews,
+                      head: _today.head,
+                      met: _today.met,
+                      minutes: _today.minutes,
+                      time: time,
+                      studyMinutes: time!.chosen,
+                    )),
                     child: const Text('open'),
                   ),
                 ),
@@ -117,6 +129,13 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     storage = await openStudyStorage(tester);
+  }
+
+  /// An exam 30 days past 2027-02-01 over [deck], on a paid account.
+  Future<void> storeExam(DeckId deck) async {
+    final study = StudyRepository(db, newId: () => 'e${_ids++}');
+    await study.saveExamPlus(true);
+    await study.saveExam('2027-03-03', {deck}, at: DateTime.utc(2027, 2));
   }
 
   Future<int?> picked(WidgetTester tester) => tester.runAsync<int?>(
@@ -195,9 +214,9 @@ void main() {
     expect(find.byType(ExamSheet), findsOneWidget);
   });
 
-  testWidgets(
-    'where exam mode is not open, 홈 shows nothing of the study time',
-    (tester) async {
+  for (final on in [false, true]) {
+    testWidgets('where exam mode is not open, 홈 shows nothing of the study '
+        'time, an exam stored: $on', (tester) async {
       await start(tester);
       final repository = DeckRepository(
         db,
@@ -211,6 +230,7 @@ void main() {
           front: [const TextContent('a')],
           back: [const TextContent('b')],
         );
+        if (on) await storeExam(deck);
       });
       await tester.pumpWidget(
         ProviderScope(
@@ -235,8 +255,8 @@ void main() {
       expect(find.byType(StudyTimeRow), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
-    },
-  );
+    });
+  }
 
   testWidgets('홈 counts today from the stored time and reads it again once the '
       'sheet saves another', (tester) async {
@@ -280,6 +300,69 @@ void main() {
     await _tap(tester, shownText(studyTimeWords(_ko, 30)));
     await _tap(tester, _button(_ko.save));
     expect(find.byType(StudyTimeSheet), findsNothing);
+    expect(await picked(tester), 30);
+    expect(shownText(_ko.homeAboutTime('30분')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('on an exam day 홈 and 학습 keep the study time, whose sheet '
+      'takes the exam off and then counts a picked one', (tester) async {
+    await start(tester);
+    final now = DateTime.utc(2027, 2, 1, 12);
+    final repository = DeckRepository(
+      db,
+      clock: () => now,
+      newId: () => 'id${_ids++}',
+    );
+    await tester.runAsync(() async {
+      final deck = (await repository.createDeck('영어')).id;
+      for (var i = 0; i < 200; i++) {
+        await repository.addCard(
+          deck,
+          front: [TextContent('a$i')],
+          back: [TextContent('b$i')],
+        );
+      }
+      await storeExam(deck);
+    });
+    Future<void> pumpScreen(Widget screen) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            deckRepositoryProvider.overrideWithValue(repository),
+            ...homeOverrides(db, storage: storage, clock: () => now),
+            examOpenProvider.overrideWithValue(true),
+            paidPlanProvider.overrideWithValue(true),
+          ],
+          child: MaterialApp(
+            theme: lightTheme,
+            locale: const Locale('ko'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: screen,
+          ),
+        ),
+      );
+      await _settle(tester);
+    }
+
+    await pumpScreen(const Scaffold(body: StudyTimeRow()));
+    expect(shownText(_ko.examDaysLeft(30)), findsOneWidget);
+
+    await pumpScreen(const HomeScreen());
+    expect(find.byType(StudyTimeAskSheet), findsNothing);
+    await _tap(tester, find.byType(GoalChip));
+    expect(find.byType(StudyTimeSheet), findsOneWidget);
+    expect(_button(_ko.save), findsNothing);
+    await _tap(tester, shownText(_ko.studyTimeByTime));
+    await _tap(tester, _button(_ko.studyTimeEndExam));
+    // Counted from the day as it is now the exam is off.
+    expect(find.textContaining('장'), findsWidgets);
+    expect(_button(_ko.save), findsOneWidget);
+    await _tap(tester, shownText(studyTimeWords(_ko, 30)));
+    await _tap(tester, _button(_ko.save));
     expect(await picked(tester), 30);
     expect(shownText(_ko.homeAboutTime('30분')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

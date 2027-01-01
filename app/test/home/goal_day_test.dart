@@ -22,6 +22,7 @@ TodayOverview _overview(DayState state, {DateTime? date, bool grew = true}) =>
         met: state is DayMet,
         minutes: null,
         time: null,
+        studyMinutes: null,
       ),
       streak: 4,
       week: [(date: date ?? _today, state: state)],

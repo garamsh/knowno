@@ -198,13 +198,10 @@ class HomeTab extends ConsumerWidget {
       exam: exam,
       actions: actions,
     );
-    // "오늘의 목표" opens the study time, where today is counted from one.
-    VoidCallback? opens(DayProgress progress) => switch (progress.time) {
-      null => null,
-      final time => () => unawaited(
-        openStudyTime(context, ref, progress, time),
-      ),
-    };
+    // "오늘의 목표" opens the study time, where that is open.
+    VoidCallback? opens(DayProgress progress) => progress.studyMinutes == null
+        ? null
+        : () => unawaited(openStudyTime(context, ref, progress));
     return switch (overview) {
       TodayOverview(
         progress: (
@@ -216,6 +213,7 @@ class HomeTab extends ConsumerWidget {
           met: _,
           minutes: _,
           time: _,
+          studyMinutes: _,
         ),
       ) =>
         _Face(
@@ -237,6 +235,7 @@ class HomeTab extends ConsumerWidget {
           met: _,
           minutes: _,
           time: _,
+          studyMinutes: _,
         )
             when finished >= goal =>
           count(
@@ -254,6 +253,7 @@ class HomeTab extends ConsumerWidget {
           met: _,
           :final minutes,
           :final time,
+          studyMinutes: _,
         ) =>
           count(goal, MascotExpression.thinking, l10n.homeGoal, switch ((
             minutes,
@@ -277,6 +277,7 @@ class HomeTab extends ConsumerWidget {
           met: _,
           minutes: _,
           time: _,
+          studyMinutes: _,
         ) =>
           count(
             goal,
