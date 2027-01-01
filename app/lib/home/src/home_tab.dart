@@ -154,7 +154,15 @@ class HomeTab extends ConsumerWidget {
         );
     return switch (overview) {
       TodayOverview(
-        progress: (goal: 0, finished: 0, due: _, met: _, minutes: _),
+        progress: (
+          goal: 0,
+          finished: 0,
+          due: _,
+          reviews: _,
+          head: _,
+          met: _,
+          minutes: _,
+        ),
       ) =>
         _Face(
           mascot: MascotExpression.sleepy,
@@ -165,7 +173,15 @@ class HomeTab extends ConsumerWidget {
         ),
       // The line keeps its place where it says nothing.
       TodayOverview(:final progress) => switch (progress) {
-        (:final goal, :final finished, due: _, met: _, minutes: _)
+        (
+          :final goal,
+          :final finished,
+          due: _,
+          reviews: _,
+          head: _,
+          met: _,
+          minutes: _,
+        )
             when finished >= goal =>
           count(
             finished,
@@ -173,18 +189,36 @@ class HomeTab extends ConsumerWidget {
             l10n.homeStudied,
             goal == 0 ? ' ' : l10n.homeGoalWas(goal),
           ),
-        (:final goal, finished: 0, due: _, met: _, :final minutes) => count(
-          goal,
-          MascotExpression.thinking,
-          l10n.homeGoal,
-          minutes == null ? ' ' : l10n.homeAbout(minutes),
-        ),
-        (:final goal, :final finished, due: _, met: _, minutes: _) => count(
-          goal,
-          MascotExpression.thinking,
-          l10n.homeGoal,
-          l10n.homeFinished(finished),
-        ),
+        (
+          :final goal,
+          finished: 0,
+          due: _,
+          reviews: _,
+          head: _,
+          met: _,
+          :final minutes,
+        ) =>
+          count(
+            goal,
+            MascotExpression.thinking,
+            l10n.homeGoal,
+            minutes == null ? ' ' : l10n.homeAbout(minutes),
+          ),
+        (
+          :final goal,
+          :final finished,
+          due: _,
+          reviews: _,
+          head: _,
+          met: _,
+          minutes: _,
+        ) =>
+          count(
+            goal,
+            MascotExpression.thinking,
+            l10n.homeGoal,
+            l10n.homeFinished(finished),
+          ),
       },
       OverviewUnavailable() => _Face(
         mascot: MascotExpression.thinking,

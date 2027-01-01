@@ -11,7 +11,7 @@ import type { Model } from "./waiting-cards";
 const starterGoalMinutes = 5;
 
 /** How many study days it takes before a goal turns to the user's own amount. */
-const ownGoalDays = 7;
+export const ownGoalDays = 7;
 
 /**
  * How many study days it takes until a goal is the user's own alone, and how many of the latest
@@ -33,15 +33,26 @@ const leastGoalCards = 5;
 export type DueCounts = { today: number; overdue: number; week: number };
 
 /**
- * The goal of a study day: how many cards, each once; the whole minutes they take, null where too
- * few answers tell it; and whether the day has reviews due, without which one answer meets it.
+ * The goal of a study day: how many cards, each once; how many of them are reviews, the rest new;
+ * the whole minutes they take, null where too few answers tell it; and whether the day has reviews
+ * due, without which one answer meets it.
  */
-export type DailyGoal = { cards: number; minutes: number | null; reviewsDue: boolean };
+export type DailyGoal = {
+  cards: number;
+  reviews: number;
+  minutes: number | null;
+  reviewsDue: boolean;
+};
+
+/** The fewest and most new cards a day past no twice the usual cards adds to its reviews. */
+const leastNewShare = 5;
+const mostNewShare = 15;
 
 /**
  * The [DueCounts] of the study day starting at [start] in [timeZone], from the [states] of the live
- * cards: the cards [answered] in it count by the [reviewed] of them, those with an answer before
- * it, whatever their due time now.
+ * cards: a card [answered] in it is one of the day's reviews where it has a state [before] the day,
+ * which tells whether it was overdue or of the week, and not at all without one, as a card started
+ * in it.
  */
 export function dueCountsOf(
   states: Partial<Record<CardId, { due: number }>>,
@@ -49,18 +60,25 @@ export function dueCountsOf(
     start,
     timeZone,
     answered,
-    reviewed,
-  }: { start: number; timeZone: string; answered: ReadonlySet<CardId>; reviewed: number },
+    before,
+  }: {
+    start: number;
+    timeZone: string;
+    answered: ReadonlySet<CardId>;
+    before: Partial<Record<CardId, { due: number }>>;
+  },
 ): DueCounts {
   const end = studyDayEnd(start, timeZone);
   let weekEnd = end;
   for (let day = 1; day < 7; day += 1) weekEnd = studyDayEnd(weekEnd, timeZone);
-  const counts = { today: reviewed, overdue: 0, week: reviewed };
-  for (const [card, state] of Object.entries(states)) {
-    if (!state || answered.has(card as CardId)) continue;
-    if (state.due < end) counts.today += 1;
-    if (state.due < start) counts.overdue += 1;
-    else if (state.due < weekEnd) counts.week += 1;
+  const counts = { today: 0, overdue: 0, week: 0 };
+  const unanswered = Object.entries(states).filter(([card]) => !answered.has(card as CardId));
+  const earlier = Object.values(before).filter((state) => state !== undefined);
+  counts.today = earlier.length;
+  for (const [, state] of unanswered) if (state && state.due < end) counts.today += 1;
+  for (const { due } of [...unanswered.flatMap(([, state]) => state ?? []), ...earlier]) {
+    if (due < start) counts.overdue += 1;
+    else if (due < weekEnd) counts.week += 1;
   }
   return counts;
 }
@@ -86,10 +104,15 @@ export function dailyGoalOf(
     kept === undefined
       ? cardsOf(days, due, unstarted, reachedAll, pace)
       : Math.min(kept, due.today + unstarted);
-  const reviews = Math.min(cards, due.today);
+  // A goal past the reviews of the day's is filled with new cards, as far as there are any.
+  const reviews = Math.max(
+    Math.min(cards, dayShares(due, usualCards(days), unstarted).reviews),
+    cards - unstarted,
+  );
   const answers = days.reduce((sum, day) => sum + day.reviews + day.firstAnswers, 0);
   return {
     cards,
+    reviews,
     minutes:
       days.length >= ownGoalDays && answers < paceMinimum
         ? null
@@ -112,8 +135,9 @@ function cardsOf(
   const steps = usualGoalDays - ownGoalDays + 1;
   const own = Math.min(days.length - ownGoalDays + 1, steps);
   const from = unstarted === 0 ? starter : least;
-  const reviews = reviewGoalOf(due, medianCards(days, usualGoalDays));
-  const moved = Math.floor((from * (steps - own) + reviews * own + steps / 2) / steps);
+  const shares = dayShares(due, medianCards(days, usualGoalDays), unstarted);
+  const theirs = shares.reviews + shares.fresh;
+  const moved = Math.floor((from * (steps - own) + theirs * own + steps / 2) / steps);
   return Math.min(Math.max(moved, least), due.today + unstarted);
 }
 
@@ -152,6 +176,24 @@ export function reviewGoalOf(due: DueCounts, usual: number): number {
   if (due.today <= 2 * usual) return due.today;
   const keepsUp = Math.ceil((2 * due.week + due.overdue) / 14);
   return Math.max(usual, Math.min(2 * usual, keepsUp));
+}
+
+/**
+ * What the user's own goal holds: the reviews of `reviewGoalOf`, every one due with no [usual] to
+ * tell, and beside them the new cards, of the [unstarted] ones: a fifth of the reviews, from
+ * `leastNewShare` to `mostNewShare`, and `leastNewShare` past twice the usual cards.
+ */
+export function dayShares(
+  due: DueCounts,
+  usual: number | null,
+  unstarted: number,
+): { reviews: number; fresh: number } {
+  const reviews = usual === null ? due.today : reviewGoalOf(due, usual);
+  const backlogged = usual !== null && due.today > 2 * usual;
+  const share = backlogged
+    ? leastNewShare
+    : Math.min(mostNewShare, Math.max(leastNewShare, Math.ceil(reviews / 5)));
+  return { reviews, fresh: Math.min(unstarted, share) };
 }
 
 /**

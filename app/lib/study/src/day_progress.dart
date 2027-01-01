@@ -1,22 +1,30 @@
-import '../../database/database.dart' show StudyGoalRow;
+import 'dart:math';
+
+import '../../database/database.dart'
+    show ReviewRow, ScheduleModelRow, StudyGoalRow;
 import '../../deck/deck.dart'
     show CardId, DatedCard, DeckRepository, DeckSelection;
 import 'daily_goal.dart';
+import 'failure.dart';
 import 'model.dart' show CardState;
 import 'queue.dart';
-import 'scheduler.dart' show latestModel;
+import 'scheduler.dart' show Scheduler, latestModel;
 import 'study_goals.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
 
 /// Today's goal over every deck (ADR 0366): how many cards it holds; how many
 /// distinct cards were answered today, past the goal too; how many reviews the
-/// day had due as it started; whether the day is met; and the whole minutes the goal takes, null where too few answers tell
+/// day had due as it started, and those of them the goal holds; the reviews and
+/// new cards the goal still holds, which a session takes first; whether the day
+/// is met; and the whole minutes the goal takes, null where too few answers tell
 /// them.
 typedef DayProgress = ({
   int goal,
   int finished,
   int due,
+  int reviews,
+  ({int reviews, int fresh}) head,
   bool met,
   int? minutes,
 });
@@ -31,6 +39,7 @@ typedef DayProgress = ({
 Future<DayProgress> readDayProgress(
   DeckRepository decks,
   StudyRepository repository,
+  Scheduler scheduler,
   DateTime now, [
   UtcOffsetAt offsetAt = localOffsetAt,
 ]) async {
@@ -44,7 +53,9 @@ Future<DayProgress> readDayProgress(
   final answered = {
     for (final answer in await repository.answersSince(start)) answer.card,
   };
-  final earlier = await repository.latestAnswersBefore(
+  final before = await statesBefore(
+    scheduler,
+    repository,
     answered.toList(),
     start,
   );
@@ -55,14 +66,14 @@ Future<DayProgress> readDayProgress(
     states,
     start: start,
     answered: answered,
-    reviewed: earlier.length,
+    before: before,
     offsetAt: offsetAt,
   );
+  final started = answered.length - before.length;
   final goal = dailyGoalOf(
     await readStudyDays(repository, start, offsetAt),
     due: due,
-    unstarted:
-        newCards(cards, states).length + answered.length - earlier.length,
+    unstarted: newCards(cards, states).length + started,
     reachedAll: _reachedAll(goals.values, before: day),
     model: latestModel(await repository.scheduleModels()),
     kept: switch (stored) {
@@ -75,11 +86,48 @@ Future<DayProgress> readDayProgress(
     goal: goal.cards,
     finished: finished,
     due: due.today,
+    reviews: goal.reviews,
+    head: (
+      reviews: max(0, goal.reviews - before.length),
+      fresh: max(0, goal.cards - goal.reviews - started),
+    ),
     met:
         (stored?.met ?? false) ||
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),
     minutes: goal.minutes,
   );
+}
+
+/// The state each of [cards] with an answer before [start] had then, computed
+/// again from those answers: the stored state holds the day's answers too. A
+/// card whose answers the engine refuses is taken as due at [start].
+Future<Map<CardId, CardState>> statesBefore(
+  Scheduler scheduler,
+  StudyRepository repository,
+  List<CardId> cards,
+  DateTime start,
+) async {
+  final reviews = await repository.reviewsBefore(cards, start);
+  if (reviews.isEmpty) return const {};
+  final models = await repository.scheduleModels();
+  return {
+    for (final MapEntry(key: card, value: answers) in reviews.entries)
+      card:
+          await _stateOf(scheduler, answers, models) ??
+          CardState(stability: 0, difficulty: 0, lastReview: start, due: start),
+  };
+}
+
+Future<CardState?> _stateOf(
+  Scheduler scheduler,
+  List<ReviewRow> answers,
+  List<ScheduleModelRow> models,
+) async {
+  try {
+    return await scheduler.fold(answers, models);
+  } on SchedulingFailure {
+    return null;
+  }
 }
 
 /// Whether each of the last [leastGoalDays] days [before] today with a stored

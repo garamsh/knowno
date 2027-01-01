@@ -2,17 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
 import '../../design/app_notice.dart';
 import '../../design/settings_list.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
+import 'legal.dart';
 import 'plan_controller.dart';
 
 /// The `mcp` Edge Function on the project's custom domain, which Claude and
 /// ChatGPT connect to.
 const mcpServerUrl = 'https://api.knowno.app/functions/v1/mcp';
+
+/// The name Claude's add-connector window is filled in with.
+const mcpConnectorName = '알아몰라';
+
+/// Claude's add-connector window, filled in with the name and [mcpServerUrl].
+final claudeConnectUrl = Uri.parse(
+  'https://claude.ai/customize/connectors?modal=add-custom-connector'
+  '&connectorName=${Uri.encodeComponent(mcpConnectorName)}'
+  '&connectorUrl=${Uri.encodeComponent(mcpServerUrl)}',
+);
 
 /// Whether the plan read is one without the AI connection: the free plan with
 /// nothing granting more. A plan not known locks nothing.
@@ -58,10 +70,10 @@ class AiConnectionPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    Widget how(String title, String words) => SettingsRow(
+    Widget how(String title, Widget page) => SettingsRow(
       title: title,
       trailing: const SettingsChevron(),
-      onTap: () => _push(context, _HowPage(title: title, words: words)),
+      onTap: () => _push(context, page),
     );
     return SettingsPage(
       title: l10n.aiSection,
@@ -78,8 +90,14 @@ class AiConnectionPage extends StatelessWidget {
               ),
               onTap: () => _copy(context, l10n),
             ),
-            how(l10n.aiClaudeTitle, l10n.aiClaudeHow),
-            how(l10n.aiChatGptTitle, l10n.aiChatGptHow),
+            how(l10n.aiClaudeTitle, const _ClaudePage()),
+            how(
+              l10n.aiChatGptTitle,
+              _HowPage(
+                title: l10n.aiChatGptTitle,
+                children: [_Words(l10n.aiChatGptHow)],
+              ),
+            ),
           ],
         ),
       ],
@@ -93,12 +111,42 @@ class AiConnectionPage extends StatelessWidget {
   }
 }
 
-/// How to add the server in one of the AIs.
+/// How to add the server in Claude: a button that opens its add-connector
+/// window filled in, and under it the steps to add it by hand.
+class _ClaudePage extends ConsumerWidget {
+  const _ClaudePage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return _HowPage(
+      title: l10n.aiClaudeTitle,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s16,
+            AppSpace.s16,
+            AppSpace.s16,
+            0,
+          ),
+          child: AppButton(
+            label: l10n.aiClaudeConnect,
+            onPressed: () => openLegalLink(context, ref, claudeConnectUrl),
+          ),
+        ),
+        _Words(l10n.aiClaudeConfirm),
+        _Words('${l10n.aiClaudeByHand}\n${l10n.aiClaudeHow}'),
+      ],
+    );
+  }
+}
+
+/// One AI's page: [children] in one group.
 class _HowPage extends StatelessWidget {
-  const _HowPage({required this.title, required this.words});
+  const _HowPage({required this.title, required this.children});
 
   final String title;
-  final String words;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => SettingsPage(
@@ -106,20 +154,29 @@ class _HowPage extends StatelessWidget {
     children: [
       SettingsGroup(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.s16),
-            child: Builder(
-              builder: (context) => Text(
-                keepWords(words),
-                semanticsLabel: words,
-                style: AppType.settingsRow.copyWith(
-                  color: AppColors.of(context).ink,
-                ),
-              ),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
           ),
         ],
       ),
     ],
+  );
+}
+
+/// Sentences of how to add the server, a line each.
+class _Words extends StatelessWidget {
+  const _Words(this.words);
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpace.s16),
+    child: Text(
+      keepWords(words),
+      semanticsLabel: words,
+      style: AppType.settingsRow.copyWith(color: AppColors.of(context).ink),
+    ),
   );
 }

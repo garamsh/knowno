@@ -150,7 +150,8 @@ class _Device {
 
   Future<void> settle() => study.settleGoals(now, _utc);
 
-  Future<DayProgress> progress() => readDayProgress(cards, study, now, _utc);
+  Future<DayProgress> progress() =>
+      readDayProgress(cards, study, scheduler, now, _utc);
 }
 
 void main() {
@@ -617,8 +618,8 @@ void main() {
   group("today's progress", () {
     /// The goal, the cards finished and whether the day is met.
     Future<(int, int, bool)> shown(_Device device) async {
-      final (:goal, :finished, :met, due: _, minutes: _) = await device
-          .progress();
+      final (:goal, :finished, :met, due: _, reviews: _, head: _, minutes: _) =
+          await device.progress();
       return (goal, finished, met);
     }
 
@@ -697,6 +698,8 @@ void main() {
         met: false,
         minutes: 0,
         due: 0,
+        reviews: 0,
+        head: (reviews: 0, fresh: 0),
       ));
       await storeGoal(
         none.db,
@@ -727,8 +730,8 @@ void main() {
       for (final card in await device.cards.listDatedCards(french)) {
         if (card.id.value != today) await device.cards.deleteCard(card.id);
       }
-      final (:goal, :finished, :met, due: _, minutes: _) = await device
-          .progress();
+      final (:goal, :finished, :met, due: _, reviews: _, head: _, minutes: _) =
+          await device.progress();
       expect((goal, finished, met), (1, 1, true));
       await device.study.saveGoal(
         DayGoal.counted(
@@ -890,10 +893,13 @@ void main() {
           :finished,
           :met,
           due: _,
+          reviews: _,
+          head: _,
           :minutes,
         ) = await readDayProgress(
           DeckRepository(db, clock: () => now, newId: () => 'unused'),
           StudyRepository(db, newId: () => 'unused'),
+          _Scheduler(),
           now,
           (_) => const Duration(hours: 9),
         );

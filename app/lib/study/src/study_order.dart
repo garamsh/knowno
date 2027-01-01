@@ -22,6 +22,25 @@ SelectedQueue<C> studyOrder<C extends DatedCard>(
   StudyDay(start: end, end: end, newCardsLeft: cards.length, extra: const {}),
 );
 
+/// The cards of [ordered], those of [studyOrder] once ordered, its last [fresh]
+/// the new ones, as a session takes them: the reviews the day's goal still
+/// holds, [head] `reviews`, then the new cards it still holds, [head] `fresh`,
+/// then the other reviews and the other new cards.
+List<C> goalOrder<C>(
+  List<C> ordered, {
+  required int fresh,
+  required ({int reviews, int fresh}) head,
+}) {
+  final reviews = ordered.sublist(0, ordered.length - fresh);
+  final news = ordered.sublist(ordered.length - fresh);
+  return [
+    ...reviews.take(head.reviews),
+    ...news.take(head.fresh),
+    ...reviews.skip(head.reviews),
+    ...news.skip(head.fresh),
+  ];
+}
+
 /// The cards of [cards] to study ahead once those of [studyOrder] are done: the
 /// least likely to be recalled now first, a tie going to the lower card id. Only
 /// a card with a probability in [recalls] and not [answered] in the day is taken,

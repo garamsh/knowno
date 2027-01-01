@@ -25,8 +25,9 @@ function recallOf({ fsrs7, lastReview, due }: CardState, now: number): number {
 
 /**
  * The next `cardsPerPage` cards to study of [cards] that the page does not already hold, [held]:
- * the due ones, then the new ones, then those studied early, with the counts left unsent. The
- * engine must be loaded.
+ * the due ones, then the new ones, then those studied early, with the counts left unsent. The first
+ * [share] new ones, which the day's goal still holds (`goalOrder`), are on the page whatever the due
+ * ones before them. The engine must be loaded.
  */
 export function upcomingPage<C extends Studyable>(
   cards: readonly C[],
@@ -35,6 +36,7 @@ export function upcomingPage<C extends Studyable>(
   answers: readonly DayAnswer[],
   now: number,
   held: ReadonlySet<string> = new Set(),
+  share = 0,
 ) {
   const answered = answeredIn(answers, day);
   const selected = studyOrder(cards, states, { answered, end: day.end });
@@ -57,7 +59,12 @@ export function upcomingPage<C extends Studyable>(
     unsent += left.length - taken.length;
     return taken;
   };
-  const sent = { due: take(due), fresh: take(fresh), early: take(early) };
+  const first = take(fresh.slice(0, share));
+  const sent = {
+    due: take(due),
+    fresh: [...first, ...take(fresh.slice(share))],
+    early: take(early),
+  };
   const unsentDue = due.filter((card) => !held.has(card.id)).length - sent.due.length;
   return { ...sent, missed, backlog, unsent, unsentDue };
 }

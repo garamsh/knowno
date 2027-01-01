@@ -2406,11 +2406,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiLocked => '플러스 전용';
 
   @override
-  String get aiClaudeHow => '커넥터 설정에서 커스텀 커넥터를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요';
+  String get aiClaudeConnect => 'Claude에 연결하기';
+
+  @override
+  String get aiClaudeConfirm =>
+      '확인 창에서 계속, 확인 후 추가를 차례로 눌러요. 그다음 연결을 누르고 알아몰라로 로그인해요.';
+
+  @override
+  String get aiClaudeByHand => '직접 추가하려면';
+
+  @override
+  String get aiClaudeHow =>
+      'claude.ai/customize/connectors를 열고 오른쪽 위 추가에서 커스텀 커넥터 추가를 골라요.\n서버 URL 칸에 서버 주소를 붙여 넣고 계속을 눌러요.\n직접 추가하는 커넥터에는 확인 안내가 나와요.\n확인 후 추가를 눌러요.\n추가한 뒤 연결을 누르고 알아몰라로 로그인해요.';
 
   @override
   String get aiChatGptHow =>
-      'chatgpt.com/plugins에서 커스텀 MCP 서버를 추가하고 서버 주소를 넣은 뒤 알아몰라로 로그인해요';
+      '컴퓨터에서만 연결할 수 있어요.\nchatgpt.com/plugins의 더하기에서 Add custom MCP server를 골라요.\n이름을 적고 Server URL 칸에 서버 주소를 붙여 넣은 뒤, 확인란에 체크하고 Create as a plugin을 눌러요.\nContinue to 알아몰라를 누르고 로그인해요.\n알아몰라에서 연결을 눌러요.';
 
   @override
   String get aiNote =>

@@ -93,6 +93,7 @@ Future<AnalysisRead> readAnalysis(
     scheduler,
     repository,
     states: states,
+    unstarted: live.where((card) => !states.containsKey(card.id)).length,
     now: now,
     offsetAt: offsetAt,
   );

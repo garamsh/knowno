@@ -15,11 +15,28 @@ export class SupabaseError extends Error {
   override name = "SupabaseError";
 }
 
+/** The claims of a JWT's payload, read without verifying it, or null where it holds none. */
+export function claimsOf(token: string): Record<string, unknown> | null {
+  const payload = token.split(".")[1];
+  if (payload === undefined) return null;
+  try {
+    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = Uint8Array.from(json, (char) => char.charCodeAt(0));
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? value as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The signed-in user the bearer token belongs to, or null for a missing or invalid token, the
- * anon key, or an anonymous sign-in.
+ * anon key, an anonymous sign-in, or a token issued to a program the user connected, whose
+ * `client_id` claim `mcp` alone accepts (ADR 0374).
  */
 export async function authenticate(
   authorization: string | null,
@@ -27,6 +44,8 @@ export async function authenticate(
 ): Promise<UserId | null> {
   const token = authorization?.match(/^Bearer (\S+)$/)?.[1];
   if (token === undefined) return null;
+  const claims = claimsOf(token);
+  if (claims !== null && "client_id" in claims) return null;
   const response = await deps.fetch(`${deps.url}/auth/v1/user`, {
     headers: { apikey: deps.serviceRoleKey, Authorization: `Bearer ${token}` },
   }).catch((cause: unknown) => {

@@ -80,16 +80,11 @@ export async function readAnalysis(): Promise<
   const states: CardStates = {};
   const recalls = new Map<CardId, number>();
   const reviewed: AheadCard[] = [];
-  // How many of the cards answered today had an answer before it.
-  let reviewedToday = 0;
   const live = new Set(library.library.cards.map((card) => card.id));
   for (const [cardId, { records }] of answered.cards) {
     if (!live.has(cardId)) continue;
     const memory = memoryOf(records, ran.models, now);
     if (!memory) continue;
-    if (records.some(({ at }) => at < day.start) && records.some(({ at }) => at >= day.start)) {
-      reviewedToday += 1;
-    }
     states[cardId] = memory.state;
     recalls.set(cardId, memory.recall);
     reviewed.push({ id: cardId, memory: memory.memory, due: memory.state.due });
@@ -112,7 +107,9 @@ export async function readAnalysis(): Promise<
       studyDay.today.answers.filter(({ cardId }) => states[cardId]),
       day,
     ),
-    reviewed: reviewedToday,
+    before: studyDay.today.before,
+    startedToday: studyDay.today.startedToday,
+    unstarted: library.library.cards.length - reviewed.length,
     days: studyDay.today.daysBefore,
     model: studyDay.today.model,
     now,

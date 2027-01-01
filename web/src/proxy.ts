@@ -1,10 +1,10 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { env, type Hosts, hosts } from "@/env";
+import { type Hosts, hosts } from "@/env";
 import { adminReturnCookie, adminReturnPath } from "@/supabase/admin-return";
 import { consentCookie } from "@/supabase/consent-cookie";
 import { readSession } from "@/supabase/session";
+import { createSessionClient } from "@/supabase/session-client";
 
 /** The paths a signed-out visitor may open on the service's host; `/api` is outside the matcher. */
 const publicPaths = new Set([
@@ -56,18 +56,16 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   // What Supabase asks of the response besides the cookies: that no cache keeps it.
   let sessionHeaders: Record<string, string> = {};
-  const supabase = createServerClient(env.supabaseUrl, env.supabasePublishableKey, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (cookiesToSet, headers) => {
-        for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-        sessionHeaders = headers;
-        for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
-      },
+  const supabase = createSessionClient({
+    getAll: () => request.cookies.getAll(),
+    setAll: (cookiesToSet, headers) => {
+      for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+      response = NextResponse.next({ request });
+      for (const { name, value, options } of cookiesToSet) {
+        response.cookies.set(name, value, options);
+      }
+      sessionHeaders = headers;
+      for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
     },
   });
 

@@ -630,7 +630,7 @@ describe("the privacy policy, on the records kept after the account is deleted",
 
     const retention = screen.getByRole("region", { name: "보유 기간과 파기" });
     for (const sentence of [
-      "다만 법에 따라 보관하는 기록은 제외합니다.",
+      "다만 법에 따라 보관하는 기록과 아래에 적은 기록은 제외합니다.",
       "같은 법 시행령 제6조에 따라 계정을 삭제해도 다음 기간 동안 보관합니다.",
       "계약 또는 청약철회 등에 관한 기록: 5년",
       "대금결제 및 재화등의 공급에 관한 기록: 5년",

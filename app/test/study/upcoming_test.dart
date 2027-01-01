@@ -16,9 +16,9 @@ import 'package:knowno/study/src/study_time.dart';
 
 import 'fixtures.dart';
 
-// The days ahead 분석 shows against the reviews a session then gives, in its own
-// order and up to each day's review goal: made-up notes studied day after day
-// through the session itself.
+// The days ahead 분석 shows against the cards a session then gives, in its own
+// order and up to each day's reviews and new cards: made-up notes studied day
+// after day through the session itself.
 
 Duration _seoul(DateTime _) => const Duration(hours: 9);
 
@@ -155,19 +155,22 @@ final class _Study {
   );
 
   /// The reviews waiting today, none of them answered yet, and those of its goal
-  /// by [usual], all of them with none.
-  Future<({int due, int goal})> reviews(int? usual) async {
+  /// by [usual], all of them with none, and the new cards it holds beside them.
+  Future<({int due, int goal, int fresh})> reviews(int? usual) async {
+    final states = await study.allStates();
     final due = dueCountsOf(
-      await study.allStates(),
+      states,
       start: studyDayStart(now, _seoul),
       answered: const {},
-      reviewed: 0,
+      before: const {},
       offsetAt: _seoul,
     );
-    return (
-      due: due.today,
-      goal: usual == null ? due.today : reviewGoalOf(due, usual: usual),
+    final shares = dayShares(
+      due,
+      usual: usual,
+      unstarted: user.cards - states.length,
     );
+    return (due: due.today, goal: shares.reviews, fresh: shares.fresh);
   }
 
   /// Studies the first [most] cards the session gives, the new ones only where
@@ -248,6 +251,7 @@ void main() {
       const runs = 2;
       final shown = List.filled(7, 0.0);
       final held = List.filled(7, 0.0);
+      var grows = false;
       for (var seed = 1; seed <= runs; seed++) {
         final run = _Study(scheduler, user, seed);
         await run.store();
@@ -260,9 +264,10 @@ void main() {
         final usual = await run.usual();
         final behind = <bool>[];
         Future<int> studyReviews() async {
-          final (:due, :goal) = await run.reviews(usual);
-          final given = await run.studyFirst(goal, fresh: false);
-          expect(given, min(due, goal));
+          final (:due, :goal, :fresh) = await run.reviews(usual);
+          final most = min(due, goal) + fresh;
+          final given = await run.studyFirst(most, fresh: true);
+          expect(given, most);
           behind.add(due > goal);
           return given;
         }
@@ -290,6 +295,11 @@ void main() {
           shown[day] += days[day] / runs;
           held[day] += cards / runs;
         }
+        // Where every review fits and new ones are still started, what is
+        // missed of them comes back and adds up from day to day.
+        grows =
+            user.behind == _Behind.never &&
+            (await run.study.allStates()).length < user.cards;
         await run.db.close();
         expect(behind.first, user.behind != _Behind.never);
         expect(behind.last, user.behind == _Behind.always);
@@ -305,8 +315,9 @@ void main() {
         // What a user will miss is not known, so a day may differ by a few
         // cards and by a share of what it holds. The day the reviews are caught
         // up takes up to twice as many as the one before, so a few cards move it
-        // by a day and only the cards up to each day are told.
-        final (expected, actual) = user.behind == _Behind.atFirst
+        // by a day, and new cards move each day by those before it: then only
+        // the cards up to each day are told.
+        final (expected, actual) = user.behind == _Behind.atFirst || grows
             ? (heldSoFar, shownSoFar)
             : (held[day], shown[day]);
         expect(

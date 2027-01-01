@@ -78,6 +78,14 @@ class Synchronizer {
           drop: _store.dropCardMemories,
         ),
       ),
+      // After the decks, whose ids it names.
+      PushQueue<ExamRow>(
+        unsynced: () async => [?await _store.unsyncedExam()],
+        send: _sendExam,
+        acknowledge: (rows) => _store.acknowledgeExam(rows.single),
+        keyOf: (row) => '${row.id}',
+        pageSize: 1,
+      ),
       PushQueue<StudySettingsRow>(
         unsynced: () async => [?await _store.unsyncedStudySettings()],
         send: (owner, rows) => _server.pushStudySettings(owner, rows.single),
@@ -114,12 +122,26 @@ class Synchronizer {
     await _store.settleStudyGoals();
     // The study settings are one row a user, pulled whole each run.
     await _store.applyStudySettings(await _server.pullStudySettings(account));
+    // The exam is one row a user too.
+    await _store.applyExamOpen(await _server.examModeOpen(account));
+    await _store.applyExam(await _server.pullExam(account));
     var complete = true;
     for (final queue in _queues) {
       complete = await queue.push(account) && complete;
     }
     await _store.purge();
     return complete;
+  }
+
+  /// Sends the one exam of [rows]. Where the server refuses it, as one turned
+  /// on away from the network by a plan since ended, the device takes the
+  /// server's again.
+  Future<void> _sendExam(UserId owner, List<ExamRow> rows) async {
+    try {
+      await _server.pushExam(owner, rows.single);
+    } on SyncRefused {
+      await _store.revertExam(rows.single, await _server.pullExam(owner));
+    }
   }
 
   /// Sends every row the server refused again on the next run.

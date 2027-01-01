@@ -647,6 +647,7 @@ class StudySession extends ChangeNotifier {
       final progress = await readDayProgress(
         cards,
         _repository,
+        _scheduler,
         now,
         _offsetAt,
       );
@@ -678,12 +679,19 @@ class StudySession extends ChangeNotifier {
         for (final card in answeredToday) card.id,
       ]);
       final answeredIds = {for (final card in answeredToday) card.id};
-      final ordered = orderQueue(
-        studyOrder(read, states, answered: answeredIds, end: _day.end),
-        _random,
+      final selected = studyOrder(
+        read,
+        states,
+        answered: answeredIds,
+        end: _day.end,
+      );
+      final ordered = goalOrder(
+        orderQueue(selected, _random),
+        fresh: selected.fresh,
+        head: progress.head,
       );
       _queue.addAll(ordered);
-      if (progress.due > _goal) {
+      if (progress.due > progress.reviews) {
         _backlog.addAll([
           for (final card in ordered)
             if (states.containsKey(card.id)) card.id,
@@ -721,7 +729,13 @@ class StudySession extends ChangeNotifier {
   /// The goal of the study day holding [now] as it is stored; null while the
   /// day holds no answer.
   Future<DayGoal?> _goalOn(StudyRepository repository, DateTime now) async {
-    final progress = await readDayProgress(_cards, repository, now, _offsetAt);
+    final progress = await readDayProgress(
+      _cards,
+      repository,
+      _scheduler,
+      now,
+      _offsetAt,
+    );
     if (progress.finished == 0) return null;
     return DayGoal.counted(
       date: studyDateOf(studyDayStart(now, _offsetAt), _offsetAt),

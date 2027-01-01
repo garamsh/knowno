@@ -26,6 +26,23 @@ final _now = DateTime.utc(2026, 10, 15, 9);
 
 /// Folds nothing and recalls everything, for the 기록 tab's read.
 class _Scheduler extends Fake implements Scheduler {
+  /// A card is due five days after its last answer.
+  @override
+  Future<CardState?> fold(
+    List<ReviewRow> reviews,
+    List<ScheduleModelRow> models,
+  ) async {
+    final at = reviews
+        .map((review) => review.reviewedAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    return CardState(
+      stability: 1,
+      difficulty: 5,
+      lastReview: at,
+      due: at.add(const Duration(days: 5)),
+    );
+  }
+
   @override
   Future<List<CardState>> history(
     List<ReviewRow> reviews,

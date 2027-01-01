@@ -65,10 +65,10 @@ export async function Study({
   const own = answers.filter((answer) => ids.has(answer.cardId));
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
-  const page = upcomingPage(cards, states, day, own, readAt);
   // The day's goal is over every deck, whichever ones are studied (ADR 0331).
   const date = studyDateOf(day.start, timeZone);
   const progress = readDayProgress(today.today, whole.library.cards);
+  const page = upcomingPage(cards, states, day, own, readAt, new Set(), progress.head.fresh);
   const goals = await keepGoals(today.today, progress);
   if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
   // The cards known today that the day may show again; the page sends no other of them.
@@ -109,7 +109,12 @@ export async function Study({
         // The state of every card the session may write, and of every card answered today.
         before: statesOf(states, [...queue, ...page.early, ...page.missed, ...known, ...own]),
         model,
-        target: { cards: progress.goal, reviewsDue: today.today.load.due },
+        target: {
+          cards: progress.goal,
+          reviews: progress.reviews,
+          reviewsDue: progress.due,
+          head: progress.head,
+        },
         goalDay: date < firstGoalDay ? null : date,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({

@@ -1154,12 +1154,22 @@ void main() {
         findsOneWidget,
       );
       for (final (ai, how) in [
-        ('Claude', 'custom connector'),
+        ('Claude', 'Add custom connector'),
         ('ChatGPT', 'chatgpt.com/plugins'),
       ]) {
         await tapAndSettle(tester, shownText('How to connect $ai'));
         expect(find.byType(PlusPage), findsNothing);
         expect(shownTextContaining(how), findsOneWidget);
+        if (ai == 'Claude') {
+          await tapAndSettle(tester, shownText('Connect to Claude'));
+          expect(opened, [
+            Uri.parse(
+              'https://claude.ai/customize/connectors?modal=add-custom-connector'
+              '&connectorName=%EC%95%8C%EC%95%84%EB%AA%B0%EB%9D%BC'
+              '&connectorUrl=https%3A%2F%2Fapi.knowno.app%2Ffunctions%2Fv1%2Fmcp',
+            ),
+          ]);
+        }
         await back(tester);
       }
 

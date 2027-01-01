@@ -26,6 +26,14 @@ insert into public.study_goals (user_id, day, goal, finished, met, updated_at) v
   ('5eed0000-0000-4000-8000-0000000000a1', current_date - 1, 31, 12, false, now() - interval '1 day'),
   ('5eed0000-0000-4000-8000-0000000000a2', current_date - 1, 18, 18, true, now() - interval '1 day');
 
+-- An exam that is on, one turned off, and an account exam mode opens to early.
+insert into public.exams (user_id, exam_date, deck_ids, updated_at) values
+  ('5eed0000-0000-4000-8000-0000000000a1', current_date + 30, array['5eed0000-0000-4000-8000-0000000000d1'::uuid],
+   now() - interval '3 days'),
+  ('5eed0000-0000-4000-8000-0000000000a2', null, '{}', now() - interval '1 day');
+
+insert into private.exam_mode_early (user_id) values ('5eed0000-0000-4000-8000-0000000000a1');
+
 insert into public.media (user_id, id, kind, mime_type, byte_size, sha256) values
   ('5eed0000-0000-4000-8000-0000000000a2', '5eed0000-0000-4000-8000-0000000000e1', 'image', 'image/jpeg', 182344,
    repeat('a1', 32)),

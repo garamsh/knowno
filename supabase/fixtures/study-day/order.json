@@ -112,5 +112,42 @@
       "early": [],
       "due": 0
     }
+  ],
+  "goalOrders": [
+    {
+      "name": "a day not backlogged holds every review, so its cards come as read",
+      "ordered": ["r1", "r2", "r3", "n1", "n2", "n3"],
+      "fresh": 3,
+      "head": {"reviews": 3, "fresh": 2},
+      "expect": ["r1", "r2", "r3", "n1", "n2", "n3"]
+    },
+    {
+      "name": "in a backlog the new cards of the goal come before the other reviews",
+      "ordered": ["r1", "r2", "r3", "r4", "n1", "n2", "n3"],
+      "fresh": 3,
+      "head": {"reviews": 2, "fresh": 2},
+      "expect": ["r1", "r2", "n1", "n2", "r3", "r4", "n3"]
+    },
+    {
+      "name": "opened again past the goal's reviews, its new cards come first",
+      "ordered": ["r3", "r4", "n2", "n3"],
+      "fresh": 2,
+      "head": {"reviews": 0, "fresh": 1},
+      "expect": ["n2", "r3", "r4", "n3"]
+    },
+    {
+      "name": "with new cards alone left, they come as read",
+      "ordered": ["n1", "n2"],
+      "fresh": 2,
+      "head": {"reviews": 0, "fresh": 2},
+      "expect": ["n1", "n2"]
+    },
+    {
+      "name": "fewer reviews in the notes chosen than the goal holds",
+      "ordered": ["r1", "n1", "n2"],
+      "fresh": 2,
+      "head": {"reviews": 5, "fresh": 1},
+      "expect": ["r1", "n1", "n2"]
+    }
   ]
 }
