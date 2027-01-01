@@ -7,8 +7,8 @@ import type { ReactNode } from "react";
 import { leaveThen } from "@/design/use-back-entry";
 
 /**
- * "플러스 알아보기", which opens 내 플랜 from a screen of the photo import. The import stands over every
- * page, so it is [close]d first.
+ * "플러스 알아보기", which opens 내 플랜 from over a screen. What it stands in may cover every page,
+ * so it is [close]d first.
  */
 export function PlusLink({
   close,

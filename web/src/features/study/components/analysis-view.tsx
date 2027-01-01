@@ -12,6 +12,7 @@ import { Sheet } from "@/design/sheet";
 import type { Analysis, DayStudy, StuckNote, UpcomingDay } from "../analysis";
 import type { AnalysisNote, AnalysisRead, WrongRow } from "../read-analysis";
 import { heatLevel } from "../stats";
+import { format, MonthGrid, monthStart } from "./month-grid";
 
 /** What the 분석 page shows: what the server read, and where its 공부하기 links go. */
 export type AnalysisViewProps = AnalysisRead & {
@@ -37,11 +38,6 @@ const heatShades = ["bg-heat-0", "bg-heat-1", "bg-heat-2", "bg-heat-3"] as const
 
 function shadeOf(entry: DayStudy | undefined, most: number): string {
   return heatShades[heatLevel(entry?.cards ?? 0, most)] ?? heatShades[0];
-}
-
-/** The calendar date at midnight UTC [date] names, written in Korean as [options] ask. */
-function format(date: number, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat("ko-KR", { ...options, timeZone: "UTC" }).format(date);
 }
 
 const dateLabel = (date: number) => format(date, { month: "long", day: "numeric" });
@@ -520,21 +516,13 @@ function Weeks({
   );
 }
 
-/** The first of the month [by] months from the one [date] is in. */
-function monthStart(date: number, by = 0): number {
-  const of = new Date(date);
-  return Date.UTC(of.getUTCFullYear(), of.getUTCMonth() + by, 1);
-}
-
 /** The study days month by month, from Monday, with what the chosen day holds. */
 function Calendar({ studied, today }: { studied: Map<number, DayStudy>; today: number }) {
   const [month, setMonth] = useState(() => monthStart(today));
   const [chosen, setChosen] = useState(today);
-  const next = monthStart(month, 1);
-  const dates = Array.from({ length: (next - month) / day }, (_, index) => month + index * day);
-  const most = Math.max(0, ...dates.map((date) => studied.get(date)?.cards ?? 0));
+  const inMonth = [...studied].filter(([date]) => monthStart(date) === month);
+  const most = Math.max(0, ...inMonth.map(([, entry]) => entry.cards));
   const first = Math.min(today, ...studied.keys());
-  const blanks = (new Date(month).getUTCDay() + 6) % 7;
   const entry = studied.get(chosen);
   /** Shows the month [by] months on, its last studied day chosen, or its first. */
   const turn = (by: number) => {
@@ -543,52 +531,18 @@ function Calendar({ studied, today }: { studied: Map<number, DayStudy>; today: n
     setMonth(to);
     setChosen(within.length > 0 ? Math.max(...within) : to);
   };
-  const turnClass =
-    "pressable flex size-tap-target cursor-pointer items-center justify-center rounded-button outline-offset-2 focus-visible:outline-2 disabled:cursor-default disabled:opacity-50";
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="이전 달"
-          disabled={month <= monthStart(first)}
-          onClick={() => {
-            turn(-1);
-          }}
-          className={turnClass}
-        >
-          <AppIcon name="left" />
-        </button>
-        <p className="text-body-strong text-ink">
-          {format(month, { year: "numeric", month: "long" })}
-        </p>
-        <button
-          type="button"
-          aria-label="다음 달"
-          disabled={month >= monthStart(today)}
-          onClick={() => {
-            turn(1);
-          }}
-          className={turnClass}
-        >
-          <AppIcon name="right" />
-        </button>
-      </div>
-      <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: 7 }, (_, index) => (
-          // 5 January 2026 is a Monday.
-          <span key={index} aria-hidden className="text-center text-caption text-ink-2">
-            {weekdayLetter(Date.UTC(2026, 0, 5) + index * day)}
-          </span>
-        ))}
-        {Array.from({ length: blanks }, (_, index) => (
-          <span key={`blank ${String(index)}`} />
-        ))}
-        {dates.map((date) => {
+      <MonthGrid
+        month={month}
+        weekStart={1}
+        back={month > monthStart(first)}
+        forward={month < monthStart(today)}
+        turn={turn}
+        date={(date) => {
           const cards = studied.get(date)?.cards ?? 0;
           return (
             <button
-              key={date}
               type="button"
               aria-label={`${dateLabel(date)} ${String(cards)}장`}
               aria-pressed={date === chosen}
@@ -611,8 +565,8 @@ function Calendar({ studied, today }: { studied: Map<number, DayStudy>; today: n
               {new Date(date).getUTCDate()}
             </button>
           );
-        })}
-      </div>
+        }}
+      />
       <div aria-live="polite" className="text-center">
         <p className="text-body-strong text-ink">{dateLabel(chosen)}</p>
         <p className="text-secondary text-ink-2">

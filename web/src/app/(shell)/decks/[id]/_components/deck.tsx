@@ -11,9 +11,17 @@ import {
   readDisplayName,
   readRefusal,
 } from "@/features/decks";
-import { deckProgress, dueCount, readToday, readyServerEngine, studyHref } from "@/features/study";
+import {
+  deckProgress,
+  dueCount,
+  ExamOnArrival,
+  readToday,
+  readyServerEngine,
+  studyHref,
+} from "@/features/study";
 
 import { EnterLink } from "../../../_components/enter-link";
+import { readExamSetup } from "../../../_components/read-exam-setup";
 import { readDeck } from "./read-deck";
 
 /**
@@ -48,6 +56,7 @@ export async function Deck({ params }: { params: Promise<{ id: string }> }) {
     day,
   );
   const { mastered, learning } = deckProgress(cards, states);
+  const exam = await readExamSetup(studyDay.today);
   return (
     <>
       <CardGrid
@@ -63,11 +72,13 @@ export async function Deck({ params }: { params: Promise<{ id: string }> }) {
             cardCount={cards.length}
             cards={cards}
             displayName={displayName}
+            examOffered={exam !== null}
             {...(refusal !== null && { refusal })}
           />
         }
         study={<EnterLink href={studyHref([deck.id], "deck")} label="이 노트 학습" />}
       />
+      {exam && <ExamOnArrival setup={exam} deckId={deck.id} />}
     </>
   );
 }

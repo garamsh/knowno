@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadEngine } from "@/features/study";
+import { loadEngine, studyDateOf, studyDayStart } from "@/features/study";
 
 import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { otherUser, supabaseUnreachable, testUser } from "@/testing/mocks/handlers";
@@ -49,6 +49,13 @@ vi.mock("@/features/assistant/offered", () => ({
   },
 }));
 
+// The exam 홈 counts down to, which the tests that say so set; there is none in the others.
+const exam = vi.hoisted(() => ({ date: null as string | null }));
+vi.mock("@/features/study/read-exam", () => ({
+  readExamOpen: () => Promise.resolve(exam.date !== null),
+  readExam: () => Promise.resolve(exam.date === null ? null : { date: exam.date, deckIds: [] }),
+}));
+
 const due = { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start - day };
 const notDue = { stability: 30, difficulty: 5, lastReview: start - day, due: start + 9 * day };
 
@@ -63,6 +70,7 @@ describe("홈 and the 노트 page", () => {
   });
   afterEach(() => {
     chat.offered = false;
+    exam.date = null;
     vi.useRealTimers();
   });
 
@@ -149,6 +157,25 @@ describe("홈 and the 노트 page", () => {
     expect(within(hero).getByText("목표 1장")).toBeInTheDocument();
     expect(hero.querySelector('img[src*="knowno-happy"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "공부하기" })).toHaveClass("bg-primary");
+  });
+
+  it("counts the days to a saved exam under the day's line, and says the day itself", async () => {
+    postgrest.seed("decks", deckRow("d-fr", "French"));
+    postgrest.seed("cards", cardRow("a", "d-fr", "a"));
+    const today = studyDateOf(studyDayStart(start, "Asia/Seoul"), "Asia/Seoul");
+
+    await render(Today, {});
+    expect(screen.queryByText(/시험/)).not.toBeInTheDocument();
+    cleanup();
+
+    exam.date = new Date(Date.parse(today) + 30 * day).toISOString().slice(0, 10);
+    await render(Today, {});
+    expect(screen.getByText("시험까지 30일")).toBeInTheDocument();
+    cleanup();
+
+    exam.date = today;
+    await render(Today, {});
+    expect(screen.getByText("오늘이 시험 날이에요")).toBeInTheDocument();
   });
 
   it("with no review due says today rests, under the sleepy mascot, and marks today's circle", async () => {

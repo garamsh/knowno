@@ -7,13 +7,13 @@ import { buttonClass } from "@/design/button";
 import { type OpenPdf, openPdf, type PdfRefusal } from "@/design/open-pdf";
 import { maxLongSide } from "@/design/prepare-photo";
 import { Sheet } from "@/design/sheet";
+import { PlusLink } from "@/design/plus-link";
 import { readAllowance } from "../actions";
 import { useImportOwner } from "../hooks/use-import-owner";
 import type { ChosenPhoto } from "../hooks/use-photo-reading";
 import { type Allowance, describePages, roomIn } from "../photo-allowance";
 import { MakingScreen } from "./making-screen";
 import { PdfSource } from "./pdf-source";
-import { PlusLink } from "./plus-link";
 
 const bytesPerMb = 1024 * 1024;
 /** The long side, in pixels, a page is drawn at to be picked from. */

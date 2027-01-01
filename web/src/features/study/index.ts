@@ -24,3 +24,6 @@ export { parseTimeZone, timeZoneCookie, timeZoneScript } from "./time-zone";
 export { currentHeight, previousHeight } from "./components/card-height";
 export { type Exam, readExam, readExamOpen } from "./read-exam";
 export type { ExamPlan } from "./exam-goal";
+export { ExamOnArrival, ExamRow } from "./components/exam-entry";
+export type { ExamSetup } from "./components/exam-types";
+export { daysUntil, examCountdown } from "./exam-days";

@@ -49,7 +49,9 @@ The web's `study` feature: 홈, the study page and its session, the 분석 page,
 
 - `readExam` and `readExamOpen` read the exam that is on and whether the mode is open; `saveExam`, `endExam` and `previewExam` are the feature's actions ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)). The plan comes from `account`'s `readMyPlan`.
 - `exam-goal.ts` and `exam-cards.ts` count as the phone does ([`study.md`](study.md)).
-- No page reads them yet.
+- The row over the notes (`ExamRow`), "시험 모드" in a note's menu (`ExamOnArrival`), and the sheet (`ExamSheet`) and the popup for an account with no plan above Free (`ExamPlus`) they open are the feature's components; `web/src/app/(shell)/_components/read-exam-setup.ts` hands them the notes, the plan and the actions, and nothing of them shows where the mode is not open.
+- While an exam is on, 홈 says how far off it is under the day's line, on a short screen on the same line (`web/src/app/(shell)/_components/exam-lines.tsx`).
+- `month-grid.tsx` draws the month of both the study days' calendar and the exam's.
 
 ### Study screen
 
