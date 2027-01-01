@@ -7,6 +7,7 @@ import { AppIcon } from "@/design/app-icon";
 import { sceneClear } from "@/design/home-scene-clear";
 import { settingsRowClass } from "@/design/settings-list";
 
+import { daysUntil, examCountdown } from "../exam-days";
 import { studyMinutesWords } from "../study-minutes";
 import { type TimeBasis, timePreviewOf } from "../time-goal";
 import type { ExamSetup } from "./exam-types";
@@ -18,7 +19,8 @@ export type StudyTime = {
   minutes: number;
   /** Whether a card was answered today. */
   started: boolean;
-  basis: TimeBasis;
+  /** What a picked time would count the day from, null while an exam counts it. */
+  basis: TimeBasis | null;
   exam: ExamSetup;
   save: (minutes: number) => ReturnType<ExamSetup["save"]>;
 };
@@ -45,6 +47,7 @@ export function StudyTimeGoal({ time }: { time: StudyTime }) {
 
 /** 설정's row of the time, which opens the sheet. */
 export function StudyTimeRow({ time }: { time: StudyTime }) {
+  const { exam: on, today } = time.exam;
   return (
     <Opener time={time}>
       {(open) => (
@@ -55,7 +58,9 @@ export function StudyTimeRow({ time }: { time: StudyTime }) {
           className={`pressable cursor-pointer ${settingsRowClass}`}
         >
           <span className="min-w-0 flex-1 break-keep">하루 학습 시간</span>{" "}
-          <span className="text-muted">{studyMinutesWords(time.minutes)}</span>
+          <span className="text-muted">
+            {on ? examCountdown(daysUntil(today, on.date)) : studyMinutesWords(time.minutes)}
+          </span>
           <AppIcon name="chevron-right" className="size-4 text-muted" />
         </button>
       )}
@@ -72,6 +77,7 @@ function Opener({
   children: (open: () => void) => ReactNode;
 }) {
   const [opened, setOpened] = useState(false);
+  const { basis } = time;
   return (
     <>
       {children(() => {
@@ -83,7 +89,7 @@ function Opener({
           <StudyTimeSheet
             minutes={time.minutes}
             started={time.started}
-            preview={(minutes) => timePreviewOf(minutes, time.basis)}
+            preview={basis && ((minutes) => timePreviewOf(minutes, basis))}
             exam={time.exam}
             save={time.save}
             close={() => {

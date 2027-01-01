@@ -78,6 +78,7 @@ describe("today counted from the picked study time", () => {
 
     expect(after).toEqual(before);
     expect(after.time).toBeNull();
+    expect(after.studyMinutes).toBeNull();
     expect(postgrest.requests).not.toContain("GET study_time_choices");
   });
 
@@ -94,6 +95,19 @@ describe("today counted from the picked study time", () => {
     expect(picked.goal).toBe(timeDayOf(30, unpicked.time.basis).fresh);
     expect(picked.goal).toBeGreaterThan(unpicked.goal);
     expect(picked.head).toEqual({ reviews: 0, fresh: picked.goal });
+  });
+
+  it("keeps the picked minutes while an exam counts the day, with no time to ask about", async () => {
+    postgrest.examModeOpen = true;
+    picks(30);
+    const read = await readToday();
+    if (!("today" in read)) throw new Error("the read succeeds");
+    const exam = { deckIds: [], daysLeft: 30, savedDaysLeft: 30, savedDays: [] };
+
+    expect(readDayProgress(read.today, cards, exam)).toMatchObject({
+      studyMinutes: 30,
+      time: null,
+    });
   });
 
   it("keeps the goal stored with the day's first answer over a time picked after it", async () => {

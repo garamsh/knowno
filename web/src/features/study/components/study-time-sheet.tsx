@@ -39,7 +39,8 @@ export function StudyTimeSheet({
   minutes: number;
   /** Whether a card was answered today, which keeps a new time for tomorrow. */
   started: boolean;
-  preview: PreviewOfTime;
+  /** Null while an exam counts the day, where no time is picked. */
+  preview: PreviewOfTime | null;
   /** 시험 모드 as the note list has it, an exam that is on with it. */
   exam: ExamSetup;
   save: (minutes: number) => Promise<Written>;
@@ -52,8 +53,10 @@ export function StudyTimeSheet({
   const [problem, setProblem] = useState("");
   const [pending, start] = useTransition();
   const shown = typed ? typedMinutes(typed) : picked;
-  const { cards, all } = preview(shown);
-  const count = all ? `가진 카드 ${String(cards)}장 모두` : `약 ${String(cards)}장`;
+  const through = preview?.(shown);
+  const count =
+    through &&
+    (through.all ? `가진 카드 ${String(through.cards)}장 모두` : `약 ${String(through.cards)}장`);
 
   const write = (run: () => Promise<Written>, done: () => void) => {
     setProblem("");
@@ -108,7 +111,7 @@ export function StudyTimeSheet({
                 {started && <p className="text-body text-muted">바꾼 시간은 내일부터예요</p>}
               </div>
               <p aria-live="polite" className="sr-only">
-                {`${studyMinutesWords(shown)}, ${count}`}
+                {`${studyMinutesWords(shown)}, ${count ?? ""}`}
               </p>
               <Row
                 onClick={() => {

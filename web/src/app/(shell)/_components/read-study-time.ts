@@ -19,14 +19,14 @@ export async function studyTimeOf(
   progress: DayProgress,
   { readAt, timeZone }: { readAt: number; timeZone: string },
 ): Promise<StudyTime | null> {
-  const { time, finished } = progress;
-  if (!time) return null;
+  const { studyMinutes, time, finished } = progress;
+  if (studyMinutes === null) return null;
   const exam = await readExamSetup({ readAt, timeZone });
   if (!exam) return null;
   return {
-    minutes: time.chosen,
+    minutes: studyMinutes,
     started: finished > 0,
-    basis: time.basis,
+    basis: time?.basis ?? null,
     exam,
     save: saveStudyTimeChoice,
   };

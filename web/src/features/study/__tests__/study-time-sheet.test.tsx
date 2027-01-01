@@ -165,6 +165,29 @@ describe("the study time sheet", () => {
     expect(screen.getByRole("dialog", { name: "시험에 맞춰 공부해 볼까요?" })).toBeInTheDocument();
   });
 
+  it("shows the times to pick once the exam it opened on is off", () => {
+    const props = {
+      minutes: 30,
+      started: false,
+      save: () => Promise.resolve({ saved: true as const }),
+      close: () => undefined,
+    };
+    const { rerender } = render(
+      <StudyTimeSheet
+        {...props}
+        preview={null}
+        exam={setupOf({ exam: { date: "2027-01-31", deckIds: [deck] } })}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
+
+    rerender(
+      <StudyTimeSheet {...props} preview={() => ({ cards: 150, all: false })} exam={setupOf()} />,
+    );
+    expect(figure()).toHaveAccessibleName("30분, 직접 쓰기");
+    expect(screen.getByText("약 150장")).toBeInTheDocument();
+  });
+
   it("stands the exam in the time's place, and turns it off only once asked", async () => {
     const exam = setupOf({ exam: { date: "2027-01-31", deckIds: [deck] } });
     open({ exam });

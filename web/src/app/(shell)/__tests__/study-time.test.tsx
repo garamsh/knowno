@@ -23,19 +23,27 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 const counted = vi.hoisted(() => ({
   time: null as DayTime | null,
   minutes: null as number | null,
+  // The day an exam counts: no time, the picked minutes kept, and the exam to draw.
+  exam: null as null | { date: string; deckIds: string[] },
+  studyMinutes: null as number | null,
 }));
 vi.mock("@/features/study/day-progress", async (importActual) => {
   const actual = await importActual<{ readDayProgress: (...args: unknown[]) => DayProgress }>();
   return {
     readDayProgress: (...args: unknown[]) => {
       const progress = actual.readDayProgress(...args);
-      return { ...progress, time: counted.time, minutes: counted.minutes ?? progress.minutes };
+      return {
+        ...progress,
+        time: counted.time,
+        studyMinutes: counted.time?.chosen ?? counted.studyMinutes,
+        minutes: counted.minutes ?? progress.minutes,
+      };
     },
   };
 });
 vi.mock("@/features/study/read-exam", () => ({
-  readExamOpen: () => Promise.resolve(counted.time !== null),
-  readExam: () => Promise.resolve(null),
+  readExamOpen: () => Promise.resolve(counted.time !== null || counted.studyMinutes !== null),
+  readExam: () => Promise.resolve(counted.exam),
   readExamToday: () => Promise.resolve(null),
 }));
 
@@ -70,6 +78,8 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
   afterEach(() => {
     counted.time = null;
     counted.minutes = null;
+    counted.exam = null;
+    counted.studyMinutes = null;
     window.localStorage.clear();
     vi.useRealTimers();
   });
@@ -113,6 +123,35 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     expect(sheet.getByRole("button", { name: "30분, 직접 쓰기" })).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: "저장" })).toBeEnabled();
     expect(screen.getByRole("heading", { name: "오늘의 목표 2장" })).toBeInTheDocument();
+  });
+
+  it("keeps both ways into the sheet while an exam is on, with the days left", async () => {
+    counted.studyMinutes = 30;
+    counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };
+    const user = userEvent.setup();
+
+    await render(Today, {});
+    await user.click(screen.getByRole("button", { name: "오늘의 목표" }));
+    const sheet = within(screen.getByRole("dialog", { name: "하루 학습 시간" }));
+    expect(sheet.getByText("시험까지 30일")).toBeInTheDocument();
+    expect(sheet.getByRole("button", { name: "시간으로 맞추기" })).toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    cleanup();
+
+    await render(Study, {});
+    await user.click(screen.getByRole("button", { name: "하루 학습 시간 시험까지 30일" }));
+    expect(screen.getByRole("dialog", { name: "하루 학습 시간" })).toBeInTheDocument();
+  });
+
+  it("shows nothing of it to an account it is not open to while an exam is on", async () => {
+    counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };
+
+    await render(Today, {});
+    expect(screen.queryByRole("button", { name: /목표/ })).not.toBeInTheDocument();
+    cleanup();
+
+    await render(Study, {});
+    expect(screen.queryByText("하루 학습 시간")).not.toBeInTheDocument();
   });
 
   it("says a long day in hours, and that reviews made it longer only before it is begun", async () => {
