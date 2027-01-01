@@ -206,8 +206,9 @@ abstract final class StudyStyle {
   static const momentTwoLineScale = 0.8;
   static const momentTwoLineScaleLarge = 0.7;
 
-  /// The room kept above such a title and under the words below it there.
-  static const momentTwoLineRoom = AppSpace.s20;
+  /// The room kept above a title and under the words below it, on a small
+  /// screen where the title is on two lines or the text is large.
+  static const momentTightRoom = AppSpace.s20;
 
   /// The mascot's size, its top from the card's, and the room above the card,
   /// for the screen, a small one and a large text size.

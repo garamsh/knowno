@@ -100,6 +100,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
   late ScaffoldMessengerState _messenger;
   late AppLocalizations _l10n;
 
+  /// The places of the two cards.
+  final _places = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -387,13 +390,16 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     // While the coach shows the current card's answers, what is above it
     // steps back.
     final dimmed = _coach == _CoachStep.know || _coach == _CoachStep.dontKnow;
-    // The note's own end has a taller title: on a small screen the card above
-    // it keeps room for a line of its word, and the screen scrolls where both
-    // do not fit.
+    // On a small screen a card that stops the session leaves the one above it
+    // room for a line of its word, and the screen scrolls where both do not
+    // fit.
+    final stopped = switch (state) {
+      SessionAllSeen() => true,
+      SessionStudying(:final moment) => moment != null,
+      _ => false,
+    };
     final keptAbove =
-        state is SessionAllSeen &&
-            state.noteOnly &&
-            state.moment != SessionMoment.goalReached &&
+        stopped &&
             MediaQuery.sizeOf(context).height < StudyStyle.momentSmallScreen
         ? MediaQuery.textScalerOf(context).scale(
                 StudyStyle.previousFront.fontSize! *
@@ -411,6 +417,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             StudyStyle.currentBottomGap -
             StudyStyle.cardGap;
         final places = Padding(
+          // Keeps the cards' state as the screen starts or stops scrolling.
+          key: _places,
           padding: const EdgeInsets.fromLTRB(
             StudyStyle.cardMargin,
             StudyStyle.topGap,
