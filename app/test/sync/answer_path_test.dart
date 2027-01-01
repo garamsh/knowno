@@ -50,7 +50,6 @@ void main() {
             ...studyStorageKeys,
             ...deckStorageKeys,
             ...assistantStorageKeys,
-            ...goalDayStorageKeys,
           },
         ),
       ),

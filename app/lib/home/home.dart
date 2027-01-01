@@ -2,6 +2,4 @@
 /// from one domain into another.
 library;
 
-export 'src/goal_day.dart'
-    show goalDayOwnerProvider, goalDayStorageKeys, goalDayStorageProvider;
 export 'src/home_screen.dart' show HomeScreen;

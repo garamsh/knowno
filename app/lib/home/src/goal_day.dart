@@ -8,21 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../study/study.dart';
 
-const _goalDayKey = 'homeGoalDay';
-
-/// The keys [goalDayStorageProvider] must be opened to cache.
-const goalDayStorageKeys = {_goalDayKey};
-
-/// The device storage that keeps what 홈 has shown of today's goal; without
-/// one nothing moves. The composition site overrides it.
-final goalDayStorageProvider = Provider<SharedPreferencesWithCache?>(
-  (ref) => null,
-);
-
-/// The id of the account whose day is shown; null while none is signed in.
-/// The composition site overrides it.
-final goalDayOwnerProvider = Provider<String?>((ref) => null);
-
 /// What of today 홈 has shown an account: how far its goal was last seen done,
 /// and whether it was seen met.
 typedef _Seen = ({double share, bool met});
@@ -114,9 +99,9 @@ class _GoalDayMotionState extends ConsumerState<GoalDayMotion>
     final seenNow =
         Visibility.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
     final still = MediaQuery.disableAnimationsOf(context);
-    final storage = ref.read(goalDayStorageProvider);
+    final storage = ref.read(studyStorageProvider);
     final overview = widget.overview;
-    if (storage == null || overview == null) return _rest();
+    if (overview == null) return _rest();
     // Left, or asked to hold still, while it moves: drawn as it ends.
     if (_controller.isAnimating && (!seenNow || still)) _controller.value = 1;
 
@@ -173,7 +158,7 @@ class _GoalDayMotionState extends ConsumerState<GoalDayMotion>
 /// What is stored, by account; nothing where it cannot be read.
 Map<String, Object?> _stored(SharedPreferencesWithCache storage) {
   try {
-    return switch (jsonDecode(storage.getString(_goalDayKey) ?? '{}')) {
+    return switch (jsonDecode(storage.getString(goalDayKey) ?? '{}')) {
       final Map<String, Object?> byOwner => byOwner,
       _ => const {},
     };
@@ -208,5 +193,5 @@ void _write(
       if (value case {'date': final String other} when other == day) key: value,
     owner: {'date': day, 'share': seen.share, 'met': seen.met},
   };
-  unawaited(storage.setString(_goalDayKey, jsonEncode(kept)));
+  unawaited(storage.setString(goalDayKey, jsonEncode(kept)));
 }

@@ -43,7 +43,7 @@ Future<void> _pump(
     // A new scope for each account, as signing out and in builds 홈 again.
     key: ValueKey(owner),
     overrides: [
-      goalDayStorageProvider.overrideWithValue(_storage),
+      studyStorageProvider.overrideWithValue(_storage),
       goalDayOwnerProvider.overrideWithValue(owner),
       studyClockProvider.overrideWithValue(
         () => now ?? _today.add(const Duration(hours: 9)),
@@ -77,7 +77,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
     _storage = await SharedPreferencesWithCache.create(
       cacheOptions: const SharedPreferencesWithCacheOptions(
-        allowList: goalDayStorageKeys,
+        allowList: studyStorageKeys,
       ),
     );
   });

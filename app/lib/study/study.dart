@@ -19,6 +19,8 @@ export 'src/model.dart'
 export 'src/providers.dart'
     show
         autoplayAudioKey,
+        goalDayKey,
+        goalDayOwnerProvider,
         schedulerProvider,
         studyClockProvider,
         studyCoachShownKey,
