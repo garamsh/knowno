@@ -24,8 +24,8 @@ const documents = [
     name: "the privacy policy",
     page: PrivacyPage,
     title: "개인정보 처리방침",
-    effectiveDate: "2027년 1월 11일",
-    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 11일부터 시행합니다.",
+    effectiveDate: "2027년 1월 4일",
+    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 4일부터 시행합니다.",
     headings: [
       "수집하는 개인정보 항목과 수집 방법",
       "개인정보의 이용 목적",
@@ -44,8 +44,8 @@ const documents = [
     name: "the terms of service",
     page: TermsPage,
     title: "이용약관",
-    effectiveDate: "2027년 1월 11일",
-    effectiveSentence: "이 약관은 2027년 1월 11일부터 시행합니다.",
+    effectiveDate: "2027년 1월 4일",
+    effectiveSentence: "이 약관은 2027년 1월 4일부터 시행합니다.",
     headings: [
       "서비스",
       "계정과 로그인",
@@ -711,10 +711,15 @@ describe.each([
     name: "the terms of service",
     page: TermsPage,
     published: PublishedTermsPage,
+    latest: "/terms",
     path: "/terms/2027-01-04",
     changes: "시행일",
     earlier: "2026년 11월 30일",
     added: [
+      "만 14세 이상만 가입할 수 있다는 것을 더했습니다.",
+      "Google 계정으로만 로그인한다고 적었던 것을, 실제대로 이메일 코드, Google, Apple(iOS 앱과 웹)로 바꿨습니다.",
+      "PDF로도 카드를 만들 수 있다는 것을 더했습니다.",
+      "사진으로 만들 수 있는 양을 숫자로 적었던 것을 빼고, 요금제마다 쓸 수 있는 횟수와 양을 앱에서 알려 드린다고 바꿨습니다.",
       "결제한 기간이 끝나기 전에도 플러스를 그만두고 환불받을 수 있게 했습니다. 결제한 날부터 7일 안에 사진이나 PDF로 카드를 만들지 않았으면 전액을, 그 밖에는 남은 기간만큼 환불합니다. 환불하면 플러스는 바로 끝납니다. 운영자가 대신 해지할 수 없다고 적었던 것은 뺐습니다.",
       "환불 요청 방법을 바꿨습니다. Google Play에서 산 플러스는 운영자에게, App Store에서 산 플러스는 Apple에 요청합니다.",
       "이용을 시작한 부분은 청약철회를 할 수 없다고 적었던 것을 뺐습니다.",
@@ -727,13 +732,33 @@ describe.each([
     name: "the privacy policy",
     page: PrivacyPage,
     published: PublishedPrivacyPage,
+    latest: "/privacy",
     path: "/privacy/2027-01-04",
     changes: "시행일과 변경",
     earlier: "2026년 12월 22일",
     added: [
+      "AI에 보내는 내용을 OpenRouter 또는 Anthropic 중 한 곳으로 보낸다고 적었던 것을, 모두 OpenRouter를 거쳐 보낸다고 바꿨습니다.",
+      "새로 생기는 AI 카드 고치기와 PDF로 카드 만들기를 위해, 그때 보내는 내용과 이용 목적, 그 내용을 받는 곳의 설명을 더했습니다.",
+      "Anthropic은 직접 받는 것이 아니라 OpenRouter를 거쳐 받는다고 바꿨습니다.",
+      "Anthropic의 AI 모델(Claude)은 Google도 받아 처리할 수 있다고 더했습니다.",
+      "AI로 만든 카드를 신고할 때 받는 내용과 그 이용 목적을 더했습니다.",
+      "앱과 웹의 요청이 늘 Cloudflare를 거친다고 적었던 것을, 평소에는 서버로 바로 가고 공격을 막아야 할 때만 거친다고 바꿨습니다. 이 연결은 시행일보다 먼저 바뀔 수 있습니다.",
+      "IP 주소와 기기 정보가 남는다는 것과, 지운 정보가 백업과 복구용 사본에 얼마 동안 더 남는지를 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
+      "카드와 노트에 붙인 사진과 음성을 서버(AWS)에 저장한다는 것을 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
+      "서비스에 문제가 생겼을 때의 보상에 이용 기록을 쓴다는 목적을 더했습니다.",
+      "학습 기록으로 무엇을 자주 틀리는지, 공부가 어떻게 이어지는지 보여 준다는 이용 목적을 더했습니다.",
+      "날마다 공부할 목표 장수와 마친 장수를 저장합니다. 며칠 이어서 공부했는지 세는 데 씁니다.",
+      "Apple 로그인으로 받는 정보와 Apple을 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
+      "가입한 사람 수, 학습한 사람 수와 플러스를 구매하고 해지한 수를 센다는 이용 목적을 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
+      "RevenueCat이 IP 주소로 나라를 짐작할 수 있다는 것을 더했습니다.",
+      "Google 로그인을 할 때 Google이 처리할 수 있는 정보를 더했습니다. 새로 모으는 것이 아니라 글에 빠져 있던 내용입니다.",
+      "만 14세 이상만 가입할 수 있다는 것을 더했습니다.",
+      "같은 사진을 두 번 세지 않고 다시 읽을 때 같은 사진인지 확인하려고, 사진에서 계산한 값을 하루 동안 둔다는 것을 더했습니다.",
+      "공개 노트의 과목을 받고, 공개 노트를 쓰는 사람 수를 세어 보여 준다는 것을 더했습니다.",
       "계정을 삭제해도 법에 따라 보관하는 거래 기록과 그 항목, 보관 기간, 근거 법을 더했습니다.",
       "플러스 환불 요청을 처리하기 위해 결제 이후의 서비스 이용 기록을 확인한다는 이용 목적을 더했습니다.",
       "Google Play에서 산 플러스의 환불을 처리할 때 주문 번호와 구매자 이메일을 확인할 수 있다는 것을 더했습니다.",
+      "플러스 구매 기록에 주문 번호를 더했습니다.",
       "앱 스토어가 판매자로서 결제와 환불을 처리한다고 적었던 것을, 결제가 앱 스토어를 통해 처리된다고 바로잡았습니다.",
       "시험 모드를 켜면 시험 날짜와 고른 노트를 저장하고, 하루에 공부할 양을 계산하는 데 쓴다는 것을 더했습니다.",
       "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
@@ -743,29 +768,36 @@ describe.each([
     ],
     digest: "72418ca1d4f85bf06b02cba8d71747b5cbe1aa466645e475cf16b5791034ca9d",
   },
-])("$name, until 2027-01-11", ({ page, published, path, changes, earlier, added, digest }) => {
-  it("says which text applies until then, links it, and lists only what changes from it", async () => {
+])("$name, from 2027-01-04", (document) => {
+  const { page, published, latest, path, changes, earlier, added, digest } = document;
+
+  it("says which text applies until then, and lists every change from it", async () => {
     await render(page, {});
 
     const section = screen.getByRole("region", { name: changes });
     expect(section).toHaveTextContent(
-      `2027년 1월 11일 전까지는 2027년 1월 4일부터 시행하는 글이 적용되고, 2027년 1월 4일 전에는 ${earlier}부터 시행한 글이 적용됩니다.`,
+      `2027년 1월 4일 전까지는 ${earlier}부터 시행한 글이 적용됩니다. 그 글에서 바뀌는 점은 다음과 같습니다.`,
     );
     expect(
       within(section)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual(added);
-    const links = screen.getAllByRole("link", { name: /2027년 1월 4일 시행/ });
-    expect(links).toHaveLength(2);
-    for (const link of links) expect(link).toHaveAttribute("href", path);
+    expect(
+      within(section).getByRole("link", { name: "시행 전에 바뀌어 적용되지 않은 글 보기" }),
+    ).toHaveAttribute("href", path);
   });
 
-  it("keeps the text of 2027-01-04 word for word as it was published", async () => {
+  it("keeps the replaced text word for word, under a notice that it never applied", async () => {
     await render(published, {});
 
+    const notice =
+      "이 글은 시행 전에 바뀌어 적용되지 않았습니다. 2027년 1월 4일부터는 최신 글이 적용됩니다.";
+    expect(screen.getByRole("link", { name: "최신 글" })).toHaveAttribute("href", latest);
     const text = screen.getByRole("main").textContent.replace(/\s+/g, " ");
-    expect(createHash("sha256").update(text).digest("hex")).toBe(digest);
+    expect(text.indexOf(notice)).toBeGreaterThan(-1);
+    expect(text.indexOf(notice)).toBeLessThan(text.indexOf("알아몰라 운영자(이하"));
+    expect(createHash("sha256").update(text.replace(notice, "")).digest("hex")).toBe(digest);
   });
 });
 
@@ -799,10 +831,9 @@ describe.each([
     for (const page of [current, published]) {
       await render(page, {});
 
-      expect(screen.getByRole("link", { name: words })).toHaveAttribute(
-        "href",
-        `${latest}/${date}`,
-      );
+      for (const link of screen.getAllByRole("link", { name: words })) {
+        expect(link).toHaveAttribute("href", `${latest}/${date}`);
+      }
       expect(screen.getByRole("main").textContent.replace(/\s+/g, " ")).toMatch(
         new RegExp(`(전에는|전까지는) ${words}`),
       );
@@ -841,7 +872,7 @@ describe("the legal documents, on the earlier texts they name", () => {
     }
 
     // Control: the pattern finds the dates the documents name.
-    expect(named.size).toBeGreaterThan(1);
+    expect(named.size).toBeGreaterThan(0);
     for (const date of named) {
       const page = path.join(import.meta.dirname, "..", "(legal)", doc, date, "page.tsx");
       expect(existsSync(page), `${doc}/${date}`).toBe(true);

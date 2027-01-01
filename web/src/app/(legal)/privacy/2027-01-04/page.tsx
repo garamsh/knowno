@@ -3,7 +3,10 @@ import Link from "next/link";
 
 import { LegalDocument, type LegalSection } from "@/features/legal";
 
-/** The version in force from 2027-01-04 to 2027-01-10, kept word for word as it was published. */
+/**
+ * The version published for 2027-01-04 that was replaced before it applied, kept word for word
+ * under a notice saying so.
+ */
 export const metadata: Metadata = { title: "개인정보 처리방침 · 알아몰라" };
 
 const contact = "sauce@garam.sh";
@@ -491,10 +494,21 @@ export default function PrivacyPage() {
       title="개인정보 처리방침"
       effectiveDate="2027년 1월 4일"
       intro={
-        <p>
-          알아몰라 운영자(이하 &ldquo;운영자&rdquo;)는 「개인정보 보호법」에 따라 이용자의
-          개인정보를 보호하고, 그 처리에 관한 사항을 이렇게 알려 드려요.
-        </p>
+        <>
+          <p>
+            <strong>
+              이 글은 시행 전에 바뀌어 적용되지 않았습니다. 2027년 1월 4일부터는{" "}
+              <Link href="/privacy" className="underline">
+                최신 글
+              </Link>
+              이 적용됩니다.
+            </strong>
+          </p>
+          <p>
+            알아몰라 운영자(이하 &ldquo;운영자&rdquo;)는 「개인정보 보호법」에 따라 이용자의
+            개인정보를 보호하고, 그 처리에 관한 사항을 이렇게 알려 드려요.
+          </p>
+        </>
       }
       sections={sections}
     />
