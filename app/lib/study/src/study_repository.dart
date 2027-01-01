@@ -33,10 +33,16 @@ class StudyRepository {
   /// waiting for that transaction.
   late final _inWrite = StudyRepository(_db, newId: _newId);
 
-  /// An event after each write to the cards, their states or the reviews,
-  /// whoever writes: a session's answer, an edit or a sync's pull.
+  /// An event after each write to the cards, their states, the reviews or the
+  /// exam, whoever writes: a session's answer, an edit or a sync's pull.
   Stream<void> get changes => _db.tableUpdates(
-    TableUpdateQuery.onAllTables([_db.cards, _db.cardMemories, _db.reviews]),
+    TableUpdateQuery.onAllTables([
+      _db.cards,
+      _db.cardMemories,
+      _db.reviews,
+      _db.exams,
+      _db.examAccess,
+    ]),
   );
 
   /// Completes once every write [queueWrite] was given has finished.
@@ -349,6 +355,29 @@ class StudyRepository {
     final row = await _db.select(_db.studySettings).getSingleOrNull();
     return row?.dailyMinutes;
   });
+
+  /// The daily study minutes the user picked, on any device; null while none
+  /// was picked. Apart from [dailyMinutes], which older builds set.
+  Future<int?> studyTimeChoice() => _read(() async {
+    final row = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+    return row?.minutes;
+  });
+
+  /// Stores [minutes] as the picked daily study time, picked [at], for sync to
+  /// push. A failed write throws [StudyStorageFailure].
+  Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
+      _read(
+        () => _db
+            .into(_db.studyTimeChoices)
+            .insertOnConflictUpdate(
+              StudyTimeChoiceRow(
+                id: 0,
+                minutes: minutes,
+                updatedAt: at,
+                dirty: true,
+              ),
+            ),
+      );
 
   /// Settles the study days before the one holding [now] ([settlePastGoals]),
   /// ahead of the day's first answer, which changes what they are counted from.

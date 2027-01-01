@@ -28,6 +28,7 @@ type Fixture = {
     daysLeft: number;
     savedDaysLeft: number;
     days: [number, StudyDayTotal][];
+    savedDays?: [number, StudyDayTotal][];
     unstarted: number;
     started: (ExamCard & { count: number })[];
     plan: ExamPlan;
@@ -61,8 +62,13 @@ describe("an exam", () => {
       ),
     };
     const { daysLeft, savedDaysLeft, model } = spec;
+    const savedDays = spec.savedDays
+      ? spec.savedDays.flatMap(([count, day]) => Array.from({ length: count }, () => day))
+      : days;
     expect(examPlanOf(days, { daysLeft, cards, model })).toEqual(spec.plan);
-    expect(examGoalOf(days, { daysLeft, savedDaysLeft, cards, model })).toEqual(spec.day);
+    expect(examGoalOf(days, { daysLeft, savedDaysLeft, savedDays, cards, model })).toEqual(
+      spec.day,
+    );
   });
 });
 

@@ -102,8 +102,8 @@ class _StalledRepository implements StudyRepository {
   Stream<void> get examChanges => throw UnimplementedError();
 
   @override
-  Future<({ExamRow? row, bool openEarly, bool plus})> exam() =>
-      throw UnimplementedError();
+  Future<({ExamRow? row, bool openEarly, bool plus})> exam() async =>
+      (row: null, openEarly: false, plus: false);
 
   @override
   Future<Set<DeckId>> liveDecks(Set<DeckId> decks) =>
@@ -122,6 +122,13 @@ class _StalledRepository implements StudyRepository {
 
   @override
   Future<void> saveExamPlus(bool plus) => throw UnimplementedError();
+
+  @override
+  Future<int?> studyTimeChoice() => throw UnimplementedError();
+
+  @override
+  Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
+      throw UnimplementedError();
 
   @override
   Stream<void> get changes => const Stream.empty();

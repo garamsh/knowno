@@ -24,6 +24,7 @@ import {
   keepGoals,
   readDayProgress,
   readExam,
+  readExamToday,
   readToday,
   readyServerEngine,
   daysNow,
@@ -136,7 +137,7 @@ export async function Today() {
   // Today's list places the cards, as the study page and the phone do, so the counts agree.
   const engine = await readyServerEngine();
   if ("failure" in engine) return counted(engine.failure);
-  const progress = readDayProgress(today.today, cards);
+  const progress = readDayProgress(today.today, cards, await readExamToday(today.today));
   const { goal, finished, minutes } = progress;
   const reads = await keepGoals(today.today, progress);
   // A goal not kept now is kept by the next page that reads the day.

@@ -1,6 +1,6 @@
 # Server study reads
 
-The study functions the database serves: each user's study settings, each study day's goal, the study day's start, the streak, the study days, the record the web reads, the study record the assistant reads, and each card's memory with each account's scheduling model.
+The study functions the database serves: each user's study settings, picked study time, each study day's goal, the study day's start, the streak, the study days, the record the web reads, the study record the assistant reads, and each card's memory with each account's scheduling model.
 
 ## Current decisions
 
@@ -10,6 +10,12 @@ The study functions the database serves: each user's study settings, each study 
 - Row-level security lets a user select its own row alone; no client role may insert, update or delete it. `public.save_study_settings(daily_minutes, updated_at)`, `security definer`, executable by `authenticated` and not `anon`, stores the caller's row where the stored one is older or absent, and answers whether it did, so an older push from another device never overwrites a later edit.
 - The phone pulls the row whole on every sync run and pushes it through the function ([`sync.md`](sync.md)); the web reads it with `readToday` and saves it through the same function ([`web-study.md`](web-study.md)).
 - Migration `20261019230004_study_settings.sql` creates the table, its policy and the function, and changes no row.
+
+### Picked study time
+
+- `public.study_time_choices` holds one row a user who picked a daily study time: `user_id`, the key, deleted with its account; `minutes`, from 10 to 1440 in fives; `updated_at`; and a server-set `revision` ([ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)). It is apart from `study_settings`.
+- Row-level security lets a user select its own row alone. `public.save_study_time_choice(minutes, updated_at)`, `security definer`, executable by `authenticated` and not `anon`, is its only write: the later pick wins, on every plan, and it refuses a suspended account and one `public.exam_mode_open()` is not true for.
+- Migration `20261227210000_study_time_choices.sql` creates them and changes no row.
 
 ### Exam
 

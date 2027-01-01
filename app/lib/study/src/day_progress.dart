@@ -5,6 +5,7 @@ import '../../database/database.dart'
 import '../../deck/deck.dart'
     show CardId, DatedCard, DeckRepository, DeckSelection;
 import 'daily_goal.dart';
+import 'exam_today.dart';
 import 'failure.dart';
 import 'model.dart' show CardState;
 import 'queue.dart';
@@ -33,7 +34,8 @@ typedef DayProgress = ({
 /// writing nothing.
 ///
 /// A goal stored for the day stands. Until one is, it is counted from the day
-/// as it stood when it started, so answering does not move it.
+/// as it stood when it started, so answering does not move it. While an exam is
+/// on, it is counted from its notes' cards ([examDayOf]).
 ///
 /// A failed read throws the `DeckFailure` or `StudyFailure` that reports it.
 Future<DayProgress> readDayProgress(
@@ -70,27 +72,59 @@ Future<DayProgress> readDayProgress(
     offsetAt: offsetAt,
   );
   final started = answered.length - before.length;
-  final goal = dailyGoalOf(
-    await readStudyDays(repository, start, offsetAt),
-    due: due,
-    unstarted: newCards(cards, states).length + started,
-    reachedAll: _reachedAll(goals.values, before: day),
-    model: latestModel(await repository.scheduleModels()),
-    kept: switch (stored) {
-      StudyGoalRow(:final goal) when goal > 0 => goal,
-      _ => null,
-    },
-  );
+  final days = await readStudyDays(repository, start, offsetAt);
+  final unstarted = newCards(cards, states).length + started;
+  final model = latestModel(await repository.scheduleModels());
+  final kept = switch (stored) {
+    StudyGoalRow(:final goal) when goal > 0 => goal,
+    _ => null,
+  };
+  final exam = await readExamToday(repository, now, offsetAt);
+  final DailyGoal goal;
+  final int goalDue;
+  final ({int reviews, int fresh}) head;
+  if (exam == null) {
+    goal = dailyGoalOf(
+      days,
+      due: due,
+      unstarted: unstarted,
+      reachedAll: _reachedAll(goals.values, before: day),
+      model: model,
+      kept: kept,
+    );
+    goalDue = due.today;
+    head = (
+      reviews: max(0, goal.reviews - before.length),
+      fresh: max(0, goal.cards - goal.reviews - started),
+    );
+  } else {
+    final counted = examDayOf(
+      exam,
+      chosen: await repository.liveCards(exam.deckIds),
+      states: states,
+      answered: answered,
+      answeredBefore: await repository.latestAnswersBefore(
+        answered.toList(),
+        start,
+      ),
+      start: start,
+      days: days,
+      model: model,
+      kept: kept,
+      most: due.today + unstarted,
+      offsetAt: offsetAt,
+    );
+    goal = counted.goal;
+    goalDue = counted.due;
+    head = counted.head;
+  }
   final finished = answered.length;
   return (
     goal: goal.cards,
     finished: finished,
-    due: due.today,
+    due: goalDue,
     reviews: goal.reviews,
-    head: (
-      reviews: max(0, goal.reviews - before.length),
-      fresh: max(0, goal.cards - goal.reviews - started),
-    ),
+    head: head,
     met:
         (stored?.met ?? false) ||
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),

@@ -59,6 +59,7 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 - Screens never show a tombstoned deck or card ([`deck.md`](deck.md), [`study.md`](study.md)).
 - Ids are `TEXT` on the device, in canonical lowercase uuid form. The server keeps them as `uuid` and returns them in that same form ([`server-schema.md`](server-schema.md)), so a pulled id equals the one the device stored. The app creates new ids with `uuid`'s `v7()`, which the composition site passes to `DeckRepository` and `StudyRepository`. The web creates its new ids, each answer's review, with the `uuid` npm package's `v7()`, pinned exactly in `web/package.json` ([`web-study.md`](web-study.md)).
 - Schema v19 adds `exams`, the exam and its `dirty` flag, and `exam_access`, what the device last heard of the server's opening and the plan, each at most one row ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)).
+- Schema v20 adds `study_time_choices`, at most one row: the picked minutes, checked as the server's, their edit time and `dirty`; no row reads as none picked ([ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)).
 
 ### A run
 
@@ -79,6 +80,7 @@ The `sync` domain: keeping the local database and the signed-in account's rows o
 - A pulled row whose parent is not yet on the device ends its page there, below the cursor; the pull starts over, up to three passes, and a parent still missing then fails the run as `SyncFailed`.
 - Each pushed row carries `user_id`, the run's account; a session belonging to another account is refused by row-level security.
 - A run also asks `exam_mode_open()` and pulls the account's `exams` row whole after the study settings, and pushes a changed one ahead of the study settings. The later edit wins; a change the server refuses is replaced by the server's row, or removed where it has none.
+- It pulls the account's `study_time_choices` row whole after the study settings too, and pushes a changed one through `save_study_time_choice` ahead of the study settings, with the same merge and the same answer to a refusal.
 
 ### What the server refuses
 

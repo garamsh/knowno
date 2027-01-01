@@ -7,6 +7,7 @@ import { buttonClass } from "@/design/button";
 
 import { type LibraryFailure, readDeckList, ReadFailure, readLibrary } from "@/features/decks";
 import {
+  examOrderOf,
   firstGoalDay,
   grassBefore,
   keepGoals,
@@ -19,6 +20,7 @@ import {
   StudyScreen,
   studyReturn,
   readDayProgress,
+  readExamToday,
   upcomingPage,
 } from "@/features/study";
 
@@ -67,8 +69,23 @@ export async function Study({
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
   // The day's goal is over every deck, whichever ones are studied (ADR 0331).
   const date = studyDateOf(day.start, timeZone);
-  const progress = readDayProgress(today.today, whole.library.cards);
-  const page = upcomingPage(cards, states, day, own, readAt, new Set(), progress.head.fresh);
+  const exam = await readExamToday(today.today);
+  const progress = readDayProgress(today.today, whole.library.cards, exam);
+  // A session over notes of the user's choosing keeps its own order, an exam or none.
+  const ordering =
+    exam && whole.library.decks.every(({ id }) => named.includes(id))
+      ? examOrderOf(exam, day.end, timeZone)
+      : null;
+  const page = upcomingPage(
+    cards,
+    states,
+    day,
+    own,
+    readAt,
+    new Set(),
+    progress.head.fresh,
+    ordering,
+  );
   const goals = await keepGoals(today.today, progress);
   if ("failure" in goals) return <Failure failure={goals.failure} back={back} />;
   // The cards known today that the day may show again; the page sends no other of them.
@@ -115,6 +132,7 @@ export async function Study({
           reviewsDue: progress.due,
           head: progress.head,
         },
+        ...(ordering && { examDecks: ordering.deckIds }),
         goalDay: date < firstGoalDay ? null : date,
         today: {
           answers: own.map(({ cardId, answer, reviewedAt, durationMs }) => ({

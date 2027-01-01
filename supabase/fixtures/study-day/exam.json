@@ -35,14 +35,14 @@
         "daysLeft": 7,
         "perDay": 89,
         "minutes": 20,
-        "covers": 280,
+        "covers": 274,
         "total": 656,
         "perDayForAll": 188,
         "shortOfTime": true
       },
       "day": {
         "reviews": 0,
-        "fresh": 89
+        "fresh": 52
       }
     },
     {
@@ -70,14 +70,14 @@
         "daysLeft": 30,
         "perDay": 92,
         "minutes": 20,
-        "covers": 709,
+        "covers": 693,
         "total": 3000,
         "perDayForAll": 350,
         "shortOfTime": true
       },
       "day": {
         "reviews": 0,
-        "fresh": 92
+        "fresh": 33
       }
     },
     {
@@ -105,14 +105,14 @@
         "daysLeft": 30,
         "perDay": 180,
         "minutes": 39,
-        "covers": 1388,
+        "covers": 1357,
         "total": 3000,
         "perDayForAll": 350,
         "shortOfTime": true
       },
       "day": {
         "reviews": 0,
-        "fresh": 125
+        "fresh": 65
       }
     },
     {
@@ -140,14 +140,14 @@
         "daysLeft": 30,
         "perDay": 278,
         "minutes": 60,
-        "covers": 2144,
+        "covers": 2096,
         "total": 3000,
         "perDayForAll": 350,
         "shortOfTime": true
       },
       "day": {
         "reviews": 0,
-        "fresh": 125
+        "fresh": 100
       }
     },
     {
@@ -284,7 +284,7 @@
         "daysLeft": 6,
         "perDay": 89,
         "minutes": 20,
-        "covers": 261,
+        "covers": 320,
         "total": 320,
         "perDayForAll": 96,
         "shortOfTime": true
@@ -523,6 +523,76 @@
       "day": {
         "reviews": 12,
         "fresh": 0
+      }
+    },
+    {
+      "name": "short of time, the day holds what the plan said as it was saved",
+      "model": "fsrs7",
+      "daysLeft": 20,
+      "savedDaysLeft": 30,
+      "days": [
+        [
+          14,
+          {
+            "reviewMs": 1000000,
+            "reviews": 100,
+            "firstMs": 200000,
+            "firstAnswers": 20,
+            "reviewCards": 100,
+            "firstMisses": 4,
+            "reviewMisses": 10
+          }
+        ]
+      ],
+      "savedDays": [],
+      "unstarted": 3000,
+      "started": [
+        {
+          "count": 60,
+          "dueIn": 0,
+          "interval": 5
+        }
+      ],
+      "plan": {
+        "daysLeft": 20,
+        "perDay": 240,
+        "minutes": 52,
+        "covers": 1351,
+        "total": 3060,
+        "perDayForAll": 480,
+        "shortOfTime": true
+      },
+      "day": {
+        "reviews": 60,
+        "fresh": 29
+      }
+    },
+    {
+      "name": "short of time, no new card is started past what the started ones leave room for",
+      "model": "fsrs7",
+      "daysLeft": 10,
+      "savedDaysLeft": 30,
+      "days": [],
+      "unstarted": 500,
+      "started": [
+        {
+          "count": 400,
+          "dueIn": 3,
+          "interval": 2
+        }
+      ],
+      "plan": {
+        "daysLeft": 10,
+        "perDay": 89,
+        "minutes": 20,
+        "covers": 400,
+        "total": 900,
+        "perDayForAll": 215,
+        "shortOfTime": true
+      },
+      "day": {
+        "reviews": 0,
+        "fresh": 5
       }
     }
   ],

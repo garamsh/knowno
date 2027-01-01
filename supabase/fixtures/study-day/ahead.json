@@ -1,5 +1,5 @@
 {
-  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, 'reviewed' is how many of those answered today were reviews due as it started, and 'unstarted', none where absent, how many cards were never answered.",
+  "note": "The reviews the seven study days after today are expected to hold, for the app and the web. Times are Asia/Seoul, or in the case's 'timeZone', whose 'offsets' give the hours from UTC from each instant on. 'days' are the study days of the window before today and 'cards' the live cards reviewed, a group of either standing for 'count' alike. A card's memory is the slow and the fast stability and the difficulty, no fast one in FSRS-6; 'left' marks those today still holds, 'reviewed' is how many of those answered today were reviews due as it started, and 'unstarted', none where absent, how many cards were never answered. Where 'exam' is given an exam is on (ADR 0376): 'daysLeft' and 'savedDaysLeft' count its study days, the groups marked 'exam' are its notes' reviewed cards, 'unstarted' theirs never answered, and 'head' what its goal of today still holds.",
   "cases": [
     {
       "name": "no card",
@@ -354,6 +354,45 @@
       "reviewed": 0,
       "unstarted": 12,
       "expect": [5, 43, 1, 4, 4, 4, 3]
+    },
+    {
+      "name": "an exam takes its notes' cards alone until its day, and everything after",
+      "now": "2027-01-20T20:00:00+09:00",
+      "days": [],
+      "reviewed": 0,
+      "unstarted": 6,
+      "cards": [
+        {
+          "count": 4,
+          "memory": [30, 30, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00"
+        },
+        {
+          "count": 3,
+          "memory": [30, 30, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-21T12:00:00+09:00",
+          "exam": true
+        },
+        {
+          "count": 2,
+          "memory": [30, 30, 5],
+          "last": "2027-01-10T20:00:00+09:00",
+          "due": "2027-01-23T12:00:00+09:00",
+          "exam": true
+        }
+      ],
+      "exam": {
+        "daysLeft": 3,
+        "savedDaysLeft": 3,
+        "unstarted": 2,
+        "head": {
+          "reviews": 0,
+          "fresh": 0
+        }
+      },
+      "expect": [5, 3, 1, 8, 1, 1, 0]
     }
   ]
 }

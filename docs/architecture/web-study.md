@@ -47,10 +47,15 @@ The web's `study` feature: 홈, the study page and its session, the 분석 page,
 - Each queue constant in `queue.ts` equals `app/lib/study/src/queue.dart`'s of the same name, and `studyDayStartHour` equals the hour `public.study_day_start_hour()` returns in the latest migration defining it ([`server-study.md`](server-study.md)).
 - `web/src/features/study/stats.ts` and `study-time.ts` give the figures of the phone's `app/test/study/stats_test.dart` and `study_time_test.dart` on the same fixed histories, but for the mastered gain, which the web counts from four weeks back and the phone, since [ADR 0120](adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md), from the chart's first week, until a web follow-up.
 
+### Picked study time
+
+- `readStudyTimeChoice` reads the daily study minutes the user picked, and `saveStudyTimeChoice` is the feature's action that stores a pick ([ADR 0377](adr/0377-keep-the-daily-study-time-a-user-picks-in-its-own-table-apart-from-the-study-settings-older-builds-write.md)). No page calls them yet.
+
 ### Exam
 
 - `readExam` and `readExamOpen` read the exam that is on and whether the mode is open; `saveExam`, `endExam` and `previewExam` are the feature's actions ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)). The plan comes from `account`'s `readMyPlan`.
-- `exam-goal.ts` and `exam-cards.ts` count as the phone does ([`study.md`](study.md)).
+- `exam-goal.ts` and `exam-cards.ts` count as the phone does ([ADR 0376](adr/0376-count-an-exam-s-day-from-its-notes-and-start-only-the-new-cards-it-has-room-for.md), [`study.md`](study.md)).
+- While an exam is on, `readExamToday` gives it to `readDayProgress` (`exam-today.ts`), `upcomingPage`, the session (`examOrder`) and `daysAhead`, each as the phone does ([`study.md`](study.md)).
 - The row over the notes (`ExamRow`), "시험 모드" in a note's menu (`ExamOnArrival`), and the sheet (`ExamSheet`) and the popup for an account with no plan above Free (`ExamPlus`) they open are the feature's components; `web/src/app/(shell)/_components/read-exam-setup.ts` hands them the notes, the plan and the actions, and nothing of them shows where the mode is not open.
 - While an exam is on, 홈 says how far off it is under the day's line, on a small phone on the same line (`web/src/app/(shell)/_components/exam-lines.tsx`).
 - `month-grid.tsx` draws the month of both the study days' calendar and the exam's.

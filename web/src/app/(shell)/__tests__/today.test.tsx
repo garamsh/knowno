@@ -54,6 +54,7 @@ const exam = vi.hoisted(() => ({ date: null as string | null }));
 vi.mock("@/features/study/read-exam", () => ({
   readExamOpen: () => Promise.resolve(exam.date !== null),
   readExam: () => Promise.resolve(exam.date === null ? null : { date: exam.date, deckIds: [] }),
+  readExamToday: () => Promise.resolve(null),
 }));
 
 const due = { stability: 3, difficulty: 5, lastReview: start - 4 * day, due: start - day };
