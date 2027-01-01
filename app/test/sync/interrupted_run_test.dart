@@ -168,6 +168,12 @@ void main() {
         final expected = await resume(start, whole);
         expect(expected['stale states'], isNull);
         expect(
+          expected["server's reviews"],
+          // The three the phone had not sent.
+          hasLength(server.reviews.length + 3),
+          reason: 'no answer of either device is missing',
+        );
+        expect(
           expected['decks'],
           purged ? hasLength(5) : hasLength(6),
           reason: 'a purged deck goes; a tombstone stays',

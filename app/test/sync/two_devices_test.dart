@@ -366,6 +366,81 @@ void main() {
     }, skip: skip);
   }
 
+  test(
+    'two devices that edit and answer their own cards and a common one '
+    'keep every answer through a run cut before its answers are sent',
+    () async {
+      final deck = await shared();
+      final own = await addCard(a, deck, 'own of a');
+      final theirs = await addCard(a, deck, 'own of the phone');
+      final common = await addCard(a, deck, 'common');
+      await a.sync(account);
+      final requests = _Interleaved();
+      final phone = await phoneThrough(requests);
+      await phone.sync(account);
+      Future<void> edit(Device device, Card card, String front) =>
+          device.deck.editCard(
+            card,
+            front: _text(front),
+            back: _text('back'),
+            allowDuplicate: true,
+          );
+      a.now = a.now.add(const Duration(minutes: 1));
+      phone.now = phone.now.add(const Duration(minutes: 2));
+      await edit(a, own, 'edited by a');
+      await edit(a, common, 'common by a');
+      await edit(phone, theirs, 'edited by the phone');
+      await edit(phone, common, 'common by the phone');
+      for (final card in [own, common]) {
+        await a.answer(card.id, 'good');
+      }
+      for (final card in [theirs, common]) {
+        await phone.answer(card.id, 'again');
+      }
+      final answered = {
+        for (final device in [a, phone])
+          for (final review in await device.db.select(device.db.reviews).get())
+            review.id,
+      };
+      expect(answered, hasLength(4));
+
+      await a.sync(account);
+      var cut = 0;
+      requests.beforePost = (table) async {
+        if (table != 'reviews') return;
+        cut++;
+        throw http.ClientException('cut');
+      };
+      await expectLater(phone.sync(account), throwsA(isA<SyncFailure>()));
+      expect(cut, isPositive);
+      expect(await phone.store.unsyncedReviews(), hasLength(2));
+      requests.beforePost = null;
+      await phone.sync(account);
+      await a.sync(account);
+
+      for (final device in [a, phone]) {
+        expect(
+          {
+            for (final review
+                in await device.db.select(device.db.reviews).get())
+              review.id,
+          },
+          answered,
+          reason: device.name,
+        );
+        expect(
+          {
+            for (final card in await device.deck.listCards(deck.id))
+              plainText(card.front),
+          },
+          {'edited by a', 'edited by the phone', 'common by the phone'},
+          reason: device.name,
+        );
+      }
+    },
+    skip: skip,
+  );
+
   test('reviews made offline on both converge, with each card state the '
       'engine fold of the union', () async {
     final deck = await shared();
