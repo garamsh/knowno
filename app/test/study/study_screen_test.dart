@@ -3291,6 +3291,50 @@ void main() {
   group('with the app\'s fonts', () {
     setUpAll(loadAppFonts);
 
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets(
+        'on a small phone at text scale $textScale the note\'s end keeps room '
+        'around its words and shows the card above it',
+        (tester) async {
+          final study = await _open(
+            tester,
+            ['a'],
+            leftElsewhere: 1,
+            size: const Size(320, 568),
+            textScale: textScale,
+            locale: const Locale('ko'),
+          );
+          await study.know();
+          await study.settle();
+
+          final title = tester.getRect(shownText('이 노트의 카드를\n모두 봤어요!'));
+          final card = tester.getRect(
+            find.descendant(
+              of: find.byType(MomentCard),
+              matching: find.byType(SlideTransition),
+            ),
+          );
+          final line = tester.getRect(shownTextContaining('다음 복습은'));
+          final done = tester.getRect(widgetWithShownText(AppButton, '완료'));
+          expect(title.top - card.top, greaterThanOrEqualTo(20));
+          expect(done.top - line.bottom, greaterThanOrEqualTo(20));
+          final above = tester.getRect(find.byType(PreviousCardView));
+          expect(above.height, greaterThanOrEqualTo(48));
+          final word = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(PreviousCardView),
+                  matching: shownTextContaining('a'),
+                )
+                .first,
+          );
+          expect(word.top, greaterThanOrEqualTo(above.top));
+          expect(word.bottom, lessThanOrEqualTo(above.bottom));
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     for (final height in [640.0, 711.0]) {
       testWidgets(
         'on a 320 by $height phone at twice the text size the goal\'s card and '

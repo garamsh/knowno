@@ -82,6 +82,18 @@ class _MomentCardState extends State<MomentCard>
       _ => StudyStyle.momentMascot,
     };
     final goOn = widget.onGoOn;
+    // A title on two lines, on a small screen: at a size of its own, which the
+    // text size does not raise, with room kept around it and its line.
+    final tight = small && widget.title.contains('\n');
+    final titleStyle = (widget.mascot ? AppType.heroTitle : AppType.title)
+        .copyWith(
+          color: colors.ink,
+          fontSize: tight
+              ? large
+                    ? StudyStyle.momentTwoLineTitleLarge
+                    : StudyStyle.momentTwoLineTitle
+              : null,
+        );
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -97,6 +109,11 @@ class _MomentCardState extends State<MomentCard>
               child: Center(
                 // Scrolls where a large text size leaves too little room.
                 child: SingleChildScrollView(
+                  padding: tight
+                      ? const EdgeInsets.symmetric(
+                          vertical: StudyStyle.momentTwoLineRoom,
+                        )
+                      : null,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     spacing: AppSpace.s8,
@@ -113,11 +130,8 @@ class _MomentCardState extends State<MomentCard>
                             softWrap: false,
                             textAlign: TextAlign.center,
                             semanticsLabel: widget.title.replaceAll('\n', ' '),
-                            style:
-                                (widget.mascot
-                                        ? AppType.heroTitle
-                                        : AppType.title)
-                                    .copyWith(color: colors.ink),
+                            textScaler: tight ? TextScaler.noScaling : null,
+                            style: titleStyle,
                           ),
                         ),
                       ),

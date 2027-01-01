@@ -387,6 +387,20 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     // While the coach shows the current card's answers, what is above it
     // steps back.
     final dimmed = _coach == _CoachStep.know || _coach == _CoachStep.dontKnow;
+    // The note's own end has a taller title: on a small screen the card above
+    // it keeps room for a line of its word, and the screen scrolls where both
+    // do not fit.
+    final keptAbove =
+        state is SessionAllSeen &&
+            state.noteOnly &&
+            state.moment != SessionMoment.goalReached &&
+            MediaQuery.sizeOf(context).height < StudyStyle.momentSmallScreen
+        ? MediaQuery.textScalerOf(context).scale(
+                StudyStyle.previousFront.fontSize! *
+                    StudyStyle.previousFront.height!,
+              ) +
+              StudyStyle.cardPadding * 2
+        : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final heights = StudyStyle.cardHeights(constraints.maxHeight);
@@ -396,7 +410,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
             StudyStyle.topGap -
             StudyStyle.currentBottomGap -
             StudyStyle.cardGap;
-        return Padding(
+        final places = Padding(
           padding: const EdgeInsets.fromLTRB(
             StudyStyle.cardMargin,
             StudyStyle.topGap,
@@ -409,10 +423,14 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
               // Gives up height where a large text size leaves what is under
               // it too little.
               Expanded(
-                child: AnimatedOpacity(
-                  opacity: dimmed ? StudyStyle.coachDim : 1,
-                  duration: StudyStyle.fadeDuration,
-                  child: switcher(above, _rise),
+                // Tight, so that the card above is not measured.
+                child: SizedBox(
+                  height: keptAbove,
+                  child: AnimatedOpacity(
+                    opacity: dimmed ? StudyStyle.coachDim : 1,
+                    duration: StudyStyle.fadeDuration,
+                    child: switcher(above, _rise),
+                  ),
                 ),
               ),
               const SizedBox(height: StudyStyle.cardGap),
@@ -430,6 +448,13 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
                 ),
               ),
             ],
+          ),
+        );
+        if (keptAbove == null) return places;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: IntrinsicHeight(child: places),
           ),
         );
       },
