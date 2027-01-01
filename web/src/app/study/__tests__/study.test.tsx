@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadEngine, studyDayStart } from "@/features/study";
@@ -871,6 +871,30 @@ describe("the study page", () => {
         expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
       });
     });
+
+    it.each([
+      ["a key", (user: UserEvent) => user.keyboard("{ArrowRight}"), false],
+      [
+        "a click",
+        (user: UserEvent) => user.click(screen.getByRole("button", { name: /^안다/ })),
+        true,
+      ],
+    ])(
+      "focuses 완료 after an answer by %s, ringed only for a keyboard",
+      async (_, answerBy, quiet) => {
+        seedDeck(postgrest, "d1", ["un"]);
+        await open("d1");
+        const user = userEvent.setup();
+        await answerBy(user);
+
+        const done = screen.getByRole("button", { name: "완료" });
+        expect(done).toHaveFocus();
+        expect(done.hasAttribute("data-quiet")).toBe(quiet);
+        // A key pressed from then on brings the ring.
+        await user.keyboard("{Shift}");
+        expect(done).not.toHaveAttribute("data-quiet");
+      },
+    );
 
     it("says every card of a note was seen, with the day of the next review, and 완료, focused, leaves", async () => {
       seedDeck(postgrest, "d1", ["un"]);
