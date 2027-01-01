@@ -21,6 +21,7 @@ type Case = {
   reviewed: number;
   /** The cards never answered; none where absent. */
   unstarted?: number;
+  studyMinutes?: number;
   cards: {
     count: number;
     memory: [number, number | null, number];
@@ -90,6 +91,7 @@ describe("the cards of the days ahead, from the fixture the app is tested on", (
         model: spec.model ?? "fsrs7",
         now: Date.parse(spec.now),
         timeZone,
+        studyMinutes: spec.studyMinutes,
         exam: spec.exam && {
           on: {
             deckIds: [],

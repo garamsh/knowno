@@ -1,9 +1,11 @@
 import type { CardId, DeckId } from "@/features/decks";
 
-import { dailyGoalOf, dueCountsOf, leastGoalDays } from "./daily-goal";
+import { type DailyGoal, dailyGoalOf, dueCountsOf, leastGoalDays, ownGoalDays } from "./daily-goal";
 import { type ExamToday, examDayOf } from "./exam-today";
-import { newCards, studyDateOf } from "./queue";
+import { newCards, paceMinimum, studyDateOf } from "./queue";
 import type { Today } from "./read-today";
+import { paceOf, sessionMinutes } from "./study-time";
+import { type DayTime, reviewLimitOf, timeAskOf, timeDayOf } from "./time-goal";
 
 /** Today's goal over every deck (ADR 0366), as app/lib/study/src/day_progress.dart counts it. */
 export type DayProgress = {
@@ -19,6 +21,8 @@ export type DayProgress = {
   met: boolean;
   /** The whole minutes the goal takes, null where too few answers tell them. */
   minutes: number | null;
+  /** The picked study time, where today is counted from it (ADR 0381), else null. */
+  time: DayTime | null;
 };
 
 /**
@@ -37,6 +41,7 @@ export function readDayProgress(
     startedToday,
     states,
     history,
+    studyTime,
     timeZone,
   }: Today,
   every: readonly { id: CardId; createdAt: number; deckId?: DeckId }[],
@@ -48,7 +53,39 @@ export function readDayProgress(
   const before = goals.filter((goal) => goal.day < date).slice(0, leastGoalDays);
   const due = dueCountsOf(states, { start: day.start, timeZone, answered, before: starting });
   const unstarted = newCards(every, states).length + startedToday;
+  const reviewed = Object.keys(starting).length;
+  const head = ({ cards, reviews }: DailyGoal) => ({
+    reviews: Math.max(0, reviews - reviewed),
+    fresh: Math.max(0, cards - reviews - startedToday),
+  });
+  // The picked time's day (ADR 0381). A goal is stored only with an answer, so a time picked before
+  // the day's first one counts it.
+  const timed = ({ chosen, days }: NonNullable<typeof studyTime>) => {
+    const basis = { due, unstarted, pace: paceOf(daysBefore, model) };
+    const day = timeDayOf(chosen, basis);
+    const cards = stored ? Math.min(stored.goal, due.today + unstarted) : day.reviews + day.fresh;
+    // Of a stored goal, the reviews due fill it first and new cards the rest.
+    const reviews = stored ? Math.max(Math.min(cards, due.today), cards - unstarted) : day.reviews;
+    const answers = daysBefore.reduce((sum, day) => sum + day.reviews + day.firstAnswers, 0);
+    const goal = {
+      cards,
+      reviews,
+      minutes:
+        daysBefore.length >= ownGoalDays && answers < paceMinimum
+          ? null
+          : sessionMinutes(reviews, cards - reviews, basis.pace),
+      reviewsDue: due.today > 0,
+    };
+    const time: DayTime = {
+      chosen,
+      stretched: reviews * basis.pace.reviewMs > chosen * 60_000,
+      basis,
+      ask: timeAskOf(chosen, days, { due: due.today, limit: reviewLimitOf(chosen, basis.pace) }),
+    };
+    return { ...goal, due: due.today, head: head(goal), time };
+  };
   const ordinary = () => {
+    if (studyTime) return timed(studyTime);
     const goal = dailyGoalOf(daysBefore, {
       due,
       unstarted,
@@ -56,40 +93,36 @@ export function readDayProgress(
       model,
       kept: stored?.goal,
     });
-    const reviewed = Object.keys(starting).length;
-    return {
-      ...goal,
-      due: due.today,
-      head: {
-        reviews: Math.max(0, goal.reviews - reviewed),
-        fresh: Math.max(0, goal.cards - goal.reviews - startedToday),
-      },
-    };
+    return { ...goal, due: due.today, head: head(goal), time: null };
   };
   const counted = exam
-    ? examDayOf(exam, {
-        chosen: every.flatMap(({ id, deckId }) =>
-          deckId && exam.deckIds.includes(deckId) ? [id] : [],
-        ),
-        states,
-        history,
-        start: day.start,
-        timeZone,
-        days: daysBefore,
-        model,
-        kept: stored?.goal,
-        most: due.today + unstarted,
-      })
+    ? {
+        ...examDayOf(exam, {
+          chosen: every.flatMap(({ id, deckId }) =>
+            deckId && exam.deckIds.includes(deckId) ? [id] : [],
+          ),
+          states,
+          history,
+          start: day.start,
+          timeZone,
+          days: daysBefore,
+          model,
+          kept: stored?.goal,
+          most: due.today + unstarted,
+        }),
+        time: null,
+      }
     : ordinary();
-  const { cards, reviews, minutes, reviewsDue, head } = counted;
+  const { cards, reviews, minutes, reviewsDue } = counted;
   const finished = answered.size;
   return {
     goal: cards,
     finished,
     due: counted.due,
     reviews,
-    head,
+    head: counted.head,
     met: stored?.met === true || (finished > 0 && (!reviewsDue || finished >= cards)),
     minutes,
+    time: counted.time,
   };
 }

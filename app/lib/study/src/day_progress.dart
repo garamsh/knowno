@@ -13,13 +13,15 @@ import 'scheduler.dart' show Scheduler, latestModel;
 import 'study_goals.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
+import 'study_time_read.dart';
+import 'time_goal.dart';
 
 /// Today's goal over every deck (ADR 0366): how many cards it holds; how many
 /// distinct cards were answered today, past the goal too; how many reviews the
 /// day had due as it started, and those of them the goal holds; the reviews and
 /// new cards the goal still holds, which a session takes first; whether the day
-/// is met; and the whole minutes the goal takes, null where too few answers tell
-/// them.
+/// is met; the whole minutes the goal takes, null where too few answers tell
+/// them; and the picked study time, where today is counted from it (ADR 0381).
 typedef DayProgress = ({
   int goal,
   int finished,
@@ -28,6 +30,7 @@ typedef DayProgress = ({
   ({int reviews, int fresh}) head,
   bool met,
   int? minutes,
+  DayTime? time,
 });
 
 /// The [DayProgress] of the study day holding [now], from what is stored,
@@ -80,10 +83,64 @@ Future<DayProgress> readDayProgress(
     _ => null,
   };
   final exam = await readExamToday(repository, now, offsetAt);
+  final timed = exam == null
+      ? await readStudyTime(repository, now, offsetAt)
+      : null;
   final DailyGoal goal;
   final int goalDue;
   final ({int reviews, int fresh}) head;
-  if (exam == null) {
+  DayTime? time;
+  if (timed != null) {
+    // The picked time's day (ADR 0381). A goal is stored only with an answer, so
+    // a time picked before the day's first one counts it.
+    final basis = (
+      due: due,
+      unstarted: unstarted,
+      pace: paceOf(days, model: model),
+    );
+    final counted = timeDayOf(timed.chosen, basis);
+    final cards = kept == null
+        ? counted.reviews + counted.fresh
+        : min(kept, due.today + unstarted);
+    // Of a stored goal, the reviews due fill it first and new cards the rest.
+    final reviews = kept == null
+        ? counted.reviews
+        : max(min(cards, due.today), cards - unstarted);
+    final answers = days.fold(
+      0,
+      (sum, day) => sum + day.reviews + day.firstAnswers,
+    );
+    goal = (
+      cards: cards,
+      reviews: reviews,
+      minutes: days.length >= ownGoalDays && answers < paceMinimum
+          ? null
+          : basis.pace.minutes(reviews: reviews, fresh: cards - reviews),
+      reviewsDue: due.today > 0,
+    );
+    goalDue = due.today;
+    head = (
+      reviews: max(0, reviews - before.length),
+      fresh: max(0, cards - reviews - started),
+    );
+    time = (
+      chosen: timed.chosen,
+      stretched: reviews * basis.pace.reviewMs > timed.chosen * 60000,
+      basis: basis,
+      ask: timeAskOf(
+        timed.chosen,
+        await readAskDays(
+          repository,
+          goals.values,
+          since: timed.since,
+          today: studyDateOf(start, offsetAt),
+          offsetAt: offsetAt,
+        ),
+        due: due.today,
+        limit: reviewLimitOf(timed.chosen, basis.pace),
+      ),
+    );
+  } else if (exam == null) {
     goal = dailyGoalOf(
       days,
       due: due,
@@ -129,6 +186,7 @@ Future<DayProgress> readDayProgress(
         (stored?.met ?? false) ||
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),
     minutes: goal.minutes,
+    time: time,
   );
 }
 
