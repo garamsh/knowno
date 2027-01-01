@@ -24,7 +24,7 @@ function base64url(value: object) {
 }
 
 /** An HS256 access token for [user]; Supabase Auth, not the signature, decides it is valid. */
-function accessToken(user: User): string {
+function accessToken(user: User, claims: object = {}): string {
   return [
     base64url({ alg: "HS256", typ: "JWT" }),
     base64url({
@@ -33,6 +33,7 @@ function accessToken(user: User): string {
       aud: "authenticated",
       role: "authenticated",
       exp: Math.floor(Date.now() / 1000) + 3600,
+      ...claims,
     }),
     Buffer.from("signature").toString("base64url"),
   ].join(".");
@@ -40,10 +41,13 @@ function accessToken(user: User): string {
 
 export const testAccessToken = accessToken(testUser);
 export const otherAccessToken = accessToken(otherUser);
+/** A token issued to a program [testUser] connected, which Supabase Auth accepts as theirs. */
+export const connectedAccessToken = accessToken(testUser, { client_id: "program" });
 
 /** The user an `Authorization` header's token belongs to, or null for a token Auth refuses. */
 export function bearerUser(authorization: string | null): User | null {
   if (authorization === `Bearer ${testAccessToken}`) return testUser;
+  if (authorization === `Bearer ${connectedAccessToken}`) return testUser;
   if (authorization === `Bearer ${otherAccessToken}`) return otherUser;
   return null;
 }
@@ -62,9 +66,8 @@ const userBody = (user: User) => ({
 export const testAuthCode = "auth-code";
 
 /**
- * Supabase Auth: the user endpoint knows [testAccessToken] and [otherAccessToken] and refuses
- * any other token, the
- * PKCE token endpoint exchanges [testAuthCode] alone, and logout succeeds.
+ * Supabase Auth: the user endpoint knows [testAccessToken], [connectedAccessToken] and
+ * [otherAccessToken] and refuses any other token, the PKCE token endpoint exchanges [testAuthCode] alone, and logout succeeds.
  */
 export const handlers = [
   http.get(`${supabaseUrl}/auth/v1/user`, ({ request }) => {

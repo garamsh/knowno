@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 
 import {
+  connectedAccessToken,
   otherAccessToken,
   otherUser,
   supabaseUrl,
@@ -38,9 +39,18 @@ function jarClient() {
 export async function signedInCookies(
   user: typeof testUser | typeof otherUser = testUser,
 ): Promise<Cookie[]> {
+  return cookiesOf(user === otherUser ? otherAccessToken : testAccessToken);
+}
+
+/** The cookies of a session made of the token a program [testUser] connected holds. */
+export function connectedProgramCookies(): Promise<Cookie[]> {
+  return cookiesOf(connectedAccessToken);
+}
+
+async function cookiesOf(token: string): Promise<Cookie[]> {
   const { client, cookies } = jarClient();
   const { error } = await client.auth.setSession({
-    access_token: user === otherUser ? otherAccessToken : testAccessToken,
+    access_token: token,
     refresh_token: "refresh-token",
   });
   if (error) throw error;
