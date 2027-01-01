@@ -201,32 +201,4 @@ void main() {
     session.toggle(1);
     expect(_current(session), 'a');
   });
-
-  test("the finished screen counts each card answered today once, a re-shown one included, before and after a toggle", () async {
-    final session = await _open(['a', 'b']);
-    session
-      ..goOn()
-      ..answer(Answer.know);
-    session
-      ..goOn()
-      ..answer(Answer.dontKnow);
-    session
-      ..goOn()
-      ..answer(Answer.know);
-    final before = session.finish();
-    // Three answers, to two cards.
-    expect(before.cards, 2);
-
-    session.toggle(1);
-
-    final after = session.finish();
-    expect(after.cards, 2);
-    expect(
-      [
-        for (final card in (session.state as SessionAllSeen).previous)
-          card.changed,
-      ],
-      [false, true, false],
-    );
-  });
 }

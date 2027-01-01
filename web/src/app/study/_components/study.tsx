@@ -9,7 +9,6 @@ import { type LibraryFailure, readDeckList, ReadFailure, readLibrary } from "@/f
 import {
   examOrderOf,
   firstGoalDay,
-  grassBefore,
   keepGoals,
   readToday,
   readyServerEngine,
@@ -54,7 +53,7 @@ export async function Study({
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();
 
   const cards = studyCards(read.library.cards);
-  const { day, answers, history, states, readAt, model, studied, timeZone } = today.today;
+  const { day, answers, history, states, readAt, model, timeZone } = today.today;
   // A signed address differs on every read of the same card.
   const version = createHash("sha256")
     .update(
@@ -142,10 +141,6 @@ export async function Study({
             durationMs,
           })),
           met: goals.kept.met,
-          streakBefore: goals.kept.streakBefore,
-          weekBefore: goals.kept.days.week.slice(0, -1),
-          grassBefore: grassBefore(goals.kept.goals, studied, date),
-          date: Date.parse(date),
         },
         elsewhere: new Set(answers.flatMap(({ cardId }) => (ids.has(cardId) ? [] : [cardId]))).size,
       }}

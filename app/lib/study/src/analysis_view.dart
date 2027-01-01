@@ -54,6 +54,9 @@ class _AnalysisViewState extends ConsumerState<AnalysisView> with StudyRereads {
       DeckSelection.of([for (final deck in widget.all) deck.id])!;
 
   @override
+  Future<Object?> get shown => _read;
+
+  @override
   void read() => _read = _readAll();
 
   Future<AnalysisRead> _readAll() => readAnalysis(

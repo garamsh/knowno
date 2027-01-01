@@ -81,29 +81,51 @@ export function Sheet({
   description,
   children,
   busy = false,
+  compact = false,
+  covered = false,
+  quiet = false,
+  larger = false,
   close,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   busy?: boolean;
+  /** Whether a short screen draws it closer, so what stands at its foot needs no scroll. */
+  compact?: boolean;
+  /** Whether a question stands in its place: out of sight, its state kept. */
+  covered?: boolean;
+  /** Whether it opened by itself: the dialog takes the focus, so no control is ringed. */
+  quiet?: boolean;
+  /** Whether [description] is in the body's size. */
+  larger?: boolean;
   close: () => void;
 }) {
   const dialog = useModalDialog(close, busy);
+  const { ref } = dialog;
+  // After the effect above has opened it, which focuses its first control.
+  useEffect(() => {
+    if (quiet) ref.current?.focus();
+  }, [quiet, ref]);
   const heading = useId();
   const described = useId();
   return (
     <dialog
       {...dialog}
+      tabIndex={quiet ? -1 : undefined}
       aria-labelledby={heading}
       aria-describedby={description === undefined ? undefined : described}
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) close();
       }}
-      className="fixed inset-x-0 top-[calc(var(--visible-top,0px)+var(--visible-height,100dvh))] bottom-auto m-0 max-h-[var(--visible-height,100dvh)] w-full max-w-none -translate-y-full overflow-hidden rounded-t-sheet bg-ground break-keep p-0 text-ink backdrop:bg-scrim lg:inset-0 lg:m-auto lg:max-h-[90dvh] lg:max-w-list lg:translate-y-0 lg:rounded-sheet"
+      className={`fixed inset-x-0 top-[calc(var(--visible-top,0px)+var(--visible-height,100dvh))] bottom-auto m-0 max-h-[var(--visible-height,100dvh)] w-full max-w-none -translate-y-full overflow-hidden rounded-t-sheet bg-ground break-keep p-0 text-ink backdrop:bg-scrim lg:inset-0 lg:m-auto lg:max-h-[90dvh] lg:max-w-list lg:translate-y-0 lg:rounded-sheet ${covered ? "invisible" : ""} ${quiet ? "outline-none" : ""}`}
     >
-      <div className="flex max-h-[calc(var(--visible-height,100dvh)*0.9)] min-h-0 flex-col pb-[env(safe-area-inset-bottom)]">
-        <header className="flex shrink-0 items-center justify-between gap-3 px-gutter py-3">
+      <div
+        className={`flex min-h-0 flex-col pb-[env(safe-area-inset-bottom)] ${compact ? "max-h-[calc(var(--visible-height,100dvh)*0.92)]" : "max-h-[calc(var(--visible-height,100dvh)*0.9)]"}`}
+      >
+        <header
+          className={`flex shrink-0 items-center justify-between gap-3 px-gutter py-3 ${compact ? "low:py-1.5" : ""}`}
+        >
           <h2 id={heading} className="text-title break-keep">
             {title}
           </h2>
@@ -117,9 +139,14 @@ export function Sheet({
             <AppIcon name="close" className="size-5" />
           </button>
         </header>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-gutter pb-4">
+        <div
+          className={`min-h-0 overflow-y-auto overscroll-contain px-gutter pb-4 ${compact ? "low:pb-2" : ""}`}
+        >
           {description !== undefined && (
-            <p id={described} className="text-secondary break-keep text-muted">
+            <p
+              id={described}
+              className={`break-keep text-muted ${larger ? "text-body" : "text-secondary"}`}
+            >
               {description}
             </p>
           )}

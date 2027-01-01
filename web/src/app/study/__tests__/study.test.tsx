@@ -42,6 +42,19 @@ vi.mock("next/headers", () => import("@/testing/next-headers"));
 
 const hour = 3_600_000;
 
+/** The browser loading a page anew, which jsdom cannot do. */
+const load = vi.fn<(href: string) => void>();
+
+beforeEach(() => {
+  load.mockReset();
+  const { href, origin, pathname } = window.location;
+  vi.stubGlobal("location", { href, origin, pathname, assign: load });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 /** Opens the study page over the decks named [decks] at [at], as the browser would with `?decks=`. */
 async function open(decks: string, at = start) {
   vi.setSystemTime(at);
@@ -451,23 +464,28 @@ describe("the study page", () => {
   });
 
   describe("leaving with answers not saved", () => {
-    /** The ways out with an answer given: the two of the finished screen, and the goal's card's. */
+    /** The ways out with an answer given, each with the answer whose screen offers it. */
     const exits = {
-      "the finished screen's 완료": async () => {
-        await userEvent.setup().click(screen.getByRole("link", { name: "완료" }));
+      "the close": {
+        answer: "{ArrowRight}",
+        leave: () => userEvent.setup().click(closeLink()),
       },
-      "the finished screen's Esc": async () => {
-        await userEvent.setup().keyboard("{Escape}");
+      Esc: {
+        answer: "{ArrowRight}",
+        leave: () => userEvent.setup().keyboard("{Escape}"),
       },
-      "오늘은 여기까지": async () => {
-        await userEvent.setup().click(screen.getByRole("link", { name: "오늘은 여기까지" }));
+      "오늘은 여기까지": {
+        // 모른다 meets today's goal and leaves the card to be shown again.
+        answer: "{ArrowLeft}",
+        leave: () => userEvent.setup().click(screen.getByRole("link", { name: "오늘은 여기까지" })),
+      },
+      완료: {
+        answer: "{ArrowRight}",
+        leave: () => userEvent.setup().click(screen.getByRole("button", { name: "완료" })),
       },
     };
-    /** Ends the session and leaves it by the finished screen. */
-    async function endAndLeave() {
-      await userEvent.setup().keyboard("{Escape}");
-      await exits["the finished screen's 완료"]();
-    }
+    const ways = Object.keys(exits) as (keyof typeof exits)[];
+    const leaveByClose = () => exits["the close"].leave();
     const confirm = () => screen.queryByRole("dialog", { name: "저장하지 않고 나갈까요?" });
     /** The top bar's close, the 그만하기 that Esc follows. */
     const closeLink = () => {
@@ -478,19 +496,16 @@ describe("the study page", () => {
       return link;
     };
 
-    it.each(Object.keys(exits) as (keyof typeof exits)[])(
+    it.each(ways)(
       "by %s, sends the failed write again and, when it fails again, asks before leaving without it",
       async (way) => {
         seedDeck(postgrest, "d1", ["un"]);
         await open("d1");
         postgrest.fail("reviews", 500);
-        // Answered 모른다, the one card meets today's goal and is left to be shown again.
-        await userEvent.setup().keyboard("{ArrowLeft}");
+        await userEvent.setup().keyboard(exits[way].answer);
         await screen.findByRole("alert");
-        // The goal's card, unless left from there, ends on 그만하기.
-        if (way !== "오늘은 여기까지") await userEvent.setup().keyboard("{Escape}");
 
-        await exits[way]();
+        await exits[way].leave();
 
         const dialog = await screen.findByRole("dialog", { name: "저장하지 않고 나갈까요?" });
         expect(dialog).toHaveTextContent("지금 나가면 저장하지 못한 응답 1개가 사라져요.");
@@ -505,7 +520,7 @@ describe("the study page", () => {
         expect(screen.getByRole("alert")).toBeInTheDocument();
         expect(testRouter.push).not.toHaveBeenCalled();
 
-        await exits[way]();
+        await exits[way].leave();
         const go = vi.spyOn(window.history, "go");
         await userEvent
           .setup()
@@ -517,6 +532,8 @@ describe("the study page", () => {
         await waitFor(() => {
           expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
         });
+        // A load would drop the waiting answer, which the page the router keeps still holds.
+        expect(load).not.toHaveBeenCalled();
         // The history entries, the page's own and the confirm's, are dropped before the push, so a
         // back from where it goes does not land on a stale entry.
         expect(go).toHaveBeenCalledExactlyOnceWith(-2);
@@ -528,6 +545,23 @@ describe("the study page", () => {
       },
     );
 
+    it.each(ways)("by %s, loads 홈 anew once the answer is saved", async (way) => {
+      seedDeck(postgrest, "d1", ["un"]);
+      await open("d1");
+      await userEvent.setup().keyboard(exits[way].answer);
+      const release = postgrest.hold("reviews");
+
+      await exits[way].leave();
+      act(release);
+
+      await waitFor(() => {
+        expect(load).toHaveBeenCalledExactlyOnceWith("/");
+      });
+      expect(postgrest.rows.reviews).toHaveLength(1);
+      expect(testRouter.push).not.toHaveBeenCalled();
+      expect(confirm()).not.toBeInTheDocument();
+    });
+
     it("sends the waiting answers and then leaves, without asking, when the server answers again", async () => {
       seedDeck(postgrest, "d1", ["un", "deux"]);
       await open("d1");
@@ -536,35 +570,34 @@ describe("the study page", () => {
       await screen.findByRole("alert");
       stop();
 
-      await endAndLeave();
+      await leaveByClose();
 
       await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
+        expect(load).toHaveBeenCalledExactlyOnceWith("/");
       });
       expect(confirm()).not.toBeInTheDocument();
       expect(postgrest.rows.reviews).toHaveLength(1);
     });
 
-    it("ignores a second 완료 on the finished screen while the waiting answers are sent, and leaves once", async () => {
+    it("ignores a second close while the waiting answers are sent, and leaves once", async () => {
       seedDeck(postgrest, "d1", ["un"]);
       await open("d1");
       const stop = postgrest.fail("reviews", 500);
       await userEvent.setup().keyboard("{ArrowRight}");
       await screen.findByRole("alert");
-      await userEvent.setup().keyboard("{Escape}");
       stop();
       const release = postgrest.hold("reviews");
       const go = vi.spyOn(window.history, "go");
 
-      await exits["the finished screen's 완료"]();
-      await exits["the finished screen's 완료"]();
+      await leaveByClose();
+      await leaveByClose();
       act(release);
 
       await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledWith("/");
+        expect(load).toHaveBeenCalledWith("/");
       });
       expect(postgrest.rows.reviews).toHaveLength(1);
-      expect(testRouter.push).toHaveBeenCalledOnce();
+      expect(load).toHaveBeenCalledOnce();
       expect(go).toHaveBeenCalledExactlyOnceWith(-1);
       go.mockRestore();
     });
@@ -648,14 +681,12 @@ describe("the study page", () => {
       // A click that opens another tab is left to the link.
       fireEvent.click(closeLink(), { ctrlKey: true });
       expect(go).not.toHaveBeenCalled();
-      await endAndLeave();
+      await leaveByClose();
       await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
+        expect(load).toHaveBeenCalledExactlyOnceWith("/");
       });
       expect(go).toHaveBeenCalledExactlyOnceWith(-1);
-      expect(go.mock.invocationCallOrder[0]).toBeLessThan(
-        testRouter.push.mock.invocationCallOrder[0] ?? 0,
-      );
+      expect(go.mock.invocationCallOrder[0]).toBeLessThan(load.mock.invocationCallOrder[0] ?? 0);
       go.mockRestore();
     });
 
@@ -680,9 +711,9 @@ describe("the study page", () => {
       await answersSettled();
       expect(pushed).toHaveBeenCalledOnce();
       expect(postgrest.rows.reviews).toHaveLength(2);
-      await endAndLeave();
+      await leaveByClose();
       await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
+        expect(load).toHaveBeenCalledExactlyOnceWith("/");
       });
       pushed.mockRestore();
       back.mockRestore();
@@ -725,10 +756,10 @@ describe("the study page", () => {
       await screen.findByRole("alert");
       stop();
 
-      await endAndLeave();
+      await leaveByClose();
 
       await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith(`/decks/${uuidOf("d1")}`);
+        expect(load).toHaveBeenCalledExactlyOnceWith(`/decks/${uuidOf("d1")}`);
       });
     });
 
@@ -804,10 +835,12 @@ describe("the study page", () => {
 
     /** The card a session stops on as its answers reach today's goal. */
     const goalMet = () => screen.getByRole("heading", { name: "오늘 목표 달성!" });
-    /** The finished screen's title over [count] cards on a day met. */
-    const studied = (count: number) =>
-      screen.getByRole("heading", { level: 1, name: `${String(count)}장 공부했어요!` });
     const end = () => userEvent.setup().keyboard("{Escape}");
+    const leftFor = async (href: string) => {
+      await waitFor(() => {
+        expect(load).toHaveBeenCalledExactlyOnceWith(href);
+      });
+    };
 
     it("keeps a card answered 모른다 earlier today in today's list, and counts the day's cards done 안다", async () => {
       seedDeck(postgrest, "d1", ["un"]);
@@ -833,7 +866,7 @@ describe("the study page", () => {
       expect(currentFront()).toBe("deux");
     });
 
-    it("stops on the goal's card, goes on with 이어서 학습하기, and once ended shows what the session studied, the streak and 완료, focused, which leaves", async () => {
+    it("stops on the goal's card, goes on with 이어서 학습하기, and leaves for 홈 on Esc with no screen in between", async () => {
       seedToday();
       await open("d1");
       const user = userEvent.setup();
@@ -852,24 +885,9 @@ describe("the study page", () => {
       await user.keyboard("{ArrowRight}");
       await end();
 
-      expect(studied(3)).toBeVisible();
-      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-      expect(screen.getByText("1분도 안 걸렸어요")).toBeVisible();
-      expect(screen.getByRole("heading", { name: "2일 연속" })).toBeVisible();
-      expect(screen.getByRole("img", { name: /오늘, 채움$/ })).toBeVisible();
-      expect(document.querySelector('img[src*="knowno-happy"]')).not.toBeNull();
-      const done = screen.getByRole("link", { name: "완료" });
-      expect(done).toHaveClass("bg-primary");
-      expect(done).toHaveFocus();
-      expect(done).toHaveAccessibleDescription("3장 공부했어요! 1분도 안 걸렸어요");
-      await waitFor(() => {
-        expect(postgrest.rows.reviews).toHaveLength(5);
-      });
-
-      await user.click(done);
-      await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
-      });
+      await leftFor("/");
+      expect(screen.queryByRole("heading", { level: 1, name: /공부했어요/ })).toBeNull();
+      expect(postgrest.rows.reviews).toHaveLength(5);
     });
 
     it.each([
@@ -908,7 +926,7 @@ describe("the study page", () => {
       const done = screen.getByRole("button", { name: "완료" });
       expect(done).toHaveFocus();
       await userEvent.setup().click(done);
-      expect(studied(1)).toBeVisible();
+      await leftFor("/");
     });
 
     it("shows one card where the answer that meets the goal leaves none, and changes it with the last answer", async () => {
@@ -941,46 +959,10 @@ describe("the study page", () => {
       await oneCard();
 
       await user.click(screen.getByRole("button", { name: "완료" }));
-      expect(studied(1)).toBeVisible();
+      await leftFor("/");
     });
 
-    it("leaves the page's keys doing nothing on the finished screen but Esc, which leaves", async () => {
-      seedDeck(postgrest, "d1", ["un", "deux"]);
-      await open("d1");
-      const user = userEvent.setup();
-      const blur = () => {
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-        expect(document.body).toHaveFocus();
-      };
-      await user.keyboard("{ArrowRight}");
-      // Control: with a card left, the same keys from the body reach the page.
-      blur();
-      await user.keyboard("?");
-      expect(screen.getByRole("dialog", { name: "단축키" })).toBeInTheDocument();
-      await user.keyboard("{Escape}");
-      await user.keyboard("{ArrowRight}");
-      await waitFor(() => {
-        expect(postgrest.rows.reviews).toHaveLength(2);
-      });
-      await user.keyboard("{Escape}");
-
-      blur();
-      await user.keyboard("z");
-      await user.keyboard("?");
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(studied(2)).toBeVisible();
-
-      const go = vi.spyOn(window.history, "go");
-      await user.keyboard("{Escape}");
-      await waitFor(() => {
-        expect(testRouter.push).toHaveBeenCalledExactlyOnceWith("/");
-      });
-      // The page's own history entry is dropped before going.
-      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
-      go.mockRestore();
-    });
-
-    it("reads the streak before today in one request and counts today's answer with it", async () => {
+    it("reads the streak before today in one request", async () => {
       seedDeck(postgrest, "d1", ["un"]);
       // Yesterday and the day before hold an answer; the day before that does not.
       postgrest.seed(
@@ -994,9 +976,7 @@ describe("the study page", () => {
       postgrest.seed("card_memories", memoryRow("d1-0", state, 3));
       await open("d1");
       await userEvent.setup().keyboard("{ArrowRight}");
-      await end();
 
-      expect(screen.getByRole("heading", { name: "3일 연속" })).toBeVisible();
       expect(
         postgrest.requests.filter((request) => request === "POST rpc/study_streak_before"),
       ).toHaveLength(1);

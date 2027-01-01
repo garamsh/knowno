@@ -69,10 +69,6 @@ function plan({
         durationMs: 0,
       })),
       met: false,
-      streakBefore: 0,
-      weekBefore: [],
-      grassBefore: 0,
-      date: 0,
     },
     elsewhere: 0,
   };
@@ -132,21 +128,19 @@ describe("a session with no quota", () => {
   });
 
   it("meets a day with no review due by its first answer, and another by its goal", () => {
-    const rest = open(plan({ fresh: ["a", "b"], goal: 2, reviewsDue: 0 }));
-    rest.answer("know");
-    expect(rest.end()).toBe(true);
-    expect(rest.view()).toMatchObject({ kind: "complete", finish: { cards: 1, met: true } });
+    const kept = { goalDay: "2027-01-01" };
+    const rest = open({ ...plan({ fresh: ["a", "b"], goal: 2, reviewsDue: 0 }), ...kept });
+    expect(rest.answer("know")?.goal).toMatchObject({ met: true });
 
-    const busy = open(plan({ due: ["a", "b"], goal: 2 }));
-    busy.answer("know");
-    busy.end();
-    expect(busy.view()).toMatchObject({ kind: "complete", finish: { met: false } });
+    const busy = open({ ...plan({ due: ["a", "b"], goal: 2 }), ...kept });
+    expect(busy.answer("know")?.goal).toMatchObject({ met: false });
   });
 
-  it("is ended only once it holds an answer of its own", () => {
+  it("holds an answer of its own only once it gives one", () => {
     const study = open(plan({ due: ["a"], goal: 1, stored: 1 }));
-    expect(study.end()).toBe(false);
-    expect(study.view().kind).toBe("studying");
+    expect(study.answered).toBe(false);
+    study.answer("know");
+    expect(study.answered).toBe(true);
   });
 
   it("waits for the cards not sent, and takes each once", () => {

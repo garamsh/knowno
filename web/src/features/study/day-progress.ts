@@ -23,6 +23,11 @@ export type DayProgress = {
   minutes: number | null;
   /** The picked study time, where today is counted from it (ADR 0381), else null. */
   time: DayTime | null;
+  /**
+   * The minutes of the picked time, an exam being on or not, and 10 where none was picked: null
+   * where the time does not count days, and then nothing of it shows.
+   */
+  studyMinutes: number | null;
 };
 
 /**
@@ -124,5 +129,6 @@ export function readDayProgress(
     met: stored?.met === true || (finished > 0 && (!reviewsDue || finished >= cards)),
     minutes,
     time: counted.time,
+    studyMinutes: studyTime?.chosen ?? null,
   };
 }

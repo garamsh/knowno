@@ -25,10 +25,6 @@ import { textContent } from "@/testing/content";
 const noAnswerToday = {
   answers: [],
   met: false,
-  streakBefore: 0,
-  weekBefore: [],
-  grassBefore: 0,
-  date: 0,
 };
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));

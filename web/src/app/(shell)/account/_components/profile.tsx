@@ -6,6 +6,7 @@ import { ReadFailureMessage, unreachableMessage } from "@/design/read-failure";
 import { SettingsGroup, SettingsLink } from "@/design/settings-list";
 import { getSession, mcpLocked, planName, readMyPlan } from "@/features/account";
 import { KeptConversation, readOwner } from "@/features/assistant";
+import { readExamOpen } from "@/features/study";
 
 /**
  * 설정's first page, as the phone's (ADR 0369): the account, then 내 플랜 and AI 연결, then 학습,
@@ -16,8 +17,10 @@ export async function Profile() {
   const session = await getSession();
   switch (session.kind) {
     case "signed-in": {
-      const [plan, owner] = await Promise.all([readMyPlan(), readOwner()]);
+      // 학습 holds the study time for an account its day is counted for, as exam mode is open.
+      const [plan, owner, timed] = await Promise.all([readMyPlan(), readOwner(), readExamOpen()]);
       const locked = mcpLocked(plan);
+      const study = <SettingsLink href="/account/study" icon="stack" title="학습" />;
       return (
         <>
           <div className="rounded-settings-group bg-surface">
@@ -50,11 +53,9 @@ export async function Profile() {
             />
           </SettingsGroup>
           <SettingsGroup>
-            {owner !== null && (
-              <KeptConversation owner={owner}>
-                <SettingsLink href="/account/study" icon="stack" title="학습" />
-              </KeptConversation>
-            )}
+            {timed
+              ? study
+              : owner !== null && <KeptConversation owner={owner}>{study}</KeptConversation>}
             <Rest />
           </SettingsGroup>
         </>

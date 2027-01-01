@@ -1057,13 +1057,7 @@ abstract class AppLocalizations {
   /// **'응답을 기기에 저장하지 못했어요. 이 카드의 일정은 그대로예요.'**
   String get answerNotSaved;
 
-  /// The finished screen's line under the week when meeting the day's goal grew the grass by a day.
-  ///
-  /// In ko, this message translates to:
-  /// **'오늘만큼 풀이 자랐어요'**
-  String get finishGrew;
-
-  /// The finished screen's button that closes the study screen.
+  /// The button under the card that stops a session with no card left, which closes the study screen.
   ///
   /// In ko, this message translates to:
   /// **'완료'**
@@ -4973,24 +4967,6 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'공부하기'**
   String get homeStudy;
-
-  /// The finished screen's title on a day whose goal is not met.
-  ///
-  /// In ko, this message translates to:
-  /// **'{count}장\n공부했어요'**
-  String finishStudied(int count);
-
-  /// The finished screen's title on a day whose goal is met.
-  ///
-  /// In ko, this message translates to:
-  /// **'{count}장\n공부했어요!'**
-  String finishStudiedMet(int count);
-
-  /// Under the finished screen's title.
-  ///
-  /// In ko, this message translates to:
-  /// **'{minutes, plural, =0{1분도 안 걸렸어요} other{{minutes}분 걸렸어요}}'**
-  String finishTime(int minutes);
 
   /// 계정's row with the email.
   ///

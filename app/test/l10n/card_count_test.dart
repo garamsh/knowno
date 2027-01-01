@@ -16,8 +16,6 @@ void main() {
       l10n.copiedCards('A', count),
       l10n.homeCards(count),
       l10n.studyToday(count),
-      l10n.finishStudied(count),
-      l10n.finishStudiedMet(count),
       l10n.analysisCards(count),
       l10n.analysisOfReviewed(count),
       l10n.analysisSeeAll(count),

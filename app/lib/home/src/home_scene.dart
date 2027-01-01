@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
-import 'home_grass.dart';
-import 'theme.dart';
+import '../../design/home_grass.dart';
+import '../../design/theme.dart';
 
 part 'home_scene_drawings.dart';
 
@@ -15,9 +15,6 @@ part 'home_scene_drawings.dart';
 /// and the scene's own tests set it back to true.
 @visibleForTesting
 bool homeSceneMoves = true;
-
-/// How high the ground's crest rises above the sky's foot at its sides.
-const homeHill = 32.0;
 
 /// How far over the sky's foot the mascot's box ends, its feet a little below
 /// the hill's crest.
@@ -33,11 +30,6 @@ const _lean = 1.5 * pi / 180;
 /// Where a part of the scene is drawn: a point p of the frame at
 /// [origin] + p * [scale].
 typedef PlacedPart = ({ScenePart part, Offset origin, double scale});
-
-/// How far the ground rises above the sky's foot at [x] of a sky [width]
-/// wide: a quadratic curve, as [_ridge] draws it.
-double ridgeAt(double x, double width) =>
-    4 * homeHill * (x / width) * (1 - x / width);
 
 /// The scene's parts on a [sky], back to front (ADR 0327).
 ///
@@ -187,83 +179,6 @@ ui.Picture _record(ScenePart part, Brightness brightness) {
     canvas.drawPath(shape.path, paint);
   }
   return recorder.endRecording();
-}
-
-/// What the scene keeps clear of: the boxes of the [KeepClear]s over it.
-/// Notifies when one comes, goes or changes its size.
-class SceneClearance extends ChangeNotifier {
-  final _boxes = <RenderBox>{};
-
-  void _add(RenderBox box) {
-    _boxes.add(box);
-    notifyListeners();
-  }
-
-  void _remove(RenderBox box) {
-    _boxes.remove(box);
-    notifyListeners();
-  }
-
-  void _resized() => notifyListeners();
-
-  /// The boxes as they stand on [scene].
-  List<Rect> on(RenderBox scene) => [
-    for (final box in _boxes)
-      if (box.hasSize)
-        MatrixUtils.transformRect(
-          box.getTransformTo(scene),
-          Offset.zero & box.size,
-        ),
-  ];
-}
-
-/// Words or a control on the sky, which no cloud or tree of the scene given
-/// the same [clearance] is drawn under.
-class KeepClear extends SingleChildRenderObjectWidget {
-  const KeepClear({super.key, required this.clearance, required super.child});
-
-  final SceneClearance clearance;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      RenderKeepClear(clearance);
-
-  @override
-  void updateRenderObject(BuildContext context, RenderKeepClear renderObject) =>
-      renderObject.clearance = clearance;
-}
-
-/// The box of a [KeepClear], which its [SceneClearance] reads.
-class RenderKeepClear extends RenderProxyBox {
-  RenderKeepClear(this._clearance);
-
-  SceneClearance _clearance;
-  set clearance(SceneClearance value) {
-    if (value == _clearance) return;
-    if (attached) {
-      _clearance._remove(this);
-      value._add(this);
-    }
-    _clearance = value;
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _clearance._add(this);
-  }
-
-  @override
-  void detach() {
-    _clearance._remove(this);
-    super.detach();
-  }
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    _clearance._resized();
-  }
 }
 
 /// 홈's scene, filling the sky it is given: clouds, mountains and trees, and

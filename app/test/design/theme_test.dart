@@ -582,7 +582,7 @@ const _coverDrawings = 'lib/deck/src/cover_drawings.dart';
 const _iconDrawings = 'lib/design/app_icon_drawings.dart';
 
 /// 홈's scene, which `make brand` writes from `tools/brand/home-scene/`.
-const _sceneDrawings = 'lib/design/home_scene_drawings.dart';
+const _sceneDrawings = 'lib/home/src/home_scene_drawings.dart';
 
 /// 홈's grass, which `make brand` writes from `tools/brand/home-grass/`.
 const _grassDrawings = 'lib/design/home_grass_drawings.dart';

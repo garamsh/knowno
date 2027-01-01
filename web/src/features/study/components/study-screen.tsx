@@ -32,7 +32,6 @@ import { CardDetail } from "./card-detail";
 import { coachedHeight, currentHeight, previousHeight } from "./card-height";
 import { CurrentCard } from "./current-card";
 import { EndCard } from "./end-card";
-import { FinishView } from "./finish-view";
 import { GradedCard } from "./graded-card";
 import { Hint } from "./key-hint";
 import { HoldBack, LeaveConfirm } from "./leave-confirm";
@@ -60,13 +59,14 @@ function touchFirst(): boolean {
  * answer buttons under them where the page is used by a pointer. A click on the previous card
  * opens it whole; a touch swipe on it, Z or "마지막 응답 바꾸기" changes its answer. On a wide screen this session's answers are
  * listed beside, each a button that changes it. Today's goal met, a backlog cleared and no card
- * left each stop the session with a card in the current one's place (`EndCard`);
- * ending it shows the finished screen (`FinishView`). Cards the page was not sent come from
+ * left each stop the session with a card in the current one's place (`EndCard`). Cards the page was
+ * not sent come from
  * [nextCards] before the queue runs out. Every action
  * shows at once; its write runs behind it, and a write that fails is shown with a retry while
  * its answer stays. Each action has a keyboard shortcut, listed by "단축키", and a visible
- * control. The close and Esc end a session with an answer, and otherwise leave, as the finished
- * screen's "완료" does, for [back], where the session was opened from. The router keeps the screen while the user is elsewhere and
+ * control. The close, Esc and the end card's "오늘은 여기까지" and "완료" leave for [back], where the
+ * session was opened from; after an answer that page is loaded anew, so it shows the answers given
+ * (ADR 0378). The router keeps the screen while the user is elsewhere and
  * hands it the page's later [plan] on return: the session goes on, unless that plan outdates it or
  * it had no card left to ask.
  */
@@ -166,17 +166,7 @@ function Session({
   const router = useRouter();
   const [session] = useState(() => new StudySession(plan, Date.now, () => v7()));
   const [view, setView] = useState(() => session.view());
-  const [writes] = useState(
-    () =>
-      new WriteQueue(async (write) => {
-        const result = await saveAnswer(write);
-        if (result.saved && result.days) {
-          session.counted(result.days);
-          setView(session.view());
-        }
-        return result;
-      }),
-  );
+  const [writes] = useState(() => new WriteQueue(saveAnswer));
   /** Whether the page is used by touch, read once as the session starts. */
   const [touch] = useState(touchFirst);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -200,7 +190,7 @@ function Session({
    * this very address.
    */
   const leftAt = useRef<number | null>(null);
-  const over = view.kind === "complete" || view.kind === "allSeen" || view.kind === "empty";
+  const over = view.kind === "allSeen" || view.kind === "empty";
   useLayoutEffect(() => {
     readAt.current = latest.startedAt;
   }, [latest]);
@@ -272,12 +262,9 @@ function Session({
     session.goOn();
     setView(session.view());
   }
-  /** Ends a session with an answer, which shows what it studied; any other leaves. */
+  /** Leaves for [back]: loaded anew after an answer, which a page the router kept does not show. */
   function close(event: MouseEvent<HTMLAnchorElement>) {
-    if (view.kind !== "complete" && !opensElsewhere(event) && session.end()) {
-      event.preventDefault();
-      setView(session.view());
-    } else exit(event, back);
+    exit(event, back, session.answered ? "load" : "push");
   }
   function closeHelp() {
     setHelpOpen(false);
@@ -307,13 +294,6 @@ function Session({
       if (event.key === "Escape") {
         event.preventDefault();
         closeDetail();
-      }
-      return;
-    }
-    if (view.kind === "complete") {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        leave();
       }
       return;
     }
@@ -409,16 +389,6 @@ function Session({
       )}
     </>
   );
-  if (view.kind === "complete") {
-    return (
-      <>
-        <FinishView finish={view.finish} back={back} exit={exit} doneLink={closeLink}>
-          {failure}
-        </FinishView>
-        {leaveGuard}
-      </>
-    );
-  }
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-3 px-gutter pb-6">
       <StudyHeader
@@ -511,7 +481,7 @@ function Session({
                     goOn={goOn}
                     enough={(event) => {
                       if (!opensElsewhere(event)) leftAt.current = latest.startedAt;
-                      exit(event, "/");
+                      close(event);
                     }}
                     done={() => {
                       leave();

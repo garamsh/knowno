@@ -9,7 +9,7 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/home.dart';
-import 'package:knowno/design/home_scene.dart';
+import 'package:knowno/home/src/home_scene.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 
 import '../app_fonts.dart';
