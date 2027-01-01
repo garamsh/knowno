@@ -4,6 +4,7 @@ import { dailyGoalOf, dueCountsOf, leastGoalDays } from "./daily-goal";
 import { type ExamToday, examDayOf } from "./exam-today";
 import { newCards, studyDateOf } from "./queue";
 import type { Today } from "./read-today";
+import type { DayTime } from "./time-goal";
 
 /** Today's goal over every deck (ADR 0366), as app/lib/study/src/day_progress.dart counts it. */
 export type DayProgress = {
@@ -19,6 +20,8 @@ export type DayProgress = {
   met: boolean;
   /** The whole minutes the goal takes, null where too few answers tell them. */
   minutes: number | null;
+  /** The picked study time, where today is counted from it (ADR 0381), else null. */
+  time: DayTime | null;
 };
 
 /**
@@ -91,5 +94,6 @@ export function readDayProgress(
     head,
     met: stored?.met === true || (finished > 0 && (!reviewsDue || finished >= cards)),
     minutes,
+    time: null,
   };
 }

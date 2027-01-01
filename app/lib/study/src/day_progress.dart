@@ -13,13 +13,14 @@ import 'scheduler.dart' show Scheduler, latestModel;
 import 'study_goals.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
+import 'time_goal.dart';
 
 /// Today's goal over every deck (ADR 0366): how many cards it holds; how many
 /// distinct cards were answered today, past the goal too; how many reviews the
 /// day had due as it started, and those of them the goal holds; the reviews and
 /// new cards the goal still holds, which a session takes first; whether the day
-/// is met; and the whole minutes the goal takes, null where too few answers tell
-/// them.
+/// is met; the whole minutes the goal takes, null where too few answers tell
+/// them; and the picked study time, where today is counted from it (ADR 0381).
 typedef DayProgress = ({
   int goal,
   int finished,
@@ -28,6 +29,7 @@ typedef DayProgress = ({
   ({int reviews, int fresh}) head,
   bool met,
   int? minutes,
+  DayTime? time,
 });
 
 /// The [DayProgress] of the study day holding [now], from what is stored,
@@ -129,6 +131,7 @@ Future<DayProgress> readDayProgress(
         (stored?.met ?? false) ||
         finished > 0 && (!goal.reviewsDue || finished >= goal.cards),
     minutes: goal.minutes,
+    time: null,
   );
 }
 
