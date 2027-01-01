@@ -595,7 +595,7 @@ describe("the privacy policy", () => {
     // Control: it is the retention section's, which still says what is deleted.
     expect(
       within(screen.getByRole("region", { name: "보유 기간과 파기" })).getByText(
-        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 시험 모드 설정, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
+        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 시험 모드 설정, 하루 학습 시간, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
       ),
     ).toBe(way);
   });
@@ -641,6 +641,27 @@ describe("the privacy policy, on the records kept after the account is deleted",
     expect(screen.getByRole("region", { name: "이용자의 권리와 행사 방법" })).not.toHaveTextContent(
       "모든 데이터",
     );
+  });
+});
+
+describe("the privacy policy, on the daily study time", () => {
+  it("says the chosen time is stored, sets today's goal and is listed as a change", async () => {
+    await render(PrivacyPage, {});
+
+    const region = (name: string) => within(screen.getByRole("region", { name }));
+    expect(
+      region("수집하는 개인정보 항목과 수집 방법").getByText(
+        "하루 학습 시간: 하루 학습 시간을 고르면 그 시간입니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      region("개인정보의 이용 목적").getByText("고른 하루 학습 시간으로 오늘의 목표를 계산합니다."),
+    ).toBeInTheDocument();
+    expect(
+      region("시행일과 변경").getByText(
+        "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
+      ),
+    ).toBeInTheDocument();
   });
 });
 
@@ -697,6 +718,7 @@ describe.each([
       "Google Play에서 산 플러스의 환불을 처리할 때 주문 번호와 구매자 이메일을 확인할 수 있다는 것을 더했습니다.",
       "앱 스토어가 판매자로서 결제와 환불을 처리한다고 적었던 것을, 결제가 앱 스토어를 통해 처리된다고 바로잡았습니다.",
       "시험 모드를 켜면 시험 날짜와 고른 노트를 저장하고, 하루에 공부할 양을 계산하는 데 쓴다는 것을 더했습니다.",
+      "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
       "관리자 계정으로 한 일의 기록은 그 계정을 삭제해도 보관한다는 것을 더했습니다.",
       "글 전체의 말투를 격식 있는 말투로 바꿨습니다. 말투만 바꾼 곳은 뜻이 같습니다.",
     ],
