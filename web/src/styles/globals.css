@@ -860,7 +860,7 @@
 
 /* Today met as a session finishes (ADR 0351), as the phone draws it: its circle fills for 500 ms,
    its check comes over it for 200 ms with the new count, the grass grows from the day before's for
-   800 ms, and then the lines under them show. 홈 plays it too, after --met-lead (ADR 0375). Under
+   800 ms, and then the lines under them show. 홈 plays it too, after --met-lead (ADR 0380). Under
    reduce motion all are as they end. */
 .met-count-before {
   opacity: 0;

@@ -79,7 +79,7 @@ const never = () => () => {};
 
 /**
  * The first time 홈 is seen with today's goal met, today's circle fills from where 홈 last showed
- * it, its check comes with the new count and the grass grows by the day (ADR 0375); once a study
+ * it, its check comes with the new count and the grass grows by the day (ADR 0380); once a study
  * day for [owner], in this browser. It waits while the tab is hidden, and under reduce motion
  * everything is drawn as it ends. [today] is the week's last day, [end] when it ends and [grew]
  * whether it added a day to the grass. What it moves is drawn by [GoalScene], [GoalGrass] and

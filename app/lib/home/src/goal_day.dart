@@ -45,7 +45,7 @@ final class GoalDayMoving {
 
 /// The first time 홈 is seen with today's goal met, today's circle fills from
 /// where 홈 last showed it, its check comes with the new count and the grass
-/// grows by the day (ADR 0375); once a study day for an account, on this
+/// grows by the day (ADR 0380); once a study day for an account, on this
 /// device. It waits while another tab is selected or a screen is over 홈, and
 /// under reduce motion everything is drawn as it ends. [overview] is null
 /// where 홈 shows no streak.
