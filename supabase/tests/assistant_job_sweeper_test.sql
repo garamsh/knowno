@@ -127,6 +127,9 @@ select results_eq($$select position, outcome, input_tokens, output_tokens
     (3, 'time_limit', 4784, 0)$$,
   'the steps begun 200 s ago are closed as time_limit with the estimate, the one begun 60 s ago is left');
 select is(private.assistant_photo_estimate_tokens(), 4784, 'the estimate is the documented maximum');
+-- Today's count starts at Seoul's midnight, which may lie between 200 s ago and now.
+update private.assistant_job_steps set created_at = now()
+  where job_id = 'f0000000-0000-4000-8000-000000000002';
 select is(private.assistant_tokens_today('00000000-0000-4000-8000-00000000000c'), 9568::bigint,
   'two closed steps are charged, and the fresh one nothing');
 select results_eq($$select position, status from private.assistant_job_photos

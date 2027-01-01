@@ -268,6 +268,8 @@ select is(pg_temp.answered('c', false), '', 'and nothing is offered');
 
 update private.reread_terms as t set month_limit = s.month_limit from seeded as s
   where t.plan = 'free' and s.plan = t.plan;
+-- The reads above were dated 151 s ago, which may be last month's.
+update private.rereads set created_at = now() where user_id = pg_temp.id_of('b');
 select results_eq($$select verdict, reread_limit, period from pg_temp.start('b', 'hours23')$$,
   $$values ('reread_limit', 1, 'month')$$,
   'Free as it starts reads one photo a month again, and a second is refused');
