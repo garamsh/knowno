@@ -82,16 +82,21 @@ class _MomentCardState extends State<MomentCard>
       _ => StudyStyle.momentMascot,
     };
     final goOn = widget.onGoOn;
-    // A title on two lines, on a small screen: at a scale of its own, which the
-    // text size does not raise, with room kept around it and its line.
-    final tight = small && widget.title.contains('\n');
-    final titleScaler = tight
+    // On a small screen the mascot's card keeps room around its words where
+    // its title is written on two lines, or the text is large. The text size
+    // does not raise the title there, which is drawn to the card's width: so
+    // the height the card asks for is the one its title takes.
+    final twoLines = widget.title.contains('\n');
+    final tight = small && widget.mascot && (twoLines || large);
+    final titleScaler = !tight
+        ? null
+        : twoLines
         ? TextScaler.linear(
             large
                 ? StudyStyle.momentTwoLineScaleLarge
                 : StudyStyle.momentTwoLineScale,
           )
-        : null;
+        : TextScaler.noScaling;
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -109,7 +114,7 @@ class _MomentCardState extends State<MomentCard>
                 child: SingleChildScrollView(
                   padding: tight
                       ? const EdgeInsets.symmetric(
-                          vertical: StudyStyle.momentTwoLineRoom,
+                          vertical: StudyStyle.momentTightRoom,
                         )
                       : null,
                   child: Column(

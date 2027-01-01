@@ -3335,6 +3335,54 @@ void main() {
       );
     }
 
+    testWidgets(
+      'on a 320 by 568 phone at twice the text size the goal\'s card keeps a '
+      'line of the card above in sight, and shows that going on is there',
+      (tester) async {
+        final study = await _open(
+          tester,
+          ['a'],
+          size: const Size(320, 568),
+          textScale: 2,
+          locale: const Locale('ko'),
+        );
+        await study.know();
+        await study.settle();
+        await _act(tester, find.byType(PreviousCardView), '모른다로 바꾸기');
+        await study.settle();
+
+        final above = tester.getRect(find.byType(PreviousCardView));
+        final word = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(PreviousCardView),
+                matching: shownTextContaining('a'),
+              )
+              .first,
+        );
+        expect(word.top, greaterThanOrEqualTo(above.top));
+        expect(word.bottom, lessThanOrEqualTo(above.bottom));
+        final card = tester.getRect(
+          find.descendant(
+            of: find.byType(MomentCard),
+            matching: find.byType(SlideTransition),
+          ),
+        );
+        expect(
+          tester.getRect(shownText('오늘 목표 달성!')).top - card.top,
+          greaterThanOrEqualTo(20),
+        );
+        final goOn = widgetWithShownText(AppButton, '이어서 학습하기');
+        expect(tester.getRect(goOn).top, lessThan(568));
+        await tester.ensureVisible(goOn);
+        await tester.pump();
+        await tester.tap(goOn);
+        await study.settle();
+        expect(find.byType(CurrentCard), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     for (final height in [640.0, 711.0]) {
       testWidgets(
         'on a 320 by $height phone at twice the text size the goal\'s card and '
