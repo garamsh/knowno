@@ -82,7 +82,7 @@ describe("the study time sheet", () => {
     expect(button("2시간")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("약 600장")).toBeInTheDocument();
     await press(button("늘리기"));
-    expect(screen.getByText("가진 카드 700장 모두")).toBeInTheDocument();
+    expect(screen.getByText("오늘 볼 카드 700장 모두")).toBeInTheDocument();
     expect(props.save).not.toHaveBeenCalled();
 
     await press(button("저장"));
@@ -195,7 +195,7 @@ describe("the study time sheet", () => {
       await Promise.resolve();
     });
     expect(screen.getByText("시험까지 30일")).toBeInTheDocument();
-    expect(screen.getByText("하루 약 44장")).toBeInTheDocument();
+    expect(screen.getByText("하루 평균 약 44장")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "저장" })).toBeNull();
     expect(screen.queryByRole("button", { name: /직접 쓰기$/ })).toBeNull();
 
@@ -212,5 +212,22 @@ describe("the study time sheet", () => {
     await press(button("시간으로 맞추기"));
     await press(button("끄기"));
     expect(exam.end).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["on the exam's day", "2027-01-01", false, "약 44장"],
+    ["short of time", "2027-01-31", true, "하루 44장씩"],
+  ])("says no average %s", async (_, date, shortOfTime, line) => {
+    const plan = { daysLeft: 30, perDay: 44, minutes: 9, covers: 80, total: 96, perDayForAll: 60 };
+    open({
+      exam: setupOf({
+        exam: { date, deckIds: [deck] },
+        preview: vi.fn(() => Promise.resolve({ plan: { ...plan, shortOfTime } })),
+      }),
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 });

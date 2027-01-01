@@ -127,7 +127,7 @@ void main() {
       '저장 saves', (tester) async {
     final handle = tester.ensureSemantics();
     final calls = await _open(tester);
-    expect(find.text(_ko.studyTimeCards(50)), findsOneWidget);
+    expect(shownText(_ko.studyTimeCards(50)), findsOneWidget);
     expect(
       tester.getSemantics(_step(_ko.studyTimeLess)),
       matchesSemantics(
@@ -139,7 +139,7 @@ void main() {
 
     await _tap(tester, _step(_ko.studyTimeMore));
     expect(_figure(15), findsOneWidget);
-    expect(find.text(_ko.studyTimeCards(75)), findsOneWidget);
+    expect(shownText(_ko.studyTimeCards(75)), findsOneWidget);
     expect(calls.saved, isEmpty);
 
     final held = await tester.startGesture(
@@ -165,9 +165,9 @@ void main() {
   ) async {
     final calls = await _open(tester);
     await _tap(tester, find.text('1시간'));
-    expect(find.text(_ko.studyTimeCards(300)), findsOneWidget);
+    expect(shownText(_ko.studyTimeCards(300)), findsOneWidget);
     await _tap(tester, find.text('2시간'));
-    expect(find.text(_ko.studyTimeCards(600)), findsOneWidget);
+    expect(shownText(_ko.studyTimeCards(600)), findsOneWidget);
     await _tap(
       tester,
       find.byTooltip(
@@ -187,7 +187,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '1');
     await tester.enterText(find.byType(TextField).last, '27');
     await tester.pumpAndSettle();
-    expect(find.text(_ko.studyTimeCards(425)), findsOneWidget);
+    expect(shownText(_ko.studyTimeCards(425)), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
@@ -196,7 +196,7 @@ void main() {
     await _tap(tester, _figure(85));
     await tester.enterText(find.byType(TextField).first, '99');
     await tester.pumpAndSettle();
-    expect(find.text(_ko.studyTimeAllCards(704)), findsOneWidget);
+    expect(shownText(_ko.studyTimeAllCards(704)), findsOneWidget);
     // Saved with the fields still open.
     await _tap(tester, _button(_ko.save));
     expect(calls.saved, [1440]);
@@ -225,7 +225,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text(_ko.studyTimeCards(150)), findsOneWidget);
+    expect(shownText(_ko.studyTimeCards(150)), findsOneWidget);
     calls.failing = false;
     await _tap(tester, _button(_ko.save));
     expect(calls.saved, [30]);
@@ -241,9 +241,12 @@ void main() {
 
   testWidgets('while an exam sets the day it shows instead, and a time takes '
       'its place only after asking', (tester) async {
-    final calls = await _open(tester, exam: (daysLeft: 30, cards: 44));
+    final calls = await _open(
+      tester,
+      exam: (daysLeft: 30, cards: 44, short: false),
+    );
     expect(shownText(_ko.examDaysLeft(30)), findsOneWidget);
-    expect(find.text(_ko.studyTimeExamCards(44)), findsOneWidget);
+    expect(shownText(_ko.studyTimeExamCards(44)), findsOneWidget);
     expect(_button(_ko.save), findsNothing);
 
     await _tap(tester, shownText(_ko.studyTimeByTime));
@@ -267,6 +270,17 @@ void main() {
     // Back on the time, which can now be saved.
     expect(_button(_ko.save), findsOneWidget);
   });
+
+  for (final (exam, line) in [
+    ((daysLeft: 30, cards: 80, short: true), _ko.studyTimeExamShortCards(80)),
+    ((daysLeft: 0, cards: 12, short: false), _ko.studyTimeExamDayCards(12)),
+  ]) {
+    testWidgets('short of time or on the exam\'s day the cards are no average: '
+        '$line', (tester) async {
+      await _open(tester, exam: exam);
+      expect(shownText(line), findsOneWidget);
+    });
+  }
 
   testWidgets('the keyboard reaches + and presses it', (tester) async {
     final handle = tester.ensureSemantics();

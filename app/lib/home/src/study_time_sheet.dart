@@ -31,8 +31,9 @@ const _holdEvery = Duration(milliseconds: 130);
 /// the cards there are.
 typedef StudyTimePreview = ({int cards, bool all});
 
-/// The exam that sets the day: the study days until it and its cards a day.
-typedef StudyTimeExam = ({int daysLeft, int cards});
+/// The exam that sets the day: the study days until it, its cards a day, and
+/// whether time is short for every card, which makes them the most suggested.
+typedef StudyTimeExam = ({int daysLeft, int cards, bool short});
 
 /// What the sheet asks of the screen that opened it as it closes.
 enum StudyTimeNext { exam }
@@ -638,6 +639,16 @@ class _Holds extends StatelessWidget {
   final Future<StudyTimePreview> preview;
   final bool startedToday;
 
+  Widget _count(String line, AppColors colors) => Text(
+    keepWords(line),
+    semanticsLabel: line,
+    textAlign: TextAlign.center,
+    style: AppType.back.copyWith(
+      color: colors.ink,
+      fontWeight: FontWeight.w800,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -655,18 +666,14 @@ class _Holds extends StatelessWidget {
             ),
             (final holds, _) => Semantics(
               liveRegion: true,
-              child: Text(
+              child: _count(
                 // The line keeps its place while the first count is read.
                 switch (holds) {
                   null => ' ',
                   (:final cards, all: true) => l10n.studyTimeAllCards(cards),
                   (:final cards, all: false) => l10n.studyTimeCards(cards),
                 },
-                textAlign: TextAlign.center,
-                style: AppType.back.copyWith(
-                  color: colors.ink,
-                  fontWeight: FontWeight.w800,
-                ),
+                colors,
               ),
             ),
           },
@@ -696,6 +703,12 @@ class _ExamCard extends StatelessWidget {
     final left = exam.daysLeft > 0
         ? l10n.examDaysLeft(exam.daysLeft)
         : l10n.examToday;
+    // The exam's day has no days to average over.
+    final cards = exam.daysLeft == 0
+        ? l10n.studyTimeExamDayCards(exam.cards)
+        : exam.short
+        ? l10n.studyTimeExamShortCards(exam.cards)
+        : l10n.studyTimeExamCards(exam.cards);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -716,7 +729,8 @@ class _ExamCard extends StatelessWidget {
               style: AppType.title.copyWith(color: colors.ink),
             ),
             Text(
-              l10n.studyTimeExamCards(exam.cards),
+              keepWords(cards),
+              semanticsLabel: cards,
               textAlign: TextAlign.center,
               style: AppType.body.copyWith(color: colors.muted),
             ),

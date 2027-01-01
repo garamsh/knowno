@@ -9,6 +9,7 @@ import { unreachableMessage } from "@/design/read-failure";
 import { Sheet } from "@/design/sheet";
 
 import { daysUntil, examCountdown } from "../exam-days";
+import type { ExamPlan } from "../exam-goal";
 import { studyMinutesWords } from "../study-minutes";
 import type { TimePreview } from "../time-goal";
 import { ExamOpen } from "./exam-entry";
@@ -56,7 +57,9 @@ export function StudyTimeSheet({
   const through = preview?.(shown);
   const count =
     through &&
-    (through.all ? `가진 카드 ${String(through.cards)}장 모두` : `약 ${String(through.cards)}장`);
+    (through.all
+      ? `오늘 볼 카드 ${String(through.cards)}장 모두`
+      : `약 ${String(through.cards)}장`);
 
   const write = (run: () => Promise<Written>, done: () => void) => {
     setProblem("");
@@ -186,13 +189,13 @@ function Row({ onClick, children }: { onClick: () => void; children: ReactNode }
 /** How far off the exam is, and about how many cards a day it asks for, once told. */
 function ExamSummary({ setup }: { setup: ExamSetup }) {
   const { exam, today, preview } = setup;
-  const [perDay, setPerDay] = useState<number | null>(null);
+  const [plan, setPlan] = useState<ExamPlan | null>(null);
   useEffect(() => {
     if (!exam) return;
     let stale = false;
     preview(exam.date, exam.deckIds).then(
       (result) => {
-        if (!stale && "plan" in result) setPerDay(result.plan.perDay);
+        if (!stale && "plan" in result) setPlan(result.plan);
       },
       () => undefined,
     );
@@ -201,14 +204,18 @@ function ExamSummary({ setup }: { setup: ExamSetup }) {
     };
   }, [exam, preview]);
   if (!exam) return null;
+  const daysLeft = daysUntil(today, exam.date);
   return (
     <div className="rounded-row bg-surface px-4 py-7 text-center break-keep">
-      <p className="font-display text-title text-ink">
-        {examCountdown(daysUntil(today, exam.date))}
-      </p>
-      <p className="min-h-6 text-body text-muted">
-        {perDay !== null && `하루 약 ${String(perDay)}장`}
-      </p>
+      <p className="font-display text-title text-ink">{examCountdown(daysLeft)}</p>
+      <p className="min-h-6 text-body text-muted">{plan && cardsADay(plan, daysLeft)}</p>
     </div>
   );
+}
+
+/** The exam card's second line. The exam's day has no days to average over. */
+function cardsADay({ perDay, shortOfTime }: ExamPlan, daysLeft: number): string {
+  if (daysLeft <= 0) return `약 ${String(perDay)}장`;
+  if (shortOfTime) return `하루 ${String(perDay)}장씩`;
+  return `하루 평균 약 ${String(perDay)}장`;
 }

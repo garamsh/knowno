@@ -200,7 +200,7 @@ void main() {
     expect(await picked(tester), 30);
     await _tap(tester, find.text('open'));
     expect(
-      find.text(_ko.studyTimeCards(timePreviewOf(30, _basis).cards)),
+      shownText(_ko.studyTimeCards(timePreviewOf(30, _basis).cards)),
       findsOneWidget,
     );
   });
