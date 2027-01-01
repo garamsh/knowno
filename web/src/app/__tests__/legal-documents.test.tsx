@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
 
 import { cleanup, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -6,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import { render } from "@/testing/render";
 import { typeSizesOf } from "@/testing/type-sizes";
 
+import DecemberPrivacyPage from "../(legal)/privacy/2026-12-22/page";
 import PublishedPrivacyPage from "../(legal)/privacy/2027-01-04/page";
 import PrivacyPage from "../(legal)/privacy/page";
+import NovemberTermsPage from "../(legal)/terms/2026-11-30/page";
 import PublishedTermsPage from "../(legal)/terms/2027-01-04/page";
 import TermsPage from "../(legal)/terms/page";
 
@@ -591,7 +595,7 @@ describe("the privacy policy", () => {
     // Control: it is the retention section's, which still says what is deleted.
     expect(
       within(screen.getByRole("region", { name: "보유 기간과 파기" })).getByText(
-        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 시험 모드 설정, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
+        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 시험 모드 설정, 하루 학습 시간, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
       ),
     ).toBe(way);
   });
@@ -637,6 +641,27 @@ describe("the privacy policy, on the records kept after the account is deleted",
     expect(screen.getByRole("region", { name: "이용자의 권리와 행사 방법" })).not.toHaveTextContent(
       "모든 데이터",
     );
+  });
+});
+
+describe("the privacy policy, on the daily study time", () => {
+  it("says the chosen time is stored, sets today's goal and is listed as a change", async () => {
+    await render(PrivacyPage, {});
+
+    const region = (name: string) => within(screen.getByRole("region", { name }));
+    expect(
+      region("수집하는 개인정보 항목과 수집 방법").getByText(
+        "하루 학습 시간: 하루 학습 시간을 고르면 그 시간입니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      region("개인정보의 이용 목적").getByText("고른 하루 학습 시간으로 오늘의 목표를 계산합니다."),
+    ).toBeInTheDocument();
+    expect(
+      region("시행일과 변경").getByText(
+        "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
+      ),
+    ).toBeInTheDocument();
   });
 });
 
@@ -693,6 +718,7 @@ describe.each([
       "Google Play에서 산 플러스의 환불을 처리할 때 주문 번호와 구매자 이메일을 확인할 수 있다는 것을 더했습니다.",
       "앱 스토어가 판매자로서 결제와 환불을 처리한다고 적었던 것을, 결제가 앱 스토어를 통해 처리된다고 바로잡았습니다.",
       "시험 모드를 켜면 시험 날짜와 고른 노트를 저장하고, 하루에 공부할 양을 계산하는 데 쓴다는 것을 더했습니다.",
+      "하루 학습 시간을 고르면 그 시간을 저장하고, 오늘의 목표를 계산하는 데 쓴다는 것을 더했습니다.",
       "관리자 계정으로 한 일의 기록은 그 계정을 삭제해도 보관한다는 것을 더했습니다.",
       "글 전체의 말투를 격식 있는 말투로 바꿨습니다. 말투만 바꾼 곳은 뜻이 같습니다.",
     ],
@@ -721,5 +747,85 @@ describe.each([
 
     const text = screen.getByRole("main").textContent.replace(/\s+/g, " ");
     expect(createHash("sha256").update(text).digest("hex")).toBe(digest);
+  });
+});
+
+describe.each([
+  {
+    name: "the privacy policy",
+    current: PrivacyPage,
+    published: PublishedPrivacyPage,
+    past: DecemberPrivacyPage,
+    path: "/privacy",
+    date: "2026-12-22",
+    words: "2026년 12월 22일부터 시행한 글",
+    period: "이전 글입니다. 2026년 12월 22일부터 2027년 1월 3일까지 적용됩니다.",
+    digest: "903b6a11ee9519a0afbfa07a99fbe0aee1145ffb9156104e52f5289571f6e255",
+  },
+  {
+    name: "the terms of service",
+    current: TermsPage,
+    published: PublishedTermsPage,
+    past: NovemberTermsPage,
+    path: "/terms",
+    date: "2026-11-30",
+    words: "2026년 11월 30일부터 시행한 글",
+    period: "이전 글입니다. 2026년 11월 30일부터 2027년 1월 3일까지 적용됩니다.",
+    digest: "20f9db0a2cadd814ac2fd5c4f2234e24ea07a488ae44509f1e287719f0dff70b",
+  },
+])("$name, on the text before 2027-01-04", (document) => {
+  const { current, published, past, path: latest, date, words, period, digest } = document;
+
+  it("is linked from the words that name it, on the latest text and on that of 2027-01-04", async () => {
+    for (const page of [current, published]) {
+      await render(page, {});
+
+      expect(screen.getByRole("link", { name: words })).toHaveAttribute(
+        "href",
+        `${latest}/${date}`,
+      );
+      expect(screen.getByRole("main").textContent.replace(/\s+/g, " ")).toMatch(
+        new RegExp(`(전에는|전까지는) ${words}`),
+      );
+      cleanup();
+    }
+  });
+
+  it("says first when it applied, links the latest text, and is kept word for word", async () => {
+    await render(past, {});
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveTextContent(period);
+    expect(screen.getByRole("link", { name: "최신 글 보기" })).toHaveAttribute("href", latest);
+    const text = main.textContent.replace(/\s+/g, " ");
+    expect(createHash("sha256").update(text).digest("hex")).toBe(digest);
+  });
+});
+
+describe("the legal documents, on the earlier texts they name", () => {
+  it.each([
+    { path: "privacy", pages: [PrivacyPage, PublishedPrivacyPage, DecemberPrivacyPage] },
+    { path: "terms", pages: [TermsPage, PublishedTermsPage, NovemberTermsPage] },
+  ])("keep a page at /$path/<date> for every past effective date", async ({ path: doc, pages }) => {
+    const named = new Set<string>();
+    for (const page of pages) {
+      await render(page, {});
+      const text = screen.getByRole("main").textContent;
+      for (const [, year, month, day] of text.matchAll(
+        /(\d{4})년 (\d{1,2})월 (\d{1,2})일부터 시행(?:한|하는) 글/g,
+      )) {
+        named.add(
+          `${year ?? ""}-${(month ?? "").padStart(2, "0")}-${(day ?? "").padStart(2, "0")}`,
+        );
+      }
+      cleanup();
+    }
+
+    // Control: the pattern finds the dates the documents name.
+    expect(named.size).toBeGreaterThan(1);
+    for (const date of named) {
+      const page = path.join(import.meta.dirname, "..", "(legal)", doc, date, "page.tsx");
+      expect(existsSync(page), `${doc}/${date}`).toBe(true);
+    }
   });
 });
