@@ -31,6 +31,7 @@ export function MonthGrid({
   forward,
   turn,
   date,
+  chevrons = false,
 }: {
   month: number;
   weekStart: 0 | 1;
@@ -39,6 +40,8 @@ export function MonthGrid({
   forward: boolean;
   turn: (by: 1 | -1) => void;
   date: (date: number) => ReactNode;
+  /** Whether the turning buttons are drawn as ‹ and › in place of arrows. */
+  chevrons?: boolean;
 }) {
   const next = monthStart(month, 1);
   const dates = Array.from({ length: (next - month) / day }, (_, index) => month + index * day);
@@ -55,7 +58,11 @@ export function MonthGrid({
           }}
           className={turnClass}
         >
-          <AppIcon name="left" />
+          {chevrons ? (
+            <AppIcon name="chevron-down" className="size-5 rotate-90" />
+          ) : (
+            <AppIcon name="left" />
+          )}
         </button>
         <p aria-live="polite" className="text-body-strong text-ink">
           {format(month, { year: "numeric", month: "long" })}
@@ -69,7 +76,11 @@ export function MonthGrid({
           }}
           className={turnClass}
         >
-          <AppIcon name="right" />
+          {chevrons ? (
+            <AppIcon name="chevron-right" className="size-5" />
+          ) : (
+            <AppIcon name="right" />
+          )}
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1">

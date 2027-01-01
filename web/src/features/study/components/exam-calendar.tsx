@@ -29,6 +29,7 @@ export function ExamCalendar({
       <MonthGrid
         month={month}
         weekStart={0}
+        chevrons
         back={month > monthStart(today)}
         forward={month < monthStart(last)}
         turn={(by) => {

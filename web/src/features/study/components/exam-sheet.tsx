@@ -209,7 +209,7 @@ function Estimate({ plan }: { plan: ExamPlan }) {
         <p className="font-display text-headline text-ink">
           하루 평균 약 {plan.perDay}장, 약 {plan.minutes}분
         </p>
-        <p className="text-secondary text-muted">시험 날 기억나도록 나눴어요</p>
+        <p className="text-body text-muted">시험 날 기억나도록 나눴어요</p>
       </>
     );
   }
