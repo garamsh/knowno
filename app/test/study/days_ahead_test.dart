@@ -99,6 +99,7 @@ void main() {
         model: spec['model'] == 'fsrs6' ? Model.fsrs6 : Model.fsrs7,
         now: now,
         offsetAt: _zoneOf(spec),
+        studyMinutes: spec['studyMinutes'] as int?,
         exam: exam == null
             ? null
             : (

@@ -7,6 +7,7 @@ import type { ExamToday } from "./exam-today";
 import { examGoalOf } from "./exam-goal";
 import { studyDayEnd, studyDayStart } from "./queue";
 import { habitsOf, paceOf, type StudyDayTotal } from "./study-time";
+import { timeDayOf } from "./time-goal";
 import type { Model } from "./waiting-cards";
 
 // The cards of the days ahead, as app/lib/study/src/days_ahead.dart counts them on the phone; both
@@ -44,6 +45,8 @@ const newId = (order: number) => `new ${String(order).padStart(6, "0")}` as Card
  * today, oldest first. The engine must be loaded. A card the engine refuses is thrown, as one it
  * computed the memory of is not.
  *
+ * With [studyMinutes], each day is the one that time makes (`timeDayOf`, ADR 0381).
+ *
  * While [exam] is on, today and each day before the exam's take the exam's goal over the cards of
  * its notes alone (`examGoalOf`), and the exam's day their due ones (ADR 0376).
  */
@@ -57,6 +60,7 @@ export function daysAhead({
   model,
   now,
   timeZone,
+  studyMinutes = null,
   exam,
 }: {
   cards: readonly AheadCard[];
@@ -68,6 +72,8 @@ export function daysAhead({
   model: Model;
   now: number;
   timeZone: string;
+  /** The picked time the days are counted from, or null where the time counts none. */
+  studyMinutes?: number | null;
   exam?: {
     on: ExamToday;
     /** The live reviewed cards of the exam's notes, and how many of theirs are not started. */
@@ -78,7 +84,8 @@ export function daysAhead({
   };
 }): number[] {
   const misses = habitsOf(days).reviewMisses;
-  const { reviewMs, firstMs } = paceOf(days, model);
+  const pace = paceOf(days, model);
+  const { reviewMs, firstMs } = pace;
   const usual = usualCards(days);
   let current = [...cards];
   let studied = 0;
@@ -100,7 +107,9 @@ export function daysAhead({
   ) => {
     const states = Object.fromEntries(current.map((card) => [card.id, card]));
     const due = dueCountsOf(states, { start, timeZone, answered, before: earlier });
-    return dayShares(due, usual, news);
+    return studyMinutes === null
+      ? dayShares(due, usual, news)
+      : timeDayOf(studyMinutes, { due, unstarted: news, pace });
   };
 
   /**

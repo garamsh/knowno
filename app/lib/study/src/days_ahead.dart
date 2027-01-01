@@ -13,6 +13,8 @@ import 'scheduler.dart';
 import 'study_order.dart';
 import 'study_repository.dart';
 import 'study_time.dart';
+import 'study_time_read.dart';
+import 'time_goal.dart';
 
 /// How many days after today the count of the cards ahead covers.
 const upcomingDays = 7;
@@ -47,6 +49,9 @@ CardId _newId(int order) => CardId('new ${'$order'.padLeft(6, '0')}');
 /// it, the user missing the share of reviews they have missed until now. No card
 /// is added.
 ///
+/// With [studyMinutes], each day is the one that picked time makes
+/// ([timeDayOf], ADR 0381).
+///
 /// While [exam] is on, today and each day before the exam's take the exam's goal
 /// over the cards of its notes alone ([examGoalOf]), and the exam's day their due
 /// ones (ADR 0376).
@@ -67,6 +72,7 @@ Future<List<int>> daysAhead(
   required Model model,
   required DateTime now,
   UtcOffsetAt offsetAt = localOffsetAt,
+  int? studyMinutes,
   ExamAhead? exam,
 }) async {
   final misses = habitsOf(days).reviewMisses;
@@ -102,7 +108,15 @@ Future<List<int>> daysAhead(
       before: earlier,
       offsetAt: offsetAt,
     );
-    return dayShares(due, usual: usual, unstarted: news);
+    if (studyMinutes == null) {
+      return dayShares(due, usual: usual, unstarted: news);
+    }
+    final day = timeDayOf(studyMinutes, (
+      due: due,
+      unstarted: news,
+      pace: pace,
+    ));
+    return (reviews: day.reviews, fresh: day.fresh);
   }
 
   /// Studies [cards] and [fresh] new cards at [at], for as long as they take at
@@ -297,6 +311,7 @@ Future<List<int>> readDaysAhead(
     model: latestModel(await repository.scheduleModels()),
     now: now,
     offsetAt: offsetAt,
+    studyMinutes: (await readStudyTime(repository, now, offsetAt))?.chosen,
     exam: exam,
   );
 }

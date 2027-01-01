@@ -25,7 +25,8 @@ type Table =
   | "schedule_models"
   | "media"
   | "profiles"
-  | "study_goals";
+  | "study_goals"
+  | "study_time_choices";
 
 const tables: readonly Table[] = [
   "decks",
@@ -37,6 +38,7 @@ const tables: readonly Table[] = [
   "media",
   "profiles",
   "study_goals",
+  "study_time_choices",
 ];
 
 /** The columns each table's primary key holds, as server.md lists them. */
@@ -50,6 +52,7 @@ const keys: Record<Table, readonly string[]> = {
   media: ["user_id", "id"],
   profiles: ["user_id"],
   study_goals: ["user_id", "day"],
+  study_time_choices: ["user_id"],
 };
 
 /** The columns a client may update in each table: every one but a review's, as server.md grants. */
@@ -63,6 +66,7 @@ const updatable: Record<Table, readonly string[] | null> = {
   media: [],
   profiles: ["display_name"],
   study_goals: [],
+  study_time_choices: [],
 };
 
 /**
@@ -110,6 +114,7 @@ const columns: Record<Table, readonly string[] | null> = {
   media: ["user_id", "id", "kind", "mime_type", "byte_size", "sha256", "created_at"],
   profiles: ["user_id", "display_name", "created_at"],
   study_goals: ["user_id", "day", "goal", "finished", "met", "updated_at", "revision"],
+  study_time_choices: ["user_id", "minutes", "updated_at", "revision"],
 };
 
 /** PostgREST's answer to a request naming a column [table] lacks, or null when it names none. */
@@ -164,7 +169,9 @@ function passes(row: Row, column: string, filter: string): boolean {
       return list.map((item) => item.replace(/^"|"$/g, "")).includes(String(value));
     }
     case "gt":
-      return typeof value === "number" && value > Number(operand);
+      return typeof value === "number"
+        ? value > Number(operand)
+        : typeof value === "string" && Date.parse(value) > Date.parse(operand);
     case "lt":
       return typeof value === "string" && Date.parse(value) < Date.parse(operand);
     case "lte":
@@ -317,9 +324,12 @@ export class FakePostgrest {
     media: [],
     profiles: [],
     study_goals: [],
+    study_time_choices: [],
   };
   /** Each user's study settings, by user id, as `public.study_settings` holds them. */
   readonly studySettings = new Map<string, { daily_minutes: number; updated_at: string }>();
+  /** What `exam_mode_open` answers: whether exam mode and the picked study time are open. */
+  examModeOpen = false;
   /** What `my_deck_screening` answers for a deck id: its refusal layer and findings, once it is refused. */
   readonly refusals = new Map<string, { refusal: string; findings: unknown[] }>();
   /** Every request answered, as `<method> <table>`. */
@@ -421,6 +431,10 @@ export class FakePostgrest {
           : HttpResponse.json({ code: "PGRST116", message: "no row" }, { status: 406 });
       }
       return HttpResponse.json(rows);
+    }),
+    http.post(`${supabaseUrl}/rest/v1/rpc/exam_mode_open`, () => {
+      this.requests.push("POST rpc/exam_mode_open");
+      return HttpResponse.json(this.examModeOpen);
     }),
     http.post(`${supabaseUrl}/rest/v1/rpc/my_deck_screening`, async ({ request }) => {
       const user = bearerUser(request.headers.get("authorization"));

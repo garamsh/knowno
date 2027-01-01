@@ -363,6 +363,12 @@ class StudyRepository {
     return row?.minutes;
   });
 
+  /// When the daily study time was picked, on any device; null while none was.
+  Future<DateTime?> studyTimeChosenAt() => _read(() async {
+    final row = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+    return row?.updatedAt;
+  });
+
   /// Stores [minutes] as the picked daily study time, picked [at], for sync to
   /// push. A failed write throws [StudyStorageFailure].
   Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
