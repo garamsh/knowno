@@ -11,6 +11,13 @@ The study functions the database serves: each user's study settings, each study 
 - The phone pulls the row whole on every sync run and pushes it through the function ([`sync.md`](sync.md)); the web reads it with `readToday` and saves it through the same function ([`web-study.md`](web-study.md)).
 - Migration `20261019230004_study_settings.sql` creates the table, its policy and the function, and changes no row.
 
+### Exam
+
+- `public.exams` holds one row a user: `user_id`, the key, deleted with its account; `exam_date`, null where exam mode is off; `deck_ids`, empty then and otherwise 1 to 200 notes; `updated_at`; and a server-set `revision` ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)).
+- Row-level security lets a user select its own row alone. `public.save_exam(exam_date, deck_ids, updated_at)`, `security definer`, executable by `authenticated` and not `anon`, is its only write: the later edit wins, and it refuses a suspended account, a closed mode, another's note, a date outside its bounds and, turning it on, a Free plan.
+- `public.exam_mode_open()` answers whether the mode is open to the caller; `private.exam_mode_early` names the accounts it opens to early.
+- Migration `20261227200000_exams.sql` creates them and changes no row.
+
 ### Study goals
 
 - `public.study_goals` holds what each study day asked of a user: `user_id` and `day`, the key, the day's date where the user was, from 04:00 to 04:00; `goal`, how many cards the day asked for; `finished`, how many of them were finished, from 0 to `goal`; `met`, whether the day was met at any time in it; `updated_at`; and a server-set `revision`, indexed after `user_id`, the pull cursor ([ADR 0331](adr/0331-keep-each-study-day-s-goal-and-what-was-finished-of-it-so-a-streak-counts-the-days-a-goal-was-met.md)). A day whose `goal` is 0 and that is not `met` held no card. A row has no tombstone; it deletes with its user.

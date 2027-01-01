@@ -202,6 +202,7 @@ Widget composeApp(
         database.reviews,
         database.cardMemories,
         database.studySettings,
+        database.exams,
         database.mediaUploads,
         database.mediaDeletions,
       ]),

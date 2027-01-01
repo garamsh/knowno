@@ -22,3 +22,5 @@ export type { CardsPage } from "./session";
 export { studyDecks, studyHref, studyReturn } from "./study-address";
 export { parseTimeZone, timeZoneCookie, timeZoneScript } from "./time-zone";
 export { currentHeight, previousHeight } from "./components/card-height";
+export { type Exam, readExam, readExamOpen } from "./read-exam";
+export type { ExamPlan } from "./exam-goal";

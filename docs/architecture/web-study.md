@@ -45,6 +45,12 @@ The web's `study` feature: 홈, the study page and its session, the 분석 page,
 - Each queue constant in `queue.ts` equals `app/lib/study/src/queue.dart`'s of the same name, and `studyDayStartHour` equals the hour `public.study_day_start_hour()` returns in the latest migration defining it ([`server-study.md`](server-study.md)).
 - `web/src/features/study/stats.ts` and `study-time.ts` give the figures of the phone's `app/test/study/stats_test.dart` and `study_time_test.dart` on the same fixed histories, but for the mastered gain, which the web counts from four weeks back and the phone, since [ADR 0120](adr/0120-state-today-s-progress-once-put-every-study-button-in-its-card-name-the-record-plainly-and-draw-photo-import-s-bar-checks-and-moves-as-the-other-screens-do.md), from the chart's first week, until a web follow-up.
 
+### Exam
+
+- `readExam` and `readExamOpen` read the exam that is on and whether the mode is open; `saveExam`, `endExam` and `previewExam` are the feature's actions ([ADR 0372](adr/0372-keep-one-exam-a-user-and-count-its-days-from-the-cards-of-the-chosen-notes-alike-on-both-clients.md)). The plan comes from `account`'s `readMyPlan`.
+- `exam-goal.ts` and `exam-cards.ts` count as the phone does ([`study.md`](study.md)).
+- No page reads them yet.
+
 ### Study screen
 
 - The study screen ports the phone's session ([`study.md`](study.md)) in its v3 look ([ADR 0035](adr/0035-show-the-previous-and-current-study-card-reach-earlier-cards-three-at-a-time-re-decide-the-centred-card-and-grade-each-card-by-its-colour-and-a-chip.md), [ADR 0042](adr/0042-show-only-the-previous-and-the-current-study-card-at-one-size-re-decide-the-previous-card-by-a-swipe-and-open-it-on-a-tap.md)), in one column of cards up to 720 px wide:

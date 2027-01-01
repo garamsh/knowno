@@ -392,6 +392,85 @@ class StudyRepository {
 
   static const _answerPage = 1000;
 
+  /// An event after each write to what [exam] reads.
+  Stream<void> get examChanges => _db.tableUpdates(
+    TableUpdateQuery.onAllTables([_db.exams, _db.examAccess, _db.decks]),
+  );
+
+  /// The stored exam, null while none was ever saved, and what this device
+  /// knows of the account's access to exam mode.
+  Future<({ExamRow? row, bool openEarly, bool plus})> exam() => _read(() async {
+    final row = await _db.select(_db.exams).getSingleOrNull();
+    final access = await _db.select(_db.examAccess).getSingleOrNull();
+    return (
+      row: row,
+      openEarly: access?.openEarly ?? false,
+      plus: access?.plus ?? false,
+    );
+  });
+
+  /// Those of the notes [decks] that are not deleted.
+  Future<Set<DeckId>> liveDecks(Set<DeckId> decks) => _read(() async {
+    final query = _db.select(_db.decks)
+      ..where(
+        (row) =>
+            row.id.isIn([for (final deck in decks) deck.value]) &
+            row.deletedAt.isNull(),
+      );
+    return {for (final row in await query.get()) DeckId(row.id)};
+  });
+
+  /// The live cards of the notes [decks].
+  Future<List<CardId>> liveCards(Set<DeckId> decks) => _read(() async {
+    final query = _db.select(_db.cards)
+      ..where(
+        (row) =>
+            row.deckId.isIn([for (final deck in decks) deck.value]) &
+            row.deletedAt.isNull(),
+      );
+    return [for (final row in await query.get()) CardId(row.id)];
+  });
+
+  /// Stores the exam on [date], `2027-01-31`, over the notes [decks], or its
+  /// turning off for a null [date], set [at], for sync to push. A failed write
+  /// throws [StudyStorageFailure].
+  Future<void> saveExam(
+    String? date,
+    Set<DeckId> decks, {
+    required DateTime at,
+  }) => _read(
+    () => _db
+        .into(_db.exams)
+        .insertOnConflictUpdate(
+          // A companion, so a null date is written over a stored one.
+          ExamRow(
+            id: 0,
+            examDate: date,
+            deckIds: [for (final deck in decks) deck.value].join(','),
+            updatedAt: at,
+            dirty: true,
+          ).toCompanion(false),
+        ),
+  );
+
+  /// Keeps whether the account's plan is above Free, [plus], unless it is kept
+  /// so already.
+  Future<void> saveExamPlus(bool plus) => _read(
+    () => _db.transaction(() async {
+      final access = await _db.select(_db.examAccess).getSingleOrNull();
+      if ((access?.plus ?? false) == plus) return;
+      await _db
+          .into(_db.examAccess)
+          .insertOnConflictUpdate(
+            ExamAccessRow(
+              id: 0,
+              openEarly: access?.openEarly ?? false,
+              plus: plus,
+            ),
+          );
+    }),
+  );
+
   /// The models the account has run, each since a time.
   Future<List<ScheduleModelRow>> scheduleModels() =>
       _read(() => _db.select(_db.scheduleModels).get());

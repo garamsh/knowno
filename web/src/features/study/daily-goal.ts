@@ -11,7 +11,7 @@ import type { Model } from "./waiting-cards";
 const starterGoalMinutes = 5;
 
 /** How many study days it takes before a goal turns to the user's own amount. */
-const ownGoalDays = 7;
+export const ownGoalDays = 7;
 
 /**
  * How many study days it takes until a goal is the user's own alone, and how many of the latest

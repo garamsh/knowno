@@ -55,6 +55,12 @@ class FakeSyncServer implements SyncServer {
   /// Each account's study settings, as `study_settings` holds them.
   final studySettings = <UserId, StudySettingsRow>{};
 
+  /// Each account's exam, as `exams` holds it.
+  final exams = <UserId, ExamRow>{};
+
+  /// The accounts the server opened exam mode to.
+  final examOpen = <UserId>{};
+
   /// The study goals by account and day, as `study_goals` holds them.
   final studyGoals = <String, _Stored<StudyGoalRow>>{};
 
@@ -335,5 +341,30 @@ class FakeSyncServer implements SyncServer {
       studySettings[owner] = row.copyWith(dirty: false);
     }
     await onRequest?.call('pushStudySettings', done: true);
+  }
+
+  @override
+  Future<bool> examModeOpen(UserId owner) async {
+    await _answer('examModeOpen');
+    return examOpen.contains(owner);
+  }
+
+  @override
+  Future<ExamRow?> pullExam(UserId owner) async {
+    await _answer('pullExam');
+    return exams[owner];
+  }
+
+  @override
+  Future<void> pushExam(UserId owner, ExamRow row) async {
+    await beforePush?.call('exams');
+    await _answer('pushExam');
+    _own(owner);
+    _check('exams', [row]);
+    final stored = exams[owner];
+    if (stored == null || row.updatedAt.isAfter(stored.updatedAt)) {
+      exams[owner] = row.copyWith(dirty: false);
+    }
+    await onRequest?.call('pushExam', done: true);
   }
 }

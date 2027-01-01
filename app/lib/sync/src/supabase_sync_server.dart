@@ -244,6 +244,48 @@ final class SupabaseSyncServer implements SyncServer {
         ),
       );
 
+  @override
+  Future<bool> examModeOpen(UserId owner) => _request(
+    () async =>
+        await _client.rpc<Object?>('exam_mode_open').retry(enabled: false) ==
+        true,
+  );
+
+  /// Reads [owner]'s row of `exams`, which row-level security limits to the
+  /// session's own.
+  @override
+  Future<ExamRow?> pullExam(UserId owner) => _request(() async {
+    final row = await _client
+        .from('exams')
+        .select()
+        .eq('user_id', owner.value)
+        .retry(enabled: false)
+        .maybeSingle();
+    if (row == null) return null;
+    final fields = _Fields(row);
+    return ExamRow(
+      id: 0,
+      examDate: fields.stringOrNull('exam_date'),
+      deckIds: fields.strings('deck_ids').join(','),
+      updatedAt: fields.time('updated_at'),
+      dirty: false,
+    );
+  });
+
+  /// Calls `save_exam`, which keeps the later edit; a session's account is the
+  /// owner, so [owner] is not sent.
+  @override
+  Future<void> pushExam(UserId owner, ExamRow row) => _request(
+    () => _client.rpc<Object?>(
+      'save_exam',
+      params: {
+        'exam_date': row.examDate,
+        'deck_ids': row.deckIds.isEmpty ? <String>[] : row.deckIds.split(','),
+        'updated_at': _time(row.updatedAt),
+      },
+    ),
+  );
+
   /// Inserts the reviews the server lacks, then moves each other review's
   /// rating to the pushed one where the server's edit is older. A client may
   /// update no other column of a review. Each request has the [timeout] to
@@ -415,6 +457,9 @@ extension type _Fields(Map<String, dynamic> row) {
   String? stringOrNull(String key) => _read<String?>(key);
 
   bool flag(String key) => _read<bool>(key);
+
+  List<String> strings(String key) =>
+      List<String>.from(_read<List<dynamic>>(key));
 
   int integer(String key) => _read<int>(key);
 
