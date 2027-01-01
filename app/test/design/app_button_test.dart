@@ -261,6 +261,49 @@ void main() {
     },
   );
 
+  testWidgets('a settings button is low, in the body face at w600', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (label, variant) in [
+            ('fill', AppButtonVariant.plainPrimary),
+            ('cut', AppButtonVariant.destructive),
+          ])
+            AppButton(
+              label: label,
+              variant: variant,
+              size: AppButtonSize.settings,
+              onPressed: () {},
+            ),
+        ],
+      ),
+    );
+
+    for (final label in ['fill', 'cut']) {
+      final style = tester.renderObject<RenderParagraph>(
+        find.descendant(of: shownText(label), matching: find.byType(RichText)),
+      );
+      expect(style.text.style!.fontFamily, AppType.note.fontFamily);
+      expect(style.text.style!.fontWeight, FontWeight.w600);
+    }
+    final filled = find.ancestor(
+      of: shownText('fill'),
+      matching: find.byType(FilledButton),
+    );
+    final drawn = find.descendant(of: filled, matching: find.byType(Material));
+    expect(tester.getSize(drawn).height, AppSize.tapTarget);
+    expect(
+      tester.widget<Material>(drawn).shape,
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.settingsGroup),
+      ),
+    );
+  });
+
   testWidgets('a press calls back, and a disabled button cannot be pressed', (
     tester,
   ) async {

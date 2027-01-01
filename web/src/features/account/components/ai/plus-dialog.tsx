@@ -4,7 +4,7 @@ import { useId } from "react";
 
 import { Mascot } from "@/design/brand";
 import { buttonClass } from "@/design/button";
-import { HomeGrass } from "@/design/home-grass";
+import { CardMeadow } from "@/design/card-meadow";
 import { PlusLink } from "@/design/plus-link";
 import { useModalDialog } from "@/design/sheet";
 
@@ -27,25 +27,33 @@ export function PlusDialog({ close }: { close: () => void }) {
       className="fixed inset-0 m-auto max-h-[var(--visible-height,100dvh)] w-[calc(100%-3.5rem)] max-w-83.5 overflow-x-hidden overflow-y-auto rounded-sheet bg-surface p-0 text-center break-keep text-ink backdrop:bg-scrim"
     >
       <div className="flex flex-col gap-2 px-5 pt-7 pb-5">
-        <h2 id={title} className="text-title">
+        <h2 id={title} className="text-headline">
           {words.plusTitle}
         </h2>
         <p className="text-body text-muted">{words.plusLine}</p>
       </div>
-      <Mascot
-        expression="happy"
-        still
-        className="relative z-10 mx-auto -mb-3 block size-28 [@media(max-height:32rem)]:hidden"
-      />
-      {/* The meadow of 홈's ground, under the mascot's feet and the actions, as 시험 모드's card. */}
-      <div className="relative isolate px-5 pt-4 pb-3">
-        <HomeGrass days={14} className="inset-x-0 bottom-0" />
-        <div data-grass-clear className="flex flex-col gap-1">
-          <PlusLink close={close} className={`${buttonClass("primary", "cta")} w-full`} />
-          <button type="button" onClick={close} className={`${buttonClass("text")} w-full`}>
-            {words.close}
-          </button>
-        </div>
+      {/* Where the screen is short there is no mascot, and the crest keeps under the words. */}
+      <div className="[@media(max-height:32rem)]:pt-5">
+        <CardMeadow
+          mascot={
+            <Mascot
+              expression="happy"
+              still
+              className="block size-28 [@media(max-height:32rem)]:hidden"
+            />
+          }
+        >
+          <div className="flex flex-col gap-1 px-5 pt-11 pb-3">
+            <PlusLink close={close} className={`${buttonClass("primary", "cta")} w-full`} />
+            <button
+              type="button"
+              onClick={close}
+              className={`${buttonClass("text", "header")} w-full`}
+            >
+              {words.close}
+            </button>
+          </div>
+        </CardMeadow>
       </div>
     </dialog>
   );

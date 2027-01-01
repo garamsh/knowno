@@ -168,6 +168,9 @@ describe("AI 연결's list", () => {
       "href",
       "/account/plan",
     );
+    // The hill with its flowers, as the phone's card has it.
+    const flowers = '[data-meadow] [data-plant^="flower-"]';
+    expect(screen.getByRole("dialog").querySelectorAll(flowers)).toHaveLength(2);
     expect(screen.queryByRole("link", { name: /^ChatGPT/ })).not.toBeInTheDocument();
   });
 
