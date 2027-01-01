@@ -124,6 +124,15 @@ export function examPlanOf(
 }
 
 /**
+ * The reviews of [cards] due in the study day [daysLeft] study days before an exam: on the last one,
+ * those due on the exam's day too.
+ */
+export function examDueCount({ started }: ExamCards, daysLeft: number): number {
+  const last = daysLeft === 1 ? 1 : 0;
+  return started.filter((card) => card.dueIn <= last).length;
+}
+
+/**
  * The cards of the study day [daysLeft] study days before an exam last saved [savedDaysLeft] days
  * before it, over [cards], for a user who studied [days], and [savedDays] before the day it was
  * saved, scheduled by [model].
@@ -144,9 +153,7 @@ export function examGoalOf(
     model: Model;
   },
 ): ExamDay {
-  // On the last study day the cards due on the exam's day are taken too.
-  const last = daysLeft === 1 ? 1 : 0;
-  const due = cards.started.filter((card) => card.dueIn <= last).length;
+  const due = examDueCount(cards, daysLeft);
   if (daysLeft <= 0) return { reviews: due, fresh: 0 };
 
   const suggestedBy = (studied: readonly StudyDayTotal[]) => {

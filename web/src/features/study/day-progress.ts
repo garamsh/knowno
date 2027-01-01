@@ -1,6 +1,7 @@
-import type { CardId } from "@/features/decks";
+import type { CardId, DeckId } from "@/features/decks";
 
 import { dailyGoalOf, dueCountsOf, leastGoalDays } from "./daily-goal";
+import { type ExamToday, examDayOf } from "./exam-today";
 import { newCards, studyDateOf } from "./queue";
 import type { Today } from "./read-today";
 
@@ -22,7 +23,8 @@ export type DayProgress = {
 
 /**
  * Where today stands, with [every] card of every deck. A goal stored for the day stands. Until one
- * is, it is counted from the day as it stood when it started, so answering does not move it.
+ * is, it is counted from the day as it stood when it started, so answering does not move it. While
+ * [exam] is on, it is counted from its notes' cards (`examDayOf`).
  */
 export function readDayProgress(
   {
@@ -34,33 +36,59 @@ export function readDayProgress(
     model,
     startedToday,
     states,
+    history,
     timeZone,
   }: Today,
-  every: readonly { id: CardId; createdAt: number }[],
+  every: readonly { id: CardId; createdAt: number; deckId?: DeckId }[],
+  exam: ExamToday | null = null,
 ): DayProgress {
   const answered = new Set(answers.map(({ cardId }) => cardId));
   const date = studyDateOf(day.start, timeZone);
   const stored = goals.find((goal) => goal.day === date);
   const before = goals.filter((goal) => goal.day < date).slice(0, leastGoalDays);
   const due = dueCountsOf(states, { start: day.start, timeZone, answered, before: starting });
-  const { cards, reviews, minutes, reviewsDue } = dailyGoalOf(daysBefore, {
-    due,
-    unstarted: newCards(every, states).length + startedToday,
-    reachedAll: before.every(({ goal, finished }) => finished >= goal),
-    model,
-    kept: stored?.goal,
-  });
+  const unstarted = newCards(every, states).length + startedToday;
+  const ordinary = () => {
+    const goal = dailyGoalOf(daysBefore, {
+      due,
+      unstarted,
+      reachedAll: before.every(({ goal, finished }) => finished >= goal),
+      model,
+      kept: stored?.goal,
+    });
+    const reviewed = Object.keys(starting).length;
+    return {
+      ...goal,
+      due: due.today,
+      head: {
+        reviews: Math.max(0, goal.reviews - reviewed),
+        fresh: Math.max(0, goal.cards - goal.reviews - startedToday),
+      },
+    };
+  };
+  const counted = exam
+    ? examDayOf(exam, {
+        chosen: every.flatMap(({ id, deckId }) =>
+          deckId && exam.deckIds.includes(deckId) ? [id] : [],
+        ),
+        states,
+        history,
+        start: day.start,
+        timeZone,
+        days: daysBefore,
+        model,
+        kept: stored?.goal,
+        most: due.today + unstarted,
+      })
+    : ordinary();
+  const { cards, reviews, minutes, reviewsDue, head } = counted;
   const finished = answered.size;
-  const reviewed = Object.keys(starting).length;
   return {
     goal: cards,
     finished,
-    due: due.today,
+    due: counted.due,
     reviews,
-    head: {
-      reviews: Math.max(0, reviews - reviewed),
-      fresh: Math.max(0, cards - reviews - startedToday),
-    },
+    head,
     met: stored?.met === true || (finished > 0 && (!reviewsDue || finished >= cards)),
     minutes,
   };

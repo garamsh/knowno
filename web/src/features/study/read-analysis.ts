@@ -19,9 +19,11 @@ import { readUserId } from "@/supabase/session";
 import { analyse, type Analysis, type AnalysisAnswer, type AnalysisCard } from "./analysis";
 import { parseAnswers, readModels, stateOf } from "./card-memories";
 import { type AheadCard, daysAhead } from "./days-ahead";
+import { readDayProgress } from "./day-progress";
 import { type ModelChange, readyServerEngine, recallAt, scheduleOf } from "./engine-server";
 import { type DeckProgress, deckProgress, progressOf } from "./overview";
 import { type CardStates, studyDateOf } from "./queue";
+import { readExamToday } from "./read-exam";
 import { readToday } from "./read-today";
 import { bestStreakOf, dayStates, parseGoal, streakOf } from "./study-days";
 import type { DayGoal } from "./study-goals";
@@ -99,6 +101,11 @@ export async function readAnalysis(): Promise<
     };
   });
   const answers: AnalysisAnswer[] = [...answered.cards.values()].flatMap((card) => card.answers);
+  const exam = await readExamToday(studyDay.today);
+  const theirs = exam
+    ? library.library.cards.filter((card) => exam.deckIds.includes(card.deckId))
+    : [];
+  const theirReviewed = new Set(theirs.flatMap(({ id }) => (states[id] ? [id] : [])));
   const ahead = daysAhead({
     cards: reviewed,
     left: dueCards(
@@ -114,6 +121,14 @@ export async function readAnalysis(): Promise<
     model: studyDay.today.model,
     now,
     timeZone,
+    ...(exam && {
+      exam: {
+        on: exam,
+        cards: theirReviewed,
+        unstarted: theirs.length - theirReviewed.size,
+        head: readDayProgress(studyDay.today, library.library.cards, exam).head,
+      },
+    }),
   });
   const analysis = analyse(cards, answers, now, timeZone, ahead);
 

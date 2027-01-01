@@ -12,6 +12,7 @@ import { readUserId } from "@/supabase/session";
 import { type DayProgress, readDayProgress } from "./day-progress";
 import { readyServerEngine } from "./engine-server";
 import { studyDateOf, studyDayEnd, studyDayStart } from "./queue";
+import { readExamToday } from "./read-exam";
 import { readStreakBefore, readTimeZone, readToday, type Today } from "./read-today";
 import {
   type CountedDays,
@@ -277,7 +278,8 @@ export async function keepToday(): Promise<{ days: CountedToday } | { failure: L
   const { answers, states, day, load } = today.today;
   const { cards } = whole.library;
   const plan = dayPlanOf(cards, states, day, answers);
-  const kept = await keepGoals(today.today, readDayProgress(today.today, cards));
+  const exam = await readExamToday(today.today);
+  const kept = await keepGoals(today.today, readDayProgress(today.today, cards, exam));
   if ("failure" in kept) return kept;
   const { review, fresh } = countDay(plan, states);
   const left = { cards: review + fresh, minutes: sessionMinutes(review, fresh, load.pace) };
