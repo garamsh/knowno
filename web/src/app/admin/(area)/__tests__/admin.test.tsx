@@ -1,6 +1,6 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { http, HttpResponse } from "msw";
 
@@ -64,7 +64,12 @@ async function signIn(user: typeof testUser | typeof otherUser = testUser) {
 }
 
 let admin: FakeAdmin;
+// A date is drawn without its year only in the current one, so the fixtures' year is the clock's.
+afterEach(() => {
+  vi.useRealTimers();
+});
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T00:00:00Z") });
   refresh.mockClear();
   pathname.current = "/decks";
   admin = new FakeAdmin();
