@@ -8,10 +8,12 @@ import { FakePostgrest } from "@/testing/mocks/postgrest";
 import { server } from "@/testing/mocks/server";
 import { setRequestCookies } from "@/testing/next-headers";
 import { signedInCookies } from "@/testing/session";
+import { createClient } from "@/supabase/server";
 
 import { readDayProgress } from "../day-progress";
 import { loadEngine } from "../engine";
 import { readToday } from "../read-today";
+import { readStudyTime } from "../read-study-time";
 import { timeDayOf } from "../time-goal";
 
 vi.mock("next/headers", () => import("@/testing/next-headers"));
@@ -140,6 +142,26 @@ describe("today counted from the picked study time", () => {
     // Days up to the one the time was picked on are not counted.
     picks(20, start - 3 * day);
     expect((await progress()).time?.ask).toBeNull();
+  });
+
+  it("counts the days after 2027-01-04 for a user who picked no time", async () => {
+    postgrest.examModeOpen = true;
+    const dates = ["2027-01-04", "2027-01-05", "2027-01-06"];
+    dates.forEach((date, index) => {
+      postgrest.seed("study_goals", goalRow(date, 2, 2));
+      const at = Date.parse(`${date}T12:00:00Z`);
+      postgrest.seed("reviews", reviewRow(`r${String(index)}`, `fr-${String(index)}`, at, 3000));
+    });
+
+    const read = await readStudyTime(
+      await createClient(),
+      testUser.id,
+      Date.parse("2027-01-08T04:00:00Z"),
+      "UTC",
+    );
+
+    // 2027-01-05 and 2027-01-06: the day itself is not counted.
+    expect(read).toMatchObject({ study: { days: [{ cards: 1 }, { cards: 1 }] } });
   });
 
   it("reads no day where the picked time cannot be read", async () => {

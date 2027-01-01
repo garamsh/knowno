@@ -16,8 +16,8 @@ import 'study_time.dart';
 /// notes, those deleted since left out.
 typedef Exam = ({DateTime date, Set<DeckId> deckIds});
 
-/// When exam mode opens to every account: 2027-01-11 00:00 in Korea.
-final examModeOpensAt = DateTime.utc(2027, 1, 10, 15);
+/// When exam mode opens to every account: 2027-01-04 00:00 in Korea.
+final examModeOpensAt = DateTime.utc(2027, 1, 3, 15);
 
 /// Whether the server opened exam mode to the account early, as last synced.
 final _openEarlyProvider = StreamProvider<bool>((ref) async* {

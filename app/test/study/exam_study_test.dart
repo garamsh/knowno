@@ -190,7 +190,7 @@ void main() {
 
   test('an exam before the mode opens leaves the goal and the order as with '
       'none', () async {
-    final before = DateTime.utc(2027, 1, 5, 9);
+    final before = DateTime.utc(2027, 1, 3, 9);
     final without = await _shown(none, now: before);
     final with_ = await _shown(_save, now: before);
     expect(with_.order, without.order);
