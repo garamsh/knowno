@@ -351,19 +351,23 @@ class _Home extends StatelessWidget {
     );
     // The tab bar's height, which the ground goes on behind.
     final bar = MediaQuery.paddingOf(context).bottom;
+    // A small screen has no room for the wider gaps.
+    final gap = MediaQuery.sizeOf(context).height <= AppSize.smallScreen
+        ? AppSpace.s8
+        : AppSpace.s16;
     final below = HomeGrass(
       days: grass,
       below: bar,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpace.gutter,
           AppSpace.s4,
           AppSpace.gutter,
-          AppSpace.s16,
+          gap,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s16,
+          spacing: gap,
           children: [
             Expanded(child: Center(child: ground)),
             ...?face?.actions,
@@ -433,9 +437,11 @@ class _SkyState extends State<_Sky> {
     final title = face?.title;
     var line = face?.line;
     var exam = face?.exam;
+    final height = MediaQuery.sizeOf(context).height;
+    final small = height <= AppSize.smallScreen;
+    final mascotSize = small ? AppSize.mascotSmall : AppSize.mascotHero;
     // A short screen has no room for a line of its own over the button.
-    if (exam != null &&
-        MediaQuery.sizeOf(context).height < AppSize.shortScreen) {
+    if (exam != null && height < AppSize.shortScreen) {
       line = line == null || line.trim().isEmpty ? exam : '$line · $exam';
       exam = null;
     }
@@ -443,7 +449,7 @@ class _SkyState extends State<_Sky> {
       Mascot(
         plays: true,
         expression: face?.mascot ?? MascotExpression.thinking,
-        size: AppSize.mascotHero,
+        size: mascotSize,
       ),
     );
     Widget words(String text, TextStyle style, {bool header = false}) => _clear(
@@ -467,9 +473,10 @@ class _SkyState extends State<_Sky> {
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutter,
-              MediaQuery.paddingOf(context).top + AppSpace.s12,
+              MediaQuery.paddingOf(context).top +
+                  (small ? AppSpace.s4 : AppSpace.s12),
               AppSpace.gutter,
-              AppSize.mascotHero + homeMascotFoot,
+              mascotSize + homeMascotFoot,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -488,10 +495,13 @@ class _SkyState extends State<_Sky> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+                    padding: EdgeInsets.only(
+                      top: small ? AppSize.smallScreenWordsTop : AppSpace.s4,
+                      bottom: small ? 0 : AppSpace.s4,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: AppSpace.s4,
+                      spacing: small ? 0 : AppSpace.s4,
                       children: [
                         if (eyebrow != null) words(eyebrow, AppType.label),
                         if (title != null)
@@ -531,7 +541,7 @@ class _SkyState extends State<_Sky> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: homeMascotFoot + AppSize.mascotHero,
+              bottom: homeMascotFoot + mascotSize,
               child: Center(
                 heightFactor: 1,
                 child: _ChatInvite(
