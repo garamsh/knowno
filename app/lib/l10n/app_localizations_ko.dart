@@ -3411,9 +3411,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get studyTimeTomorrow => '바꾼 시간은 내일부터예요';
 
   @override
-  String get studyTimeByExam => '시험에 맞추기';
-
-  @override
   String get studyTimeByTime => '시간으로 맞추기';
 
   @override

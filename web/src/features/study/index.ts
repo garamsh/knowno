@@ -26,7 +26,7 @@ export { currentHeight, previousHeight } from "./components/card-height";
 export { type Exam, readExam, readExamOpen, readExamToday } from "./read-exam";
 export { examOrderOf } from "./exam-today";
 export type { ExamPlan } from "./exam-goal";
-export { ExamOnArrival, ExamRow } from "./components/exam-entry";
+export { ExamOnArrival } from "./components/exam-entry";
 export type { ExamSetup } from "./components/exam-types";
 export { daysUntil, examCountdown } from "./exam-days";
 export { readStudyTimeChoice } from "./read-study-time-choice";

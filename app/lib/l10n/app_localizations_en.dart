@@ -3763,9 +3763,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studyTimeTomorrow => 'A new time counts from tomorrow';
 
   @override
-  String get studyTimeByExam => 'Set by an exam';
-
-  @override
   String get studyTimeByTime => 'Set by time';
 
   @override

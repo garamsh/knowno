@@ -8,8 +8,9 @@ import 'package:knowno/database/database.dart' hide DeckRow;
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/home/src/exam_button.dart';
 import 'package:knowno/home/src/exam_dates.dart';
-import 'package:knowno/home/src/exam_row.dart';
+import 'package:knowno/home/src/goal_chip.dart';
 import 'package:knowno/home/src/home_screen.dart';
 import 'package:knowno/l10n/app_localizations.dart';
 import 'package:knowno/study/study.dart';
@@ -66,6 +67,10 @@ Future<Map<String, DeckId>> _open(
   );
   final decks = <String, DeckId>{};
   await tester.runAsync(() async {
+    // The study time reads the opening from what is stored.
+    await db
+        .into(db.examAccess)
+        .insert(ExamAccessRow(id: 0, openEarly: open, plus: !locked));
     for (final name in notes) {
       decks[name] = (await repository.createDeck(name)).id;
       final cards = switch (name) {
@@ -111,6 +116,16 @@ Future<void> _notes(WidgetTester tester) => _tap(
   ),
 );
 
+/// Opens the study time's sheet by 홈's chip over today's goal.
+Future<void> _studyTime(WidgetTester tester) =>
+    _tap(tester, find.byType(GoalChip));
+
+/// Opens exam mode by its button in the study time's sheet.
+Future<void> _examSheet(WidgetTester tester) async {
+  await _studyTime(tester);
+  await _tap(tester, find.byType(ExamButton));
+}
+
 Finder _button(String label) => widgetWithShownText(AppButton, label);
 
 bool _enabled(WidgetTester tester, String label) =>
@@ -141,27 +156,21 @@ void main() {
     await _open(tester, exam, open: false);
     expect(shownText(_ko.examDaysLeft(30)), findsNothing);
     await _notes(tester);
-    expect(find.byType(ExamModeRow), findsNothing);
     await _tap(tester, shownText('Alpha'));
     await _tap(tester, find.byTooltip(_ko.deckActions));
     expect(find.text(_ko.examMode), findsNothing);
   });
 
-  _test('with no note there is no row', (tester) async {
-    await _open(tester, FakeExam(), notes: const []);
-    await _notes(tester);
-    expect(find.byType(ExamModeRow), findsNothing);
-  });
-
-  _test('off, the row opens a calendar alone; a day after today picked '
+  _test('off, its button opens a calendar alone; a day after today picked '
       'and notes chosen, it says what a day asks and turns exam mode on', (
     tester,
   ) async {
     final exam = FakeExam();
     final decks = await _open(tester, exam);
-    await _notes(tester);
+    await _studyTime(tester);
     expect(shownText(_ko.examRowOff), findsOneWidget);
-    await _tap(tester, find.byType(ExamModeRow));
+    expect(shownText(_ko.planPlus), findsNothing);
+    await _tap(tester, find.byType(ExamButton));
 
     // Only the calendar, whose past days and today cannot be picked.
     expect(find.text(_ko.examNotes), findsNothing);
@@ -207,17 +216,16 @@ void main() {
     expect(find.text(_ko.examDate), findsNothing);
   });
 
-  _test('on, the row says the days left, and the sheet saves or turns '
-      'it off', (tester) async {
+  _test('on, the study time\'s button says the date and notes, and '
+      'opens the sheet that saves or turns it off', (tester) async {
     final exam = FakeExam(
       exam: (date: _examDate, deckIds: {const DeckId('id0')}),
       plan: shortPlan,
     );
     await _open(tester, exam);
-    await _notes(tester);
-    expect(shownText(_ko.examDaysLeft(30)), findsOneWidget);
+    await _studyTime(tester);
     expect(shownText(_ko.examRowOn('11월 14일', 1)), findsOneWidget);
-    await _tap(tester, find.byType(ExamModeRow));
+    await _tap(tester, find.byType(ExamButton));
     expect(shownText(_ko.examShortPerDay(80)), findsOneWidget);
     expect(shownText(_ko.examShortCovers(656, 280)), findsOneWidget);
     expect(shownText(_ko.examShortForAll(170)), findsOneWidget);
@@ -235,8 +243,7 @@ void main() {
       failure: const StudyStorageFailure(FormatException()),
     );
     final decks = await _open(tester, exam);
-    await _notes(tester);
-    await _tap(tester, find.byType(ExamModeRow));
+    await _examSheet(tester);
     await _tap(tester, shownText('Alpha').last);
     expect(decks, isNotEmpty);
     // The plan's read.
@@ -254,27 +261,20 @@ void main() {
     expect(find.text(_ko.examDate), findsNothing);
   });
 
-  _test('on the exam\'s day the row and 홈 say so, and the sheet asks '
+  _test('on the exam\'s day the study time and 홈 say so, and the sheet asks '
       'for a new date', (tester) async {
     final exam = FakeExam(exam: (date: _today, deckIds: const {}));
     await _open(tester, exam);
     expect(shownText(_ko.examToday), findsOneWidget);
-    await _notes(tester);
-    expect(
-      find.descendant(
-        of: find.byType(ExamModeRow),
-        matching: shownText(_ko.examToday),
-      ),
-      findsOneWidget,
-    );
-    await _tap(tester, find.byType(ExamModeRow));
+    await _examSheet(tester);
     expect(find.byType(ExamDates), findsOneWidget);
   });
 
-  _test('without 플러스 the row says so and opens no sheet', (tester) async {
+  _test('without 플러스 its button says so and opens no sheet', (tester) async {
     await _open(tester, FakeExam(), locked: true);
-    await _notes(tester);
-    await _tap(tester, find.byType(ExamModeRow));
+    await _studyTime(tester);
+    expect(shownText(_ko.planPlus), findsOneWidget);
+    await _tap(tester, find.byType(ExamButton));
     expect(shownText(_ko.examPlusTitle), findsOneWidget);
     expect(shownText(_ko.examPlusLine), findsOneWidget);
     expect(find.text(_ko.examDate), findsNothing);
@@ -328,8 +328,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final exam = FakeExam();
     await _open(tester, exam);
-    await _notes(tester);
-    await _tap(tester, find.byType(ExamModeRow));
+    await _examSheet(tester);
     expect(
       tester.getSemantics(find.bySemanticsLabel('10월 15일 목요일')),
       isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),

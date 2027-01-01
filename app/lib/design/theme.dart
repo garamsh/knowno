@@ -79,6 +79,9 @@ abstract final class AppRadius {
   /// A chip, and a label before a meaning.
   static const chip = 16.0;
 
+  /// The "플러스" beside the exam button's title.
+  static const badge = 9.0;
+
   /// A small photo standing alone.
   static const smallPhoto = 12.0;
 
@@ -101,6 +104,9 @@ abstract final class AppRadius {
 /// The heights and sizes of the app's controls and brand marks.
 abstract final class AppSize {
   /// The screen's or the sheet's primary action, at the bottom.
+  /// Around the words of the "플러스" beside the exam button's title.
+  static const examBadge = EdgeInsets.symmetric(horizontal: 8, vertical: 2);
+
   static const cta = 64.0;
 
   /// Every other button.
@@ -570,6 +576,26 @@ abstract final class AppBrand {
 
 /// The edges solid objects sit on: a hard offset of a darker colour, with no
 /// blur (ADR 0147).
+/// The colours of the calendar on the exam button's drawing: its page and the
+/// page's thickness by the theme, the rest the same in both.
+final class AppExamArt {
+  const AppExamArt._(this.page, this.under);
+
+  factory AppExamArt.of(Brightness brightness) => brightness == Brightness.dark
+      ? const AppExamArt._(Color(0xFFE6ECFF), Color(0xFF8FA3D8))
+      : const AppExamArt._(Color(0xFFFFFFFF), Color(0xFFA9BCF3));
+
+  final Color page;
+  final Color under;
+
+  static const cover = Color(0xFFFB7262);
+  static const ring = Color(0xFFE25645);
+  static const ink = Color(0xFF13224A);
+  static const blank = Color(0xFFC1D0FA);
+  static const mark = Color(0xFF2547D0);
+  static const tick = Color(0xFFFFFFFF);
+}
+
 abstract final class AppShadow {
   /// An edge of [color], [height] tall.
   static List<BoxShadow> edge(Color color, double height) => [

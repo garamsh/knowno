@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../account/account.dart';
 import '../../deck/deck.dart';
 import '../../design/app_menu.dart';
 import '../../design/app_icon.dart';
@@ -16,11 +13,8 @@ import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
 import 'deck_screen.dart';
-import 'exam_days.dart';
-import 'exam_row.dart';
 import 'list_header.dart';
 import 'new_deck.dart';
-import 'open_exam.dart';
 
 /// The 노트 tab, the first screen of its own navigator: "노트" with "새 노트"
 /// and, with sharing, a ⋯ that opens the public decks; the 노트 검색 field,
@@ -61,10 +55,6 @@ class _NotesTabState extends ConsumerState<NotesTab> {
     final read = ref.watch(decksProvider).value;
     final decks = read ?? const <Deck>[];
     final counts = ref.watch(cardCountsProvider).value ?? const {};
-    final examOpen = ref.watch(examOpenProvider);
-    // Read before a tap asks it.
-    if (examOpen) ref.watch(paidPlanProvider);
-    final exam = examOpen ? ref.watch(examProvider) : null;
     final query = _search.text.trim().toLowerCase();
     final shown = [
       for (final deck in decks)
@@ -117,21 +107,6 @@ class _NotesTabState extends ConsumerState<NotesTab> {
             action: (
               label: l10n.clearSearch,
               onPressed: () => setState(_search.clear),
-            ),
-          ),
-        // Held back until it is read, so it never says off and then on.
-        if (decks.isNotEmpty && exam != null && exam.hasValue)
-          SliverToBoxAdapter(
-            child: ExamModeRow(
-              exam: switch (exam.value) {
-                null => null,
-                (:final date, :final deckIds) => (
-                  date: date,
-                  daysLeft: examDaysLeft(date, examToday(ref)),
-                  notes: deckIds.length,
-                ),
-              },
-              onTap: () => unawaited(openExam(context, ref)),
             ),
           ),
         SliverList.list(

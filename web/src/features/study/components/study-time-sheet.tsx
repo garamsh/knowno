@@ -12,8 +12,10 @@ import { daysUntil, examCountdown } from "../exam-days";
 import type { ExamPlan } from "../exam-goal";
 import { studyMinutesWords } from "../study-minutes";
 import type { TimePreview } from "../time-goal";
+import { ExamButton } from "./exam-button";
 import { ExamOpen } from "./exam-entry";
 import type { ExamSetup } from "./exam-types";
+import { format } from "./month-grid";
 import { TimePicker, type Typed, typedMinutes } from "./time-picker";
 
 const notSaved = "저장하지 못했어요. 다시 시도해 주세요.";
@@ -86,6 +88,14 @@ export function StudyTimeSheet({
           {exam.exam ? (
             <>
               <ExamSummary setup={exam} />
+              <ExamButton
+                line={`${format(Date.parse(exam.exam.date), { month: "long", day: "numeric" })}, 노트 ${String(exam.exam.deckIds.length)}개`}
+                day={new Date(exam.exam.date).getUTCDate()}
+                plus={exam.plus}
+                onClick={() => {
+                  setOpened(true);
+                }}
+              />
               <Row
                 onClick={() => {
                   setProblem("");
@@ -116,13 +126,13 @@ export function StudyTimeSheet({
               <p aria-live="polite" className="sr-only">
                 {`${studyMinutesWords(shown)}, ${count ?? ""}`}
               </p>
-              <Row
+              <ExamButton
+                line="날짜에 맞춰 할 양을 정해요"
+                plus={exam.plus}
                 onClick={() => {
                   setOpened(true);
                 }}
-              >
-                시험에 맞추기
-              </Row>
+              />
               {alert}
               <button
                 type="button"

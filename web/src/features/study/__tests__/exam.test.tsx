@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DeckId } from "@/features/decks";
 import { arriveAt } from "@/design/use-address";
 
-import { ExamOnArrival, ExamRow } from "../components/exam-entry";
+import { ExamOnArrival, ExamOpen } from "../components/exam-entry";
 import type { ExamSetup } from "../components/exam-types";
 import type { ExamPlan } from "../exam-goal";
 
@@ -18,7 +19,7 @@ const enough: ExamPlan = {
   shortOfTime: false,
 };
 
-const [a, b, z] = ["a", "b", "z"] as [DeckId, DeckId, DeckId];
+const [a, b] = ["a", "b"] as [DeckId, DeckId];
 
 function setupOf(over: Partial<ExamSetup> = {}) {
   return {
@@ -43,47 +44,25 @@ const press = async (element: HTMLElement) => {
   });
 };
 
-describe("the exam row", () => {
-  it("offers 시험 모드 while off, and says how far off the exam is while on", () => {
-    const { unmount } = render(<ExamRow setup={setupOf()} />);
-    expect(screen.getByRole("button")).toHaveTextContent("시험 모드날짜에 맞춰 할 양을 정해요");
-    unmount();
-
-    render(<ExamRow setup={setupOf({ exam: { date: "2027-01-31", deckIds: [a, b, z] } })} />);
-    // A note that is gone is not counted.
-    expect(screen.getByRole("button")).toHaveTextContent("시험까지 30일1월 31일, 노트 2개");
-  });
-
-  it("says the exam is today on its day, and is off once none of its notes is left", () => {
-    const { unmount } = render(
-      <ExamRow setup={setupOf({ exam: { date: "2027-01-01", deckIds: [a] } })} />,
-    );
-    expect(screen.getByRole("button")).toHaveTextContent("오늘이 시험 날이에요");
-    unmount();
-
-    render(<ExamRow setup={setupOf({ exam: { date: "2027-01-31", deckIds: [z] } })} />);
-    expect(screen.getByRole("button")).toHaveTextContent("날짜에 맞춰 할 양을 정해요");
-  });
-
-  it("shows an account without 플러스 what 플러스 opens, and no sheet", async () => {
-    render(<ExamRow setup={setupOf({ plus: false })} />);
-    await press(screen.getByRole("button"));
-
-    const popup = screen.getByRole("dialog", { name: "시험에 맞춰 공부해 볼까요?" });
-    expect(popup).toHaveAccessibleDescription("플러스를 구독하면 쓸 수 있어요");
-    expect(within(popup).getByRole("link", { name: "플러스 알아보기" })).toHaveAttribute(
-      "href",
-      "/account/plan",
-    );
-    expect(screen.queryByRole("checkbox")).toBeNull();
-  });
-});
+/** The sheet as a press of its button opens it, until it closes. */
+function Opened({ setup }: { setup: ExamSetup }) {
+  const [open, setOpen] = useState(true);
+  return (
+    open && (
+      <ExamOpen
+        setup={setup}
+        close={() => {
+          setOpen(false);
+        }}
+      />
+    )
+  );
+}
 
 describe("the exam sheet", () => {
   it("turns on nothing until a note is chosen, then says what a day takes and saves", async () => {
     const setup = setupOf();
-    render(<ExamRow setup={setup} />);
-    await press(screen.getByRole("button"));
+    render(<Opened setup={setup} />);
 
     const on = screen.getByRole("button", { name: "시험 모드 켜기" });
     expect(on).toBeDisabled();
@@ -105,8 +84,7 @@ describe("the exam sheet", () => {
     const setup = setupOf({
       preview: vi.fn(() => Promise.resolve({ plan: { ...short, shortOfTime: true } })),
     });
-    render(<ExamRow setup={setup} />);
-    await press(screen.getByRole("button"));
+    render(<Opened setup={setup} />);
     await press(screen.getByRole("checkbox", { name: /고려/ }));
 
     expect(screen.getByText("하루 80장씩 하면")).toBeInTheDocument();
@@ -115,8 +93,7 @@ describe("the exam sheet", () => {
   });
 
   it("chooses the date from a calendar that offers neither today nor a day past", async () => {
-    render(<ExamRow setup={setupOf()} />);
-    await press(screen.getByRole("button"));
+    render(<Opened setup={setupOf()} />);
     await press(screen.getByRole("button", { name: /1월 31일 일요일 ?30일 남음/ }));
 
     expect(screen.getByRole("button", { name: "1월 31일 일요일" })).toHaveFocus();
@@ -130,8 +107,7 @@ describe("the exam sheet", () => {
 
   it("opens an exam that is on with its settings, to save or turn off", async () => {
     const setup = setupOf({ exam: { date: "2027-01-08", deckIds: [b] } });
-    render(<ExamRow setup={setup} />);
-    await press(screen.getByRole("button"));
+    render(<Opened setup={setup} />);
 
     expect(screen.getByRole("checkbox", { name: /고려/ })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: /고대/ })).not.toBeChecked();
@@ -148,8 +124,7 @@ describe("the exam sheet", () => {
         Promise.resolve({ saved: false as const, failure: "unreachable" as const }),
       ),
     });
-    render(<ExamRow setup={setup} />);
-    await press(screen.getByRole("button"));
+    render(<Opened setup={setup} />);
     await press(screen.getByRole("button", { name: "저장" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("서버에 연결할 수 없어요");

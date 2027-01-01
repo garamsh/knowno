@@ -92,6 +92,7 @@
   --radius-settings-group: 14px;
   --radius-button: 24px;
   --radius-chip: 16px;
+  --radius-badge: 9px;
   --radius-field: 18px;
   --radius-cover: 14px;
   --radius-bar: 28px;
@@ -482,6 +483,23 @@
 }
 @utility text-button {
   font-family: var(--font-display);
+}
+
+/* The calendar on the exam button, as AppExamArt of app/lib/design/theme.dart. */
+.exam-scene {
+  --exam-page: #ffffff;
+  --exam-under: #a9bcf3;
+  --exam-cover: #fb7262;
+  --exam-ring: #e25645;
+  --exam-ink: #13224a;
+  --exam-blank: #c1d0fa;
+  --exam-mark: #2547d0;
+  --exam-tick: #ffffff;
+
+  @variant dark {
+    --exam-page: #e6ecff;
+    --exam-under: #8fa3d8;
+  }
 }
 
 /* A text field's padding, as AppTextField's contentPadding: 16 across, and down the field's

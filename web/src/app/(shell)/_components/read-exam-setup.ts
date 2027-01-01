@@ -10,7 +10,7 @@ import {
 import { endExam, previewExam, saveExam } from "@/features/study/actions";
 
 /**
- * What 시험 모드's row and sheet are drawn from, for the study day holding [readAt] in [timeZone]:
+ * What 시험 모드's button and sheet are drawn from, for the study day holding [readAt] in [timeZone]:
  * null while it is not open to the account, and where the notes cannot be read.
  */
 export async function readExamSetup({

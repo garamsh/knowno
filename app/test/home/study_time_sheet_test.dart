@@ -5,6 +5,7 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/app_icon.dart';
 import 'package:knowno/design/app_sheet.dart';
 import 'package:knowno/design/theme.dart';
+import 'package:knowno/home/src/exam_button.dart';
 import 'package:knowno/home/src/study_time_sheet.dart';
 import 'package:knowno/home/src/study_time_steps.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -33,6 +34,7 @@ Future<_Calls> _open(
   int minutes = 10,
   bool startedToday = false,
   StudyTimeExam? exam,
+  bool plus = true,
   Size screen = const Size(390, 844),
   double scale = 1,
 }) async {
@@ -62,6 +64,7 @@ Future<_Calls> _open(
                 minutes: minutes,
                 startedToday: startedToday,
                 exam: exam,
+                plus: plus,
                 preview: _preview,
                 onSave: (value) => write(() => calls.saved.add(value)),
                 onEndExam: () => write(() => calls.ended++),
@@ -94,6 +97,18 @@ Finder _figure(int minutes) =>
 
 Finder _button(String label) => find.byWidgetPredicate(
   (widget) => widget is AppButton && widget.label == label,
+);
+
+StudyTimeExam _exam({
+  required int daysLeft,
+  required int cards,
+  bool short = false,
+}) => (
+  date: DateTime.utc(2026, 11, 14),
+  notes: 2,
+  daysLeft: daysLeft,
+  cards: cards,
+  short: short,
 );
 
 void main() {
@@ -232,22 +247,36 @@ void main() {
     expect(find.byType(StudyTimeSheet), findsNothing);
   });
 
-  testWidgets('시험에 맞추기 closes the sheet for the exam sheet', (tester) async {
+  testWidgets('the 시험 모드 button closes the sheet for the exam sheet', (
+    tester,
+  ) async {
     final calls = await _open(tester);
-    await _tap(tester, shownText(_ko.studyTimeByExam));
+    await _tap(tester, find.byType(ExamButton));
     expect(calls.next, StudyTimeNext.exam);
     expect(calls.saved, isEmpty);
   });
 
+  testWidgets('while an exam sets the day its button closes the sheet for the '
+      'exam sheet', (tester) async {
+    final calls = await _open(tester, exam: _exam(daysLeft: 30, cards: 44));
+    await _tap(tester, find.byType(ExamButton));
+    expect(calls.next, StudyTimeNext.exam);
+    expect(calls.ended, 0);
+  });
+
+  testWidgets('without 플러스 the button says it is 플러스\'s', (tester) async {
+    await _open(tester, plus: false);
+    expect(shownText(_ko.planPlus), findsOneWidget);
+  });
+
   testWidgets('while an exam sets the day it shows instead, and a time takes '
       'its place only after asking', (tester) async {
-    final calls = await _open(
-      tester,
-      exam: (daysLeft: 30, cards: 44, short: false),
-    );
+    final calls = await _open(tester, exam: _exam(daysLeft: 30, cards: 44));
     expect(shownText(_ko.examDaysLeft(30)), findsOneWidget);
     expect(shownText(_ko.studyTimeExamCards(44)), findsOneWidget);
     expect(_button(_ko.save), findsNothing);
+    expect(shownText(_ko.examRowOn('11월 14일', 2)), findsOneWidget);
+    expect(shownText(_ko.planPlus), findsNothing);
 
     await _tap(tester, shownText(_ko.studyTimeByTime));
     expect(shownText(_ko.studyTimeEndExamTitle), findsOneWidget);
@@ -272,8 +301,11 @@ void main() {
   });
 
   for (final (exam, line) in [
-    ((daysLeft: 30, cards: 80, short: true), _ko.studyTimeExamShortCards(80)),
-    ((daysLeft: 0, cards: 12, short: false), _ko.studyTimeExamDayCards(12)),
+    (
+      _exam(daysLeft: 30, cards: 80, short: true),
+      _ko.studyTimeExamShortCards(80),
+    ),
+    (_exam(daysLeft: 0, cards: 12), _ko.studyTimeExamDayCards(12)),
   ]) {
     testWidgets('short of time or on the exam\'s day the cards are no average: '
         '$line', (tester) async {

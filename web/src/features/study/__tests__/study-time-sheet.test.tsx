@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DeckId } from "@/features/decks";
@@ -155,14 +155,23 @@ describe("the study time sheet", () => {
 
   it("opens the note list's 시험 모드 screen, and what 플러스 opens without it", async () => {
     open();
-    await press(button("시험에 맞추기"));
+    expect(button(/^시험 모드/)).toHaveTextContent("시험 모드날짜에 맞춰 할 양을 정해요");
+    expect(screen.queryByText("플러스")).toBeNull();
+    await press(button(/^시험 모드/));
     expect(screen.getByRole("dialog", { name: "시험 모드" })).toBeInTheDocument();
   });
 
   it("shows an account without 플러스 what 플러스 opens", async () => {
     open({ exam: setupOf({ plus: false }) });
-    await press(button("시험에 맞추기"));
-    expect(screen.getByRole("dialog", { name: "시험에 맞춰 공부해 볼까요?" })).toBeInTheDocument();
+    expect(button(/^시험 모드/)).toHaveTextContent("플러스");
+    await press(button(/^시험 모드/));
+    const popup = screen.getByRole("dialog", { name: "시험에 맞춰 공부해 볼까요?" });
+    expect(popup).toHaveAccessibleDescription("플러스를 구독하면 쓸 수 있어요");
+    expect(within(popup).getByRole("link", { name: "플러스 알아보기" })).toHaveAttribute(
+      "href",
+      "/account/plan",
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("shows the times to pick once the exam it opened on is off", () => {
@@ -186,6 +195,17 @@ describe("the study time sheet", () => {
     );
     expect(figure()).toHaveAccessibleName("30분, 직접 쓰기");
     expect(screen.getByText("약 150장")).toBeInTheDocument();
+  });
+
+  it("says the exam's date and notes on the button that opens it to change or turn off", async () => {
+    const exam = setupOf({ exam: { date: "2027-01-31", deckIds: [deck] } });
+    open({ exam });
+    expect(button(/^시험 모드/)).toHaveTextContent("31시험 모드1월 31일, 노트 1개");
+
+    await press(button(/^시험 모드/));
+    expect(screen.getByRole("checkbox", { name: /한국사/ })).toBeChecked();
+    await press(button("시험 모드 끄기"));
+    expect(exam.end).toHaveBeenCalled();
   });
 
   it("stands the exam in the time's place, and turns it off only once asked", async () => {

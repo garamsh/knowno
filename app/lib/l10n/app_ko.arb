@@ -1911,8 +1911,6 @@
   "@studyTimeAllCards": {"description": "In place of the count once the time holds every card.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "studyTimeTomorrow": "바꾼 시간은 내일부터예요",
   "@studyTimeTomorrow": {"description": "Where the day already holds an answer."},
-  "studyTimeByExam": "시험에 맞추기",
-  "@studyTimeByExam": {"description": "The row that opens exam mode."},
   "studyTimeByTime": "시간으로 맞추기",
   "@studyTimeByTime": {"description": "The row that turns exam mode off for a time."},
   "studyTimeExamCards": "하루 평균 약 {count}장",

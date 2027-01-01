@@ -174,6 +174,7 @@ describe("the web theme's radius tokens", () => {
     // Control: both sides read their tokens, the card's radius among them.
     expect(dartRadii().get("card")).toBe(28);
     expect([...radii.keys()].sort()).toEqual([
+      "badge",
       "bar",
       "button",
       "card",
