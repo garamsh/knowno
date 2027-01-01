@@ -1,6 +1,6 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FakeAdmin } from "@/testing/mocks/admin";
 import { otherUser, supabaseUrl, testUser } from "@/testing/mocks/handlers";
@@ -59,7 +59,12 @@ function cells(name: string): string[][] {
 }
 
 let admin: FakeAdmin;
+// A date is drawn without its year only in the current one, so the fixtures' year is the clock's.
+afterEach(() => {
+  vi.useRealTimers();
+});
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T00:00:00Z") });
   admin = new FakeAdmin();
   server.use(...admin.handlers);
   admin.prompts.push({ id: 2, text: "Prompt v8.\nName the rule.", note: "prompt v9", by: null });

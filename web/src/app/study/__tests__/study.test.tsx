@@ -484,9 +484,10 @@ describe("the study page", () => {
         seedDeck(postgrest, "d1", ["un"]);
         await open("d1");
         postgrest.fail("reviews", 500);
-        await userEvent.setup().keyboard("{ArrowRight}");
+        // Answered 모른다, the one card meets today's goal and is left to be shown again.
+        await userEvent.setup().keyboard("{ArrowLeft}");
         await screen.findByRole("alert");
-        // The one card met today's goal; its card, unless left from there, ends on 그만하기.
+        // The goal's card, unless left from there, ends on 그만하기.
         if (way !== "오늘은 여기까지") await userEvent.setup().keyboard("{Escape}");
 
         await exits[way]();
@@ -883,6 +884,39 @@ describe("the study page", () => {
       const done = screen.getByRole("button", { name: "완료" });
       expect(done).toHaveFocus();
       await userEvent.setup().click(done);
+      expect(studied(1)).toBeVisible();
+    });
+
+    it("shows one card where the answer that meets the goal leaves none, and changes it with the last answer", async () => {
+      seedDeck(postgrest, "d1", ["un"]);
+      await open("d1");
+      const user = userEvent.setup();
+      await user.keyboard("{ArrowRight}");
+
+      // Its title is the goal's, its line and its one button those of every card seen.
+      const oneCard = async () => {
+        expect(goalMet()).toBeVisible();
+        expect(await screen.findByText(/^다음 복습은 .+이에요$/)).toBeVisible();
+        expect(screen.getByRole("button", { name: "완료" })).toBeVisible();
+        expect(screen.queryByRole("heading", { name: "카드를 모두 봤어요!" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "이어서 학습하기" })).toBeNull();
+        expect(screen.queryByRole("link", { name: "오늘은 여기까지" })).toBeNull();
+      };
+      await oneCard();
+      expect(screen.getByRole("button", { name: "완료" })).toHaveFocus();
+
+      // "모른다" brings the card back, and the goal's card offers to go on to it.
+      await user.keyboard("z");
+      expect(goalMet()).toBeVisible();
+      expect(screen.getByRole("button", { name: "이어서 학습하기" })).toBeVisible();
+      expect(screen.getByRole("link", { name: "오늘은 여기까지" })).toBeVisible();
+      expect(screen.queryByRole("button", { name: "완료" })).toBeNull();
+      expect(screen.queryByText(/^다음 복습은/)).toBeNull();
+
+      await user.keyboard("z");
+      await oneCard();
+
+      await user.click(screen.getByRole("button", { name: "완료" }));
       expect(studied(1)).toBeVisible();
     });
 

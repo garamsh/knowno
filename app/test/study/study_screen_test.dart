@@ -2017,6 +2017,60 @@ void main() {
     );
   });
 
+  testWidgets(
+    'a goal met by the last card is one card, which the last answer changed '
+    'turns into the goal\'s with a card left and back, in the place every card '
+    'seen takes',
+    (tester) async {
+      final study = await _open(tester, ['a']);
+      await study.know();
+      await study.settle();
+      final card = find.byType(MomentCard);
+      final mascot = find.byType(Mascot);
+      final done = widgetWithShownText(AppButton, 'Done');
+      final goOn = widgetWithShownText(AppButton, 'Keep studying');
+      final guide = widgetWithShownText(TextButton, 'Show the guide again');
+
+      void expectOneCard() {
+        expect(card, findsOneWidget);
+        expect(shownText(_goalMet), findsOneWidget);
+        expect(shownTextContaining('Your next review is'), findsOneWidget);
+        expect(shownText("You've seen every card"), findsNothing);
+        expect(done, findsOneWidget);
+        expect(goOn, findsNothing);
+        expect(guide, findsNothing);
+      }
+
+      expectOneCard();
+      final state = tester.state(card);
+      final places = (tester.getRect(card), tester.getRect(mascot));
+
+      await _act(tester, _previous('a front'), "Change to Don't know");
+      await study.settle();
+      expect(shownText(_goalMet), findsOneWidget);
+      expect(goOn, findsOneWidget);
+      expect(widgetWithShownText(AppButton, "That's all for today"), findsOne);
+      expect(done, findsNothing);
+      expect(shownTextContaining('Your next review is'), findsNothing);
+      // The same card, which does not come in again.
+      expect(tester.state(card), same(state));
+      expect((tester.getRect(card), tester.getRect(mascot)), places);
+
+      await _act(tester, _previous('a front'), 'Change to Know');
+      await study.settle();
+      expectOneCard();
+      expect(tester.state(card), same(state));
+
+      // Opened again the same day, every card is seen.
+      await study.reopen();
+      await study.settle();
+      expect(shownText("You've seen every card"), findsOneWidget);
+      expect(done, findsOneWidget);
+      expect(guide, findsNothing);
+      expect((tester.getRect(card), tester.getRect(mascot)), places);
+    },
+  );
+
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     testWidgets(
       'in the ${mode.name} theme the current card, the stack and the summary meet the contrast and tap target guidelines',

@@ -60,7 +60,8 @@ Future<void> openStudy(BuildContext context, DeckSelection decks) async {
 ///
 /// Reaching the day's goal, finishing a backlog and running out of cards each
 /// say so in the next card's place ([MomentCard]), below the card just
-/// answered, which still takes a change.
+/// answered, which still takes a change. A goal reached by the last card says
+/// so once, on one card.
 ///
 /// On a device's first session, a coach teaches the swipes on the cards, and
 /// "안내 다시 보기" shows it again.
@@ -265,13 +266,18 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
       ),
       SessionStudying(:final previous, moment: final moment?) => (
         previous,
-        _moment(context, moment, allSeen: false),
+        moment == SessionMoment.goalReached
+            ? _endCard(context, goal: true, left: true)
+            : _backlogDone(context),
       ),
+      // A backlog done with no card left says no more than that.
       SessionAllSeen(:final previous, :final moment) => (
         previous,
-        moment == null
-            ? _allSeen(context)
-            : _moment(context, moment, allSeen: true),
+        _endCard(
+          context,
+          goal: moment == SessionMoment.goalReached,
+          left: false,
+        ),
       ),
       SessionStudying(:final current, :final previous) => (
         previous,
@@ -320,19 +326,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
         ),
       ),
     };
-    if (previous == null || previous.isEmpty && state is SessionAllSeen) {
-      return Padding(
-        padding: previous == null
-            ? EdgeInsets.zero
-            : const EdgeInsets.fromLTRB(
-                StudyStyle.cardMargin,
-                StudyStyle.topGap,
-                StudyStyle.cardMargin,
-                StudyStyle.currentBottomGap,
-              ),
-        child: current,
-      );
-    }
+    if (previous == null) return current;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     Widget switcher(
       Widget? child,
@@ -358,8 +352,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     // otherwise the card answered last in the session, or the day's last card
     // from an earlier session, or, while studying, the empty place's outline.
     final Widget? above = switch (state) {
-      SessionStudying() ||
-      SessionAllSeen() when _coach == _CoachStep.redecide => AnimatedBuilder(
+      SessionStudying() when _coach == _CoachStep.redecide => AnimatedBuilder(
         key: const ValueKey('coach'),
         animation: _demo,
         builder: (context, _) => PreviousCardDemo(
@@ -423,55 +416,63 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     );
   }
 
-  /// [moment] in the next card's place, with [allSeen] where no card is left
-  /// to go on to. The goal's takes the guide's row too.
-  Widget _moment(
-    BuildContext context,
-    SessionMoment moment, {
-    required bool allSeen,
-  }) {
+  /// A backlog's last review answered, above the guide's row, as the current
+  /// card stands.
+  Widget _backlogDone(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final goal = moment == SessionMoment.goalReached;
-    final card = MomentCard(
-      key: ValueKey(moment),
-      mascot: goal,
-      title: goal ? l10n.goalReachedTitle : l10n.backlogDoneTitle,
-      line: l10n.studyMayGoOn,
-      onGoOn: _session.goOn,
-      // "오늘은 여기까지" goes without the finished screen.
-      onDone: () => Navigator.of(context).pop(),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: MomentCard(
+            key: const ValueKey('backlogDone'),
+            title: l10n.backlogDoneTitle,
+            line: l10n.studyMayGoOn,
+            onGoOn: _session.goOn,
+            // "오늘은 여기까지" goes without the finished screen.
+            onDone: () => Navigator.of(context).pop(),
+          ),
+        ),
+        const SizedBox(height: StudyStyle.guideGap),
+        // Going on brings a card for the coach to show on.
+        _coachCaption() ??
+            GuideButton(
+              onGuide: () {
+                _session.goOn();
+                setState(_startCoach);
+              },
+            ),
+      ],
     );
-    // Going on brings a card for the coach to show on.
-    return goal
-        ? card
-        : _overGuide(card, () {
-            _session.goOn();
-            setState(_startCoach);
-          });
   }
 
-  /// That no card is left, in the next card's place.
-  Widget _allSeen(BuildContext context) {
+  /// The day's [goal] met, or no card left, in the next card's place and the
+  /// guide's row's. With cards [left] it offers to go on to them; with none it
+  /// says when the next review is. The goal's card is one card, which stays as
+  /// it is changed from the one to the other.
+  Widget _endCard(
+    BuildContext context, {
+    required bool goal,
+    required bool left,
+  }) {
     final l10n = AppLocalizations.of(context);
-    return _overGuide(
-      FutureBuilder(
-        key: const ValueKey('allSeen'),
-        future: _nextReview ??= _session.nextReview(),
-        builder: (context, next) => MomentCard(
-          title: l10n.allSeenTitle,
-          line: switch (next.data) {
-            null => null,
-            final day when _isTomorrow(day) => l10n.allSeenTomorrow,
-            final day => l10n.allSeenLater(day),
-          },
-          onDone: _leave,
-        ),
+    return FutureBuilder(
+      key: ValueKey(goal ? 'goalReached' : 'allSeen'),
+      future: left ? null : _nextReview ??= _session.nextReview(),
+      builder: (context, next) => MomentCard(
+        mascot: true,
+        title: goal ? l10n.goalReachedTitle : l10n.allSeenTitle,
+        line: left
+            ? l10n.studyMayGoOn
+            : switch (next.data) {
+                null => null,
+                final day when _isTomorrow(day) => l10n.allSeenTomorrow,
+                final day => l10n.allSeenLater(day),
+              },
+        onGoOn: left ? _session.goOn : null,
+        // "오늘은 여기까지" goes without the finished screen.
+        onDone: left ? () => Navigator.of(context).pop() : _leave,
       ),
-      // With no card to swipe, the coach shows its last step alone.
-      () => setState(() {
-        _startCoach();
-        _coach = _CoachStep.redecide;
-      }),
     );
   }
 
@@ -485,16 +486,6 @@ class _StudyScreenState extends ConsumerState<StudyScreen>
     );
     return !day.isAfter(today.add(const Duration(days: 1)));
   }
-
-  /// [card] above the guide's row, as the current card stands.
-  Widget _overGuide(Widget card, VoidCallback onGuide) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Expanded(child: card),
-      const SizedBox(height: StudyStyle.guideGap),
-      _coachCaption() ?? GuideButton(onGuide: onGuide),
-    ],
-  );
 
   /// The coach's progress through its cycle: held where the card is out under
   /// reduce motion, so each step is a still image.
