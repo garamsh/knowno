@@ -40,14 +40,14 @@ const text = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
 /** A store's transaction id, which RevenueCat's example answers as a string or a number. */
-const id = (value: unknown): string | undefined =>
+export const orderNumber = (value: unknown): string | undefined =>
   Number.isSafeInteger(value) ? String(value) : text(value);
 
 const amount = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
 /** An ISO timestamp or milliseconds since the epoch, as an ISO timestamp. */
-function time(value: unknown): string | undefined {
+export function time(value: unknown): string | undefined {
   const at = typeof value === "string"
     ? Date.parse(value)
     : typeof value === "number"
@@ -91,7 +91,7 @@ export function subscriptionPayments(subscriptions: unknown): Found {
     const base = text(subscription.product_plan_identifier);
     const refunded = time(subscription.refunded_at);
     payments.push(known({
-      order_number: id(subscription.store_transaction_id),
+      order_number: orderNumber(subscription.store_transaction_id),
       store,
       // Google Play's product and base plan, as an event names them.
       product: base === undefined ? key : `${key}:${base}`,
@@ -144,13 +144,13 @@ export function eventPayments(body: unknown): Found {
   if (at === undefined) {
     return {
       payments: [],
-      unreadable: id(event.transaction_id) !== undefined,
+      unreadable: orderNumber(event.transaction_id) !== undefined,
     };
   }
   return {
     unreadable: false,
     payments: [known({
-      order_number: id(event.transaction_id),
+      order_number: orderNumber(event.transaction_id),
       store: text(event.store)?.toLowerCase(),
       product: text(event.product_id),
       plan: "pro",

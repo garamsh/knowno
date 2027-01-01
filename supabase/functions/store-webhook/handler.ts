@@ -5,6 +5,9 @@
  * user id. A failure answers non-200, so RevenueCat retries; an unknown user or an event to ignore
  * answers 200.
  *
+ * What an event says of a refund, or of a purchase, is kept by order number before the reads, which
+ * ask for it (ADR 0359); a value of the event sets no plan otherwise.
+ *
  * Every payment the reads and the event tell of is then recorded (ADR 0365). A record that fails
  * takes no plan back: a webhook answers non-200, so RevenueCat sends it again, and a later read
  * writes it.
@@ -29,7 +32,16 @@ import {
   type Payment,
   subscriptionPayments,
 } from "./payments.ts";
-import { type Applied, apply, begin, record, secrets } from "./store.ts";
+import { saidOf } from "./purchases.ts";
+import {
+  type Applied,
+  apply,
+  begin,
+  keepSaid,
+  purchases,
+  record,
+  secrets,
+} from "./store.ts";
 
 /** How a request ended; a refusal's body carries the same code. */
 export type Outcome =
@@ -171,6 +183,9 @@ async function handle(request: Request, deps: HandlerDeps): Promise<Result> {
     const userIds = usersOf(body);
     if (userIds.length === 0) return { outcome: "ignored" };
     if (vault.apiKey === null) return { outcome: "not_configured" };
+    // Before the reads, which then tell the refunded purchase from the others.
+    const said = saidOf(body);
+    if (said !== null) await keepSaid(userIds, said, supabase);
     const ended = await converge(
       userIds,
       vault.apiKey,
@@ -216,11 +231,17 @@ async function converge(
   );
   let unreadable = event.unreadable;
   const readOf = (userId: string) =>
-    read(userId, apiKey, deps.fetch, (subscriptions) => {
-      const found = subscriptionPayments(subscriptions);
-      paid.get(userId)?.push(...found.payments);
-      unreadable ||= found.unreadable;
-    });
+    read(
+      userId,
+      apiKey,
+      deps.fetch,
+      (orderNumbers) => purchases(userId, orderNumbers, supabase),
+      (subscriptions) => {
+        const found = subscriptionPayments(subscriptions);
+        paid.get(userId)?.push(...found.payments);
+        unreadable ||= found.unreadable;
+      },
+    );
   let pending = new Map<string, Entitlement>();
   for (const userId of userIds) {
     pending.set(userId, await readOf(userId));

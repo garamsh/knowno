@@ -293,6 +293,13 @@ values ('knowno_store_webhook_authorization',
   vault.create_secret('seed-not-a-real-webhook-value', 'knowno_store_webhook_authorization'),
   '5eed0000-0000-4000-8000-0000000000a3');
 
+-- The purchase that grant came from, and one refunded before it.
+insert into private.store_purchases (order_number, user_id, expires_at, refunded, refund_said_at)
+values
+  ('seed-1001', '5eed0000-0000-4000-8000-0000000000a1', now() + interval '20 days', false, null),
+  ('seed-1000', '5eed0000-0000-4000-8000-0000000000a1', now() + interval '15 days', true,
+    now() - interval '11 days');
+
 -- One sync-route call of the Free learner.
 insert into private.store_sync_attempts (user_id)
 values ('5eed0000-0000-4000-8000-0000000000a1');

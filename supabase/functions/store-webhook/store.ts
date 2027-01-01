@@ -1,11 +1,13 @@
 /**
  * The two RevenueCat secrets in Vault and the store grant, through `public.store_secrets` and
- * `public.apply_store_entitlement` (ADR 0241), and the record of a payment through
- * `public.record_store_payments` (ADR 0365).
+ * `public.apply_store_entitlement` (ADR 0241), what events said of each purchase, through
+ * `public.record_store_purchase` and `public.store_purchases` (ADR 0359), and the record of a payment
+ * through `public.record_store_payments` (ADR 0365).
  */
 
 import { type SupabaseDeps, SupabaseError } from "../_shared/auth.ts";
 import type { Payment } from "./payments.ts";
+import type { Purchase, Said } from "./purchases.ts";
 
 /** What Vault holds, each null while the owner has set none. */
 export type Secrets = {
@@ -21,11 +23,11 @@ export type Applied =
   | "unchanged"
   | "no_user";
 
-async function rpc(
+async function post(
   name: string,
   body: Record<string, unknown>,
   deps: SupabaseDeps,
-): Promise<unknown> {
+): Promise<Response> {
   const response = await deps.fetch(`${deps.url}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: {
@@ -41,8 +43,14 @@ async function rpc(
     await response.body?.cancel();
     throw new SupabaseError(`${name} answered ${response.status}`);
   }
-  return await response.json();
+  return response;
 }
+
+const rpc = async (
+  name: string,
+  body: Record<string, unknown>,
+  deps: SupabaseDeps,
+): Promise<unknown> => await (await post(name, body, deps)).json();
 
 /**
  * The webhook's Authorization value and the RevenueCat API key. Throws [SupabaseError] when the
@@ -92,6 +100,67 @@ export async function apply(
     return answer;
   }
   throw new SupabaseError("apply_store_entitlement answered another outcome");
+}
+
+/**
+ * Keeps what an event [said] of a purchase, as the first of [userIds] that exists. Throws
+ * [SupabaseError] when the database cannot be reached or does not take it.
+ */
+export async function keepSaid(
+  userIds: readonly string[],
+  said: Said,
+  deps: SupabaseDeps,
+): Promise<void> {
+  const response = await post("record_store_purchase", {
+    user_ids: userIds,
+    order_number: said.orderNumber,
+    expires_at: said.expiresAt,
+    refunded: said.refunded,
+    said_at: said.at,
+  }, deps);
+  await response.body?.cancel();
+}
+
+/** A date the database answers, in milliseconds since the epoch, or null. */
+function date(value: unknown): number | null {
+  if (value === null) return null;
+  const at = typeof value === "string" ? Date.parse(value) : NaN;
+  if (Number.isNaN(at)) {
+    throw new SupabaseError("store_purchases answered a bad date");
+  }
+  return at;
+}
+
+/**
+ * What events said of the purchases [orderNumbers] and of those of [userId] not over. Throws
+ * [SupabaseError] when the database cannot be reached or answers another shape.
+ */
+export async function purchases(
+  userId: string,
+  orderNumbers: readonly string[],
+  deps: SupabaseDeps,
+): Promise<Purchase[]> {
+  const rows = await rpc("store_purchases", {
+    user_id: userId,
+    order_numbers: orderNumbers,
+  }, deps);
+  if (!Array.isArray(rows)) {
+    throw new SupabaseError("store_purchases answered no rows");
+  }
+  return rows.map((row: unknown) => {
+    if (
+      typeof row !== "object" || row === null || !("order_number" in row) ||
+      typeof row.order_number !== "string" || !("expires_at" in row) ||
+      !("refunded_at" in row)
+    ) {
+      throw new SupabaseError("store_purchases answered a bad row");
+    }
+    return {
+      orderNumber: row.order_number,
+      expiresAt: date(row.expires_at),
+      refundedAt: date(row.refunded_at),
+    };
+  });
 }
 
 /**
