@@ -1,7 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { AppIcon } from "@/design/app-icon";
+import { PageLoadLink } from "@/design/page-load-link";
 
 import { SellerInfo } from "./seller-info";
 
@@ -26,13 +26,13 @@ export function LegalDocument({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-list flex-col gap-section-gap px-gutter py-6">
       <header className="flex flex-col gap-2">
-        <Link
+        <PageLoadLink
           href="/"
           aria-label="처음으로"
           className="-ml-3 flex size-tap-target self-start items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <AppIcon name="back" className="size-6" />
-        </Link>
+        </PageLoadLink>
         <h1 className="text-title">{title}</h1>
         <p className="text-secondary text-muted">시행일 {effectiveDate}</p>
       </header>

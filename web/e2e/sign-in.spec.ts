@@ -21,8 +21,10 @@ async function recordFirstBodyBackground(page: Page) {
 }
 
 test.describe("signed out", () => {
-  test("opening the app lands on /login, which offers Google sign-in", async ({ page }) => {
-    await page.goto("/");
+  test("opening a signed-in page lands on /login, which offers Google sign-in", async ({
+    page,
+  }) => {
+    await page.goto("/decks");
 
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "알아몰라", exact: true })).toBeVisible();

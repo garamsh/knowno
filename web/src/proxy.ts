@@ -18,6 +18,9 @@ const publicPaths = new Set([
   "/privacy/2026-12-22",
 ]);
 
+/** Where the page a visitor with no session sees at `/` lives, which `/` is rewritten into (ADR 0383). */
+const introPath = "/intro";
+
 /** The paths a signed-out visitor may open on the admin host: its sign-in and the code exchange. */
 const adminPublicPaths = new Set(["/login", "/auth/callback"]);
 
@@ -36,8 +39,9 @@ export const serviceOriginHeader = "x-knowno-service-origin";
  * path of the admin host but the code exchange is rewritten into the admin area, so no page of the
  * service opens there. On both hosts it refreshes the Supabase session, whose cookies stay on the
  * host that set them, and sends a signed-out visitor to that host's `/login`; on the service's it
- * keeps an AI app's consent to return to after sign-in (ADR 0126); on the admin host it opens,
- * once, the page an admin left to sign in again. Server Actions re-verify the
+ * keeps an AI app's consent to return to after sign-in (ADR 0126), and serves a visitor with no
+ * session cookie the intro page at `/` (ADR 0383); on the admin host it opens, once, the page an
+ * admin left to sign in again. Server Actions re-verify the
  * session themselves (stack-nextjs §5).
  */
 export async function proxy(request: NextRequest) {
@@ -52,6 +56,15 @@ export async function proxy(request: NextRequest) {
     const path = pathname.slice(adminRoot.length) || "/";
     return NextResponse.redirect(`${deployment.admin.origin}${path}${search}`, 308);
   }
+
+  // The intro page has one address, `/`.
+  if (!onAdminHost && pathname === introPath) {
+    const home = request.nextUrl.clone();
+    home.pathname = "/";
+    return NextResponse.redirect(home, 308);
+  }
+  // Read before the session is, which clears the cookies of one that has ended.
+  const introduced = !onAdminHost && pathname === "/" && asksForIntro(request);
 
   let response = NextResponse.next({ request });
   // What Supabase asks of the response besides the cookies: that no cache keeps it.
@@ -84,6 +97,7 @@ export async function proxy(request: NextRequest) {
     return intoAdminArea(request, response, sessionHeaders, deployment.service.origin);
   }
 
+  if (session.kind === "signed-out" && introduced) return intro(request);
   if (session.kind === "signed-out" && !publicPaths.has(pathname)) {
     const redirect = toLogin(request, response);
     const authorization = searchParams.get("authorization_id");
@@ -163,6 +177,31 @@ function intoAdminArea(
 }
 
 /**
+ * Whether [request], for `/`, opens the intro page for a visitor with no session: a page load
+ * without a session cookie. One whose session has ended still holds the cookie and goes to
+ * `/login`. So does a move or a prefetch of the client router, which `Sec-Fetch-Dest` names
+ * `empty`: the router would keep the intro page as `/` and show it again after sign-in. A crawler
+ * sends no such header and gets the page.
+ */
+function asksForIntro(request: NextRequest): boolean {
+  const loadsPage = (request.headers.get("sec-fetch-dest") ?? "document") !== "empty";
+  const reads = request.method === "GET" || request.method === "HEAD";
+  return reads && loadsPage && !request.cookies.getAll().some(({ name }) => SESSION.test(name));
+}
+
+/**
+ * The intro page at `/`. It is prerendered, which Next.js sends as storable by a shared cache for a
+ * year, while `/` is 홈 to whoever is signed in: no cache may keep it.
+ */
+function intro(request: NextRequest) {
+  const page = request.nextUrl.clone();
+  page.pathname = introPath;
+  const rewrite = NextResponse.rewrite(page, { request });
+  rewrite.headers.set("Cache-Control", "private, no-cache, no-store, max-age=0, must-revalidate");
+  return rewrite;
+}
+
+/**
  * A redirect to [path] of this host, carrying the session cookies [response] cleared or
  * refreshed, and dropping [cookie], which asked for it.
  */
@@ -186,6 +225,12 @@ function toLogin(request: NextRequest, response: NextResponse) {
   for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
   return redirect;
 }
+
+/**
+ * The name of a cookie `@supabase/ssr` keeps a session in, whole or in numbered chunks. The code
+ * verifier a sign-in leaves while it is under way, `…-auth-token-code-verifier`, is not one.
+ */
+const SESSION = /^sb-.+-auth-token(\.\d+)?$/;
 
 /** How long the consent cookie is kept, as long as Supabase Auth keeps an authorization open: ten minutes. */
 const consentCookieSeconds = 600;

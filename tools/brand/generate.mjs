@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes every brand file from the drawings in tools/brand/, the mark and the mascot's expressions, and playing.svg, what 홈 plays with,
 // over the one body.svg, and wordmarks.json, the outlines of 알아몰라 and knowno in Pretendard
-// ExtraBold (app/assets/fonts/): the SVGs of web/public/, the PNGs of app/assets/brand/ and
+// ExtraBold (app/assets/fonts/), and intro-words.json, the intro page's words in the same: the SVGs of web/public/, the PNGs of app/assets/brand/ and
 // web/public/, and the parts each client's Mascot moves, as Dart for the app and SVG markup for the
 // web, and the study coach's hand, coach-hand.svg, as the paths each client draws in its theme's
 // colours, a note's covers, which covers.mjs describes, the icons, which icons.mjs does, and 홈's scene, which
@@ -142,16 +142,57 @@ const expressions = {
   sleepy: canvas(drawing("sleepy")),
 };
 
+/** The mascot in the intro page's scenes, still and on the web alone: looking down at a book, and smiling at what is beside it. */
+const scenes = { looking: canvas(drawing("looking")), smiling: canvas(drawing("smiling")) };
+
 const vectors = {
   "web/public/favicon.svg": canvas(onSquare(cobalt)),
   ...Object.fromEntries(
-    Object.entries(expressions).map(([name, art]) => [`web/public/brand/knowno-${name}.svg`, art]),
+    Object.entries({ ...expressions, ...scenes }).map(([name, art]) => [`web/public/brand/knowno-${name}.svg`, art]),
   ),
   "web/public/brand/knowno-lockup-light.svg": lockup(white, cobalt),
   "web/public/brand/knowno-lockup-dark.svg": lockup(darkCard, darkAccent),
+  // On the intro page's cobalt, in both themes.
+  "web/public/brand/knowno-lockup-on-hero.svg": lockup(white, white),
   "web/public/brand/knowno-stacked-light.svg": stacked("ko", white, cobalt),
   "web/public/brand/knowno-stacked-dark.svg": stacked("ko", darkCard, darkAccent),
 };
+
+/** The intro page's words, each outlined at 1000 units an em from its baseline's start. */
+const introWords = JSON.parse(readFileSync(join(root, "tools/brand/intro-words.json"), "utf8"));
+
+/** The intro page's [text] [size] high with its baseline's start at ([x], [y]). */
+const line = (text, x, y, size, fill) =>
+  `<path fill="${fill}" transform="translate(${x} ${y}) scale(${size / 1000})" d="${introWords[text].d}"/>`;
+
+/** The intro page's [text] turned by [angle] about ([x], [y]), its baseline's middle. */
+const floating = (text, x, y, size, angle, fill) =>
+  `<g transform="translate(${x} ${y}) rotate(${angle})">${line(text, places((-introWords[text].width * size) / 2000), 0, size, fill)}</g>`;
+
+/** The picture a shared link to the web shows: the intro page's headline beside the mascot and the words over it. */
+const shareSize = { width: 1200, height: 630 };
+const share = svg(
+  shareSize.width,
+  shareSize.height,
+  `<rect width="${shareSize.width}" height="${shareSize.height}" fill="${cobalt}"/>` +
+    `<g transform="translate(64 52) scale(.3)">${circled(0, 0, lockupCircle, white)}${word(
+      wordmarks.ko,
+      lockupCircle + lockupGap,
+      (lockupCircle - wordHeight(wordmarks.ko, wordScale(wordmarks.ko))) / 2,
+      wordScale(wordmarks.ko),
+      white,
+    )}</g>` +
+    line("잊을 때쯤", 64, 279, 72, white) +
+    line("다시 보여 드립니다", 64, 365, 72, white) +
+    `<g transform="translate(640 212) scale(.528)"><g transform="translate(150 300) scale(.86)">${mark}</g>` +
+    floating("abundant", 372, 236, 76, -5, "#FFE9A8") +
+    floating("1446년", 790, 170, 86, 5, white) +
+    floating("Gracias", 884, 372, 56, 7, "#BFF0DC") +
+    floating("광합성", 196, 398, 54, -7, "#FFD2DE") +
+    floating("H₂O", 560, 70, 50, -2, "#C9D6FB") +
+    "</g>",
+  wordmarks.ko.text,
+);
 
 /** The elements of an SVG fragment as a tree of { tag, attrs, children }; the drawings hold nothing else. */
 const parse = (markup) => {
@@ -449,6 +490,7 @@ const rasters = [
   square("app/assets/brand/splash/splash-dark.png", canvas(centred(onCircle(darkCard), 0.8)), 640),
   square("app/assets/brand/splash/android12-light.png", canvas(centred(mark, 0.6)), 1152),
   square("app/assets/brand/splash/android12-dark.png", canvas(centred(onCircle(darkCard), 0.6)), 1152),
+  { path: "web/public/share.png", source: share, ...shareSize, opaque: true },
   square("web/public/favicon-32.png", canvas(onSquare(cobalt)), 32, true),
   square("web/public/apple-touch-icon.png", canvas(onSquare(cobalt)), 180, true),
   square("web/public/icon-192.png", canvas(onSquare(cobalt)), 192, true),

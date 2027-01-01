@@ -35,6 +35,12 @@ const pairs: [string, string, string][] = [
   ["a note row's progress on the surface", "muted", "surface"],
   ["the date and the breadcrumb on the ground", "muted", "ground"],
   ["the admin's red final button's label on its fill", "on-dont-know-text", "dont-know-text"],
+  ["the intro page's words on the hero", "on-hero", "hero"],
+  ["the intro page's sentence on the surface", "ink-2", "surface"],
+  ["a word on the intro page's amber paper", "ink", "tint-amber"],
+  ["a word on the intro page's green paper", "ink", "tint-green"],
+  ["a word on the intro page's pink paper", "ink", "tint-red"],
+  ["a day on the intro page's calendar", "ink-2", "raised"],
   ["what a notice says on its bar", "ink", "notice"],
   ["a notice's action on its fill", "on-notice-button", "notice-button"],
   ["a marked answer on its mark", "ink", "hidden"],
@@ -128,6 +134,23 @@ const statePairs: [string, string, string, string][] = [
   ["the coach's 다음 on its fill", "on-primary", "primary", "on-primary"],
   ["Google's label on its fill", "google-label", "google-fill", "google-label"],
 ];
+
+/** The intro page's start button, the same amber in both themes. */
+describe("the intro page's start button", () => {
+  const property = (name: string) =>
+    new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(globalsCss)?.[1] ?? "";
+
+  it.each(["light", "dark"] as const)(
+    "meets WCAG AA at rest, hovered and pressed, and 3:1 against the hero, in the %s theme",
+    (theme) => {
+      const label = property("intro-amber-ink");
+      const fill = property("intro-amber");
+      expect(contrast(label, fill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(label, layered(fill, label, stateShare))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, themes[theme].get("hero") ?? "")).toBeGreaterThanOrEqual(3);
+    },
+  );
+});
 
 describe("the text of a hovered or pressed control", () => {
   it("is measured under a layer that darkens its fill", () => {

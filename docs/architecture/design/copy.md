@@ -9,6 +9,7 @@ The voice every string on the phone and the web is written in, the one term per 
 Every string is written as one writer would write it ([ADR 0024](../adr/0024-one-voice-and-a-sheet-action-rule.md)).
 
 - Korean, in `app/lib/l10n/app_ko.arb`, is 해요체 throughout: plain, short, and consistent in its sentence endings ("아직 노트가 없어요.", "카드 3장을 만들었어요"). No sentence ends in 합쇼체 ("…ㅂ니다", "…ㅂ니까"); `app/test/l10n/voice_test.dart` fails on one.
+- The web's intro page alone is in 합쇼체, as the owner approved it ([ADR 0383](../adr/0383-open-the-intro-page-at-the-root-to-a-visitor-with-no-session-through-the-proxy.md), [`web-intro.md`](../web-intro.md)); every screen past it is 해요체.
 - The web's terms of service and privacy policy are the exception, in 합쇼체 ([`web-legal.md`](../web-legal.md) §Documents).
 - A count of cards or of people past a thousand has a comma, "1,200장".
 - A label or a button names its action ("로그아웃", "그래도 추가").

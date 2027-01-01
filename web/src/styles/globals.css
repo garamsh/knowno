@@ -6,6 +6,13 @@
 @import "./home-grass.css";
 
 /* The tokens of app/lib/design/theme.dart (docs/architecture/design/theme.md), light first. */
+/* The intro page's amber and the ink on it, the same in both themes as its drawing has them, so no
+   `--color-*` token of the theme (ADR 0383). */
+:root {
+  --intro-amber: #ffe9a8;
+  --intro-amber-ink: #13224a;
+}
+
 @theme {
   --color-ground: #eef3ff;
   --color-surface: #ffffff;
@@ -186,6 +193,23 @@
   --text-card-body: 17px;
   --text-card-body--line-height: 27px;
   --text-card-body--font-weight: 500;
+  /* The intro page's alone (ADR 0383), in Pretendard: each grows with the window between a phone's
+     size and a wide screen's, in rem so that the browser's text size moves it. */
+  --text-intro-title: clamp(2.875rem, 1.25rem + 3.85vw, 5.875rem);
+  --text-intro-title--line-height: 1.2;
+  --text-intro-title--font-weight: 800;
+  --text-intro-title--letter-spacing: -0.035em;
+  --text-intro-heading: clamp(2.125rem, 1.25rem + 2vw, 3.625rem);
+  --text-intro-heading--line-height: 1.2;
+  --text-intro-heading--font-weight: 800;
+  --text-intro-heading--letter-spacing: -0.035em;
+  --text-intro-body: clamp(1.125rem, 0.75rem + 1.5vw, 1.5rem);
+  --text-intro-body--line-height: 1.65;
+  --text-intro-body--font-weight: 500;
+  --text-intro-action: clamp(1.25rem, 1.125rem + 0.52vw, 1.75rem);
+  --text-intro-action--line-height: 1.3;
+  --text-intro-action--font-weight: 800;
+
   /* 설정's own three sizes and the bar's title (AppType.settings*, ADR 0369). */
   --text-settings-title: 28px;
   --text-settings-title--line-height: 36px;

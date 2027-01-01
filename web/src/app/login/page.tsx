@@ -16,7 +16,7 @@ import { LeftOnSignOut } from "./_components/left-on-sign-out";
 export const metadata: Metadata = { title: "로그인 · 알아몰라" };
 
 /**
- * The sign-in page, the only page a signed-out visitor can open, as the phone's welcome draws
+ * The sign-in page, as the phone's welcome draws
  * it: the stacked logo and what the app does on the ground's panel, then Google's, Apple's and the email
  * code's ways in and the terms the user agrees to.
  */

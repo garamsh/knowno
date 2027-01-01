@@ -13,4 +13,4 @@ export function listed(path: (typeof listedPaths)[number]) {
 }
 
 /** The pages anyone may read, which alone are listed. */
-export const listedPaths = ["/terms", "/privacy"] as const;
+export const listedPaths = ["/", "/terms", "/privacy"] as const;

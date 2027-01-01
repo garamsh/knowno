@@ -12,6 +12,8 @@ import { supabaseUnreachable } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { connectedProgramCookies, signedInCookies } from "@/testing/session";
 
+/** `/`, which a visitor with no session opens as the intro page, and where that page lives (ADR 0383). */
+const introRoutes = ["/", "/intro"];
 const publicRoutes = [
   "/login",
   "/auth/callback",
@@ -107,7 +109,10 @@ const selfGatedRoutes = [
 const gatedRoutes = [
   ...routes.filter(
     (route) =>
-      !publicRoutes.includes(route) && !selfGatedRoutes.includes(route) && !isAdminRoute(route),
+      !introRoutes.includes(route) &&
+      !publicRoutes.includes(route) &&
+      !selfGatedRoutes.includes(route) &&
+      !isAdminRoute(route),
   ),
   "/no-such-page",
 ];
@@ -141,7 +146,7 @@ describe("the sign-in gate", () => {
   });
 
   it("lets a signed-in visitor open every route", async () => {
-    for (const route of gatedRoutes) {
+    for (const route of ["/", ...gatedRoutes]) {
       expect((await visit(route, signedIn)).location, route).toBeNull();
     }
   });
@@ -210,6 +215,74 @@ describe("the sign-in gate", () => {
       { name: consentCookie, value: "abc_123-XYZ" },
     ]);
     expect(response?.headers.get("location")).toBeNull();
+  });
+});
+
+describe("the intro page at /", () => {
+  let signedIn: Cookie[];
+  beforeAll(async () => {
+    signedIn = await signedInCookies();
+  });
+
+  /** Where the proxy serves `/` from, or null where it serves 홈 or redirects. */
+  const servedFrom = (response: Response | null) => {
+    const rewrite = response?.headers.get("x-middleware-rewrite");
+    return rewrite ? new URL(rewrite).pathname : null;
+  };
+
+  it("opens for a page load without a session cookie, kept by no cache", async () => {
+    for (const headers of [undefined, { "sec-fetch-dest": "document" }]) {
+      const { response } = await respond("/", [], service, headers);
+      expect(servedFrom(response)).toBe("/intro");
+      expect(response?.headers.get("location")).toBeNull();
+      expect(response?.headers.get("cache-control")).toMatch(/^private,.*no-store/);
+    }
+    // Control: a signed-in visitor's `/` is 홈.
+    const { response } = await respond("/", signedIn);
+    expect(servedFrom(response)).toBeNull();
+    expect(response?.headers.get("location")).toBeNull();
+  });
+
+  it("does not open for a session that has ended, which goes to /login", async () => {
+    const [name = ""] = signedIn.map((cookie) => cookie.name.replace(/\.\d+$/, ""));
+    for (const ended of [name, `${name}.0`]) {
+      const { response } = await respond("/", [{ name: ended, value: "base64-e30" }]);
+      expect(servedFrom(response), ended).toBeNull();
+      expect(response?.headers.get("location"), ended).toBe("http://localhost:3000/login");
+    }
+    // Control: what a sign-in left half way keeps is no session.
+    const { response } = await respond("/", [{ name: `${name}-code-verifier`, value: "x" }]);
+    expect(servedFrom(response)).toBe("/intro");
+  });
+
+  it("is not handed to the client router, whose moves and prefetches go to /login", async () => {
+    const { response } = await respond("/", [], service, { "sec-fetch-dest": "empty" });
+    expect(servedFrom(response)).toBeNull();
+    expect(response?.headers.get("location")).toBe("http://localhost:3000/login");
+  });
+
+  it("has no other address: /intro moves to /, signed in or out", async () => {
+    for (const cookies of [[], signedIn]) {
+      const { response } = await respond("/intro", cookies);
+      expect(response?.status).toBe(308);
+      expect(response?.headers.get("location")).toBe("http://localhost:3000/");
+    }
+  });
+
+  it("opens on www as on the service's host, and there too a signed-in visitor's / is 홈", async () => {
+    const www = "http://www.localhost:3000";
+    const { response } = await respond("/", [], www);
+    expect(servedFrom(response)).toBe("/intro");
+    expect(response?.headers.get("cache-control")).toMatch(/^private,.*no-store/);
+    const { response: home } = await respond("/", signedIn, www);
+    expect(servedFrom(home)).toBeNull();
+    expect(home?.headers.get("location")).toBeNull();
+  });
+
+  it("does not open on the admin host", async () => {
+    const { response } = await respond("/", [], adminHost);
+    expect(servedFrom(response)).toBeNull();
+    expect(new URL(response?.headers.get("location") ?? "", served).pathname).toBe("/login");
   });
 });
 

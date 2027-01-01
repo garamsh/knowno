@@ -132,7 +132,7 @@ test.describe("signed out", () => {
     );
 
     // Control: the service's own sign-in is unchanged, on the service's host.
-    await page.goto(`${service}/`);
+    await page.goto(`${service}/account`);
     await expect(page).toHaveURL(`${service}/login`);
     await expect(page.getByRole("heading", { name: "알아몰라", exact: true })).toBeVisible();
   });
@@ -294,7 +294,7 @@ test.describe("signed in", () => {
     }
 
     // The admin host's session is its own: the service's host is still signed out.
-    await page.goto(`${service}/`);
+    await page.goto(`${service}/account`);
     await expect(page).toHaveURL(`${service}/login`);
 
     // 로그아웃 ends the admin host's session and opens its sign-in.
