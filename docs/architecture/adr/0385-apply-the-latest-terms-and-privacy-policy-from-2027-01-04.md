@@ -12,7 +12,7 @@ Append-only: once merged, the body below is not rewritten. A fact later found wr
 
 ## Decision
 
-The later text applies from 2027-01-04, with its items, recipients, periods and rights unchanged. It names what changes from the text in force, that of 2026-12-22 for the privacy policy and of 2026-11-30 for the terms. The text posted for 2027-01-04 never applies: it stays at its address, word for word, under a notice saying so.
+The later text applies from 2027-01-04, with its recipients, periods and rights unchanged and one item added to what it collects: a purchase's record names the order number. It names what changes from the text in force, that of 2026-12-22 for the privacy policy and of 2026-11-30 for the terms. The text posted for 2027-01-04 never applies: it stays at its address, word for word, under a notice saying so.
 
 ## Consequences
 
