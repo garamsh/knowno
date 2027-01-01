@@ -23,6 +23,10 @@ const OTHER = "other";
 /** The one tool the model answers with. */
 export const REFINE_TOOL = "refine_cards";
 
+/** What a first answer that changed no card is told: to look again, and not to change for its sake. */
+export const ASK_AGAIN =
+  `That changed no card. Read the request again and go through the cards one by one. Call ${REFINE_TOOL} once more with every card the request fits. When it fits none, because each is already as asked, the request is not about these cards, or you are not sure of what you would add, call it with nothing to change again: that is a right answer too.`;
+
 /** The instructions; code-owned, since the tool and its checks change with them. */
 export const REFINE_PROMPT =
   `You refine a learner's flashcards. Each turn holds one request and the cards it is about, as JSON. Answer with one call of ${REFINE_TOOL} and write nothing else.

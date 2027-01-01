@@ -15,7 +15,7 @@ import {
   REFINE_LIMIT_MS,
 } from "./refine.ts";
 import { readCard } from "../_shared/input.ts";
-import { MAX_ADDED, REFINE_PROMPT } from "./refine_prompt.ts";
+import { ASK_AGAIN, MAX_ADDED, REFINE_PROMPT } from "./refine_prompt.ts";
 
 type Row = Record<string, unknown>;
 
@@ -449,6 +449,84 @@ Deno.test("nothing changed is no error of the model's and is not counted", async
     );
     assert.equal(logs[0]!.outcome, "no_changes");
   }
+});
+
+Deno.test("a first answer that changes no card is asked for once more, against one that changes a card", async () => {
+  const good = change(1, made("광합성이 일어나는 곳", EASY));
+  const same = change(1, made("광합성이 일어나는 곳", "엽록체"));
+  for (
+    const [first, second, asked, status] of [
+      [[], [good], 2, 200],
+      [[same], [good], 2, 200],
+      [[], [], 2, 422],
+      [[good], [], 1, 200],
+    ] as const
+  ) {
+    for (const body of [easier(LIGHT, MEMBRANE), asks("쉽게", LIGHT)]) {
+      const fake = fakeOf(({ told }) => ({
+        call: { cards: told === null ? first : second },
+      }));
+      const result = await refine(fake, body);
+      assert.equal(result.status, status);
+      assert.equal(fake.asked.length, asked);
+      assert.equal(fake.finished[0]!.changed, status === 200);
+      // Every call is charged, one that changed nothing too.
+      assert.deepEqual(
+        [fake.finished[0]!.model_calls, fake.finished[0]!.input_tokens],
+        [asked, 1000 * asked],
+      );
+      if (asked === 2) assert.equal(fake.asked[1]!.told, ASK_AGAIN);
+    }
+  }
+});
+
+Deno.test("of several calls, the one that changed no card alone is asked again", async () => {
+  const fake = fakeOf((asked) =>
+    asked.turn.cards[0]!.number === 1 && asked.told === null
+      ? { call: { cards: [] } }
+      : everyCard(asked)
+  );
+  const cards = many(30);
+  const { json } = await refine(fake, easier(...cards));
+  assert.deepEqual(
+    fake.asked.map(({ turn, told }) => [turn.cards[0]!.number, told !== null]),
+    [[1, false], [26, false], [1, true]],
+  );
+  assert.equal(json.changed.length, 30);
+  assert.equal(fake.finished[0]!.model_calls, 3);
+});
+
+Deno.test("no card is asked about again when a term of each is unsure, or to add more", async () => {
+  const unsure = (number: number) => ({
+    number,
+    term: "말",
+    meaning: "",
+    known: "unsure",
+  });
+  const all = fakeOf(answer({ terms: [unsure(1), unsure(2)], cards: [] }));
+  assert.equal((await refine(all, easier(LIGHT, MEMBRANE))).status, 422);
+  assert.equal(all.asked.length, 1);
+  // The control: one card of two is unsure, and stays so whatever the second answer says.
+  const one = fakeOf(({ told }) => ({
+    call: told === null ? { terms: [unsure(1)], cards: [] } : {
+      terms: [],
+      cards: [
+        change(1, made("광합성이 일어나는 곳", EASY)),
+        change(2, made("명반응이 일어나는 곳", EASY)),
+      ],
+    },
+  }));
+  const { json } = await refine(one, easier(LIGHT, MEMBRANE));
+  assert.equal(one.asked.length, 2);
+  assert.deepEqual(json.changed.map((card: Row) => card.id), [MEMBRANE.id]);
+  const more = fakeOf(answer({ facts: [], add: [] }));
+  const added = await refine(more, {
+    ...easier(LIGHT),
+    ask: { kind: "more" },
+    material: { kind: "text", text: "엽록체에서 광합성이 일어난다." },
+  });
+  assert.equal(added.status, 422);
+  assert.equal(more.asked.length, 1);
 });
 
 Deno.test("a card refused is asked for once more, those that were right kept", async () => {

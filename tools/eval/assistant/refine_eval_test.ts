@@ -211,7 +211,9 @@ Deno.test("every case reaches the model through the function, in the calls the p
     assert.equal(result.answer.error, "no_changes", one.id);
     calls += result.calls.length;
   }
-  assert.equal(calls, CASES.length + 3);
+  // The case of 100 cards is four calls. One that changes nothing is asked twice, but for `more`.
+  const more = CASES.filter(({ ask }) => ask.kind === "more").length;
+  assert.equal(calls, more + 2 * (CASES.length - more + 3));
   const stopped = await play(CASES[0]!, 0.0001);
   assert.equal(stopped.stopped, true);
   assert.equal(stopped.answer.status, 502);

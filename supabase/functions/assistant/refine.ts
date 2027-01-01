@@ -39,6 +39,7 @@ import {
 } from "./refine_cards.ts";
 import {
   type Ask,
+  ASK_AGAIN,
   REFINE_PROMPT,
   REFINE_TOOL,
   refineTool,
@@ -294,7 +295,10 @@ async function refine(
     return result.stop === "cut" ? { outcome: "cut" } : result;
   };
 
-  /** Refines [batch], asking once more for what came back wrong; a cut answer halves it once. */
+  /**
+   * Refines [batch], asking once more for what came back wrong, or for all of it when nothing
+   * changed; a cut answer halves it once.
+   */
   const work = async (
     batch: readonly Source[],
     halves: boolean,
@@ -343,18 +347,22 @@ async function refine(
       }
       const faults = answers.map(({ input }) => revision.take(input, batch));
       const reasons = faults.flatMap((fault) => fault.reasons);
-      if (reasons.length === 0) return;
-      pending = faults.flatMap((fault) => fault.numbers);
-      if (round === 1) failures.push({ outcome: "model_error" });
+      const wrong = reasons.length > 0;
+      if (!wrong && (round === 1 || !revision.untouched(batch))) return;
+      if (wrong) {
+        pending = faults.flatMap((fault) => fault.numbers);
+        if (round === 1) failures.push({ outcome: "model_error" });
+      }
       messages.push(
         ...result.messages,
         ...adapter.toolResults(result.toolCalls.map((toolCall) => ({
           call: toolCall,
-          content:
-            `Taken, but for what follows. Send that alone again, put right, or leave it out: ${
+          content: wrong
+            ? `Taken, but for what follows. Send that alone again, put right, or leave it out: ${
               reasons.join("; ")
-            }.`,
-          isError: true,
+            }.`
+            : ASK_AGAIN,
+          isError: wrong,
         }))),
       );
     }

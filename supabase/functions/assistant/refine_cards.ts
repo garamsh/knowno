@@ -273,6 +273,8 @@ export class Revision {
   readonly #failed = new Set<number>();
   /** The cards a line asks to have in plainer words: a second answer does not take it back. */
   readonly #plainer = new Set<number>();
+  /** The cards with a term the model was not sure of: a second answer does not take it back. */
+  readonly #unsure = new Set<number>();
 
   constructor(
     readonly sources: readonly Source[],
@@ -287,6 +289,15 @@ export class Revision {
   /** Whether a card was changed, added or taken out. */
   get any(): boolean {
     return this.#changed.size + this.#removed.size + this.#added.length > 0;
+  }
+
+  /** Whether no card of [batch] was changed or taken out, and one of them could have been. */
+  untouched(batch: readonly Source[]): boolean {
+    return this.kind !== "more" &&
+      !batch.some(({ number }) =>
+        this.#changed.has(number) || this.#removed.has(number)
+      ) &&
+      batch.some(({ number }) => !this.#unsure.has(number));
   }
 
   /** Marks the cards of [numbers] as ones that could not be done, but those that were. */
@@ -331,14 +342,16 @@ export class Revision {
     if (this.kind === "text" && args.asks === PLAINER) {
       for (const number of everything) this.#plainer.add(number);
     }
-    const unsure = new Set(
-      (Array.isArray(args.terms) ? args.terms : []).filter(isRecord)
-        .filter(({ known }) => known === UNSURE).map(({ number }) => number),
-    );
+    for (const term of Array.isArray(args.terms) ? args.terms : []) {
+      if (
+        isRecord(term) && term.known === UNSURE &&
+        typeof term.number === "number"
+      ) this.#unsure.add(term.number);
+    }
     for (const entry of cards) {
       const source = find(isRecord(entry) ? entry.number : null);
       if (
-        source === undefined || unsure.has(source.number) ||
+        source === undefined || this.#unsure.has(source.number) ||
         this.#changed.has(source.number) || this.#removed.has(source.number)
       ) continue;
       const refused = this.#change(
