@@ -25,7 +25,7 @@ function setupOf(over: Partial<ExamSetup> = {}) {
       { id: "b", name: "한국사 고려", cards: 112 },
     ],
     exam: null,
-    preview: vi.fn(() => Promise.resolve<ExamPlan | null>(enough)),
+    preview: vi.fn(() => Promise.resolve({ plan: enough })),
     save: vi.fn(() => Promise.resolve({ saved: true as const })),
     end: vi.fn(() => Promise.resolve({ saved: true as const })),
     ...over,
@@ -99,7 +99,7 @@ describe("the exam sheet", () => {
   it("says how far the days get where they are too few", async () => {
     const short = { ...enough, perDay: 80, total: 656, covers: 280, perDayForAll: 170 };
     const setup = setupOf({
-      preview: vi.fn(() => Promise.resolve({ ...short, shortOfTime: true })),
+      preview: vi.fn(() => Promise.resolve({ plan: { ...short, shortOfTime: true } })),
     });
     render(<ExamRow setup={setup} />);
     await press(screen.getByRole("button"));
@@ -140,13 +140,15 @@ describe("the exam sheet", () => {
   it("stays open and says why where a save is refused", async () => {
     const setup = setupOf({
       exam: { date: "2027-01-08", deckIds: ["b"] },
-      save: vi.fn(() => Promise.resolve({ saved: false as const, message: "저장하지 못했어요" })),
+      save: vi.fn(() =>
+        Promise.resolve({ saved: false as const, failure: "unreachable" as const }),
+      ),
     });
     render(<ExamRow setup={setup} />);
     await press(screen.getByRole("button"));
     await press(screen.getByRole("button", { name: "저장" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("저장하지 못했어요");
+    expect(screen.getByRole("alert")).toHaveTextContent("서버에 연결할 수 없어요");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

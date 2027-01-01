@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import { AppIcon } from "@/design/app-icon";
 import { buttonClass } from "@/design/button";
+import { unreachableMessage } from "@/design/read-failure";
 import { Section } from "@/design/section";
 import { Sheet } from "@/design/sheet";
 
@@ -19,6 +20,8 @@ const startingDays = 30;
 const lastDays = 730;
 
 const day = 86_400_000;
+
+const notSaved = "저장하지 못했어요. 다시 시도해 주세요.";
 
 /**
  * 시험 모드: the exam's date, its notes and what the days until then ask for, over "시험 모드 켜기",
@@ -56,8 +59,8 @@ export function ExamSheet({
     if (ids.length === 0) return;
     let stale = false;
     preview(at, ids).then(
-      (plan) => {
-        if (!stale) setShown({ asked, plan });
+      (result) => {
+        if (!stale) setShown({ asked, plan: "plan" in result ? result.plan : null });
       },
       () => {
         if (!stale) setShown({ asked, plan: null });
@@ -76,15 +79,15 @@ export function ExamSheet({
       try {
         const result = await run();
         if (result.saved) close();
-        else setProblem(result.message);
+        else setProblem(result.failure === "unreachable" ? unreachableMessage : notSaved);
       } catch {
-        setProblem("저장하지 못했어요. 다시 시도해 주세요.");
+        setProblem(notSaved);
       }
     });
   };
   const at = Date.parse(date);
   const left = daysUntil(today, date);
-  const plan = deckIds.length > 0 && shown?.asked === asked ? shown.plan : null;
+  const answered = deckIds.length > 0 && shown?.asked === asked ? shown : null;
   return (
     <Sheet title="시험 모드" close={close} busy={pending}>
       <div className="flex flex-col gap-5 pt-1 pb-2">
@@ -154,7 +157,12 @@ export function ExamSheet({
             </Section>
             <div className="flex flex-col gap-3">
               <div aria-live="polite" className="text-center break-keep empty:hidden">
-                {plan && <Estimate plan={plan} />}
+                {answered &&
+                  (answered.plan ? (
+                    <Estimate plan={answered.plan} />
+                  ) : (
+                    <p className="text-secondary text-muted">하루 분량을 셈하지 못했어요</p>
+                  ))}
               </div>
               {problem && (
                 <p role="alert" className="text-caption text-dont-know-text">

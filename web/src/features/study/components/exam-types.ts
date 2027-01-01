@@ -1,3 +1,5 @@
+import type { ServerFailure } from "@/supabase/failure";
+
 /** A note as the exam sheet lists it. */
 export type ExamNote = { id: string; name: string; cards: number };
 
@@ -15,7 +17,9 @@ export type ExamPlan = {
   shortOfTime: boolean;
 };
 
-export type ExamWrite = { saved: true } | { saved: false; message: string };
+export type ExamWrite = { saved: true } | { saved: false; failure: ServerFailure };
+
+export type ExamPreview = { plan: ExamPlan } | { failure: ServerFailure | "unreadable" };
 
 /** What the exam row and sheet are drawn from, and what they call. */
 export type ExamSetup = {
@@ -26,7 +30,7 @@ export type ExamSetup = {
   notes: ExamNote[];
   /** The exam that is on; null while none is. */
   exam: SavedExam | null;
-  preview: (date: string, deckIds: string[]) => Promise<ExamPlan | null>;
+  preview: (date: string, deckIds: string[]) => Promise<ExamPreview>;
   save: (date: string, deckIds: string[]) => Promise<ExamWrite>;
   end: () => Promise<ExamWrite>;
 };
