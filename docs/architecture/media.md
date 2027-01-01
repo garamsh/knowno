@@ -63,7 +63,7 @@ The `media` domain: the user's images and sounds, kept on the device and in the 
 
 ### Drawing
 
-- `MediaImage` draws the image covering its box, and its `fallback` while the image is read and when it cannot be. `NoteCover` gives it the deck's cover as the fallback, and a card's photo a frame of the image's own aspect ratio, so covering it draws it whole, with `ground` as the fallback ([`deck.md`](deck.md)).
+- `MediaImage` draws the image covering its box, and its `fallback` while the image is read and when it cannot be. `NoteCover` gives it the deck's cover as the fallback, and a card's photo a frame of the image's own aspect ratio, so covering it draws it whole, with `ground` as the fallback ([`deck.md`](deck.md)). An image leaves the image cache with the widget that drew it: each read gives new bytes, so nothing would find it there.
 
 ### Tests
 
