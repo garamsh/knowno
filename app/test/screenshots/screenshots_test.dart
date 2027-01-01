@@ -827,7 +827,7 @@ void main() {
       await tester.pumpAndSettle();
       for (
         var tries = 0;
-        tries < 10 && shownText(ko.allSeenTitle).evaluate().isEmpty;
+        tries < 10 && shownText(ko.allSeenNoteTitle).evaluate().isEmpty;
         tries++
       ) {
         await answer(ko.know);

@@ -282,7 +282,10 @@ describe("the deck page", () => {
       if (answered === "yesterday") {
         expect(screen.getByRole("region", { name: "현재 카드" })).toHaveTextContent("fini");
       } else {
-        expect(screen.getByRole("heading", { name: "카드를 모두 봤어요!" })).toBeInTheDocument();
+        // Another deck still has a card, so the end is this deck's.
+        expect(
+          screen.getByRole("heading", { name: "이 노트의 카드를 모두 봤어요!" }),
+        ).toBeInTheDocument();
       }
       // The close returns to this deck's page.
       expect(screen.getByRole("link", { name: "그만하기" }), answered).toHaveAttribute(
