@@ -5453,6 +5453,150 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'다음 달'**
   String get examNextMonth;
+
+  /// The sheet and the 설정 row of the picked daily study time.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 학습 시간'**
+  String get studyTimeTitle;
+
+  /// A study time's hours.
+  ///
+  /// In ko, this message translates to:
+  /// **'{hours}시간'**
+  String studyTimeHours(int hours);
+
+  /// A study time's minutes.
+  ///
+  /// In ko, this message translates to:
+  /// **'{minutes}분'**
+  String studyTimeMinutes(int minutes);
+
+  /// The unit after the hours' number.
+  ///
+  /// In ko, this message translates to:
+  /// **'시간'**
+  String get studyTimeHourUnit;
+
+  /// The unit after the minutes' number.
+  ///
+  /// In ko, this message translates to:
+  /// **'분'**
+  String get studyTimeMinuteUnit;
+
+  /// The button that shortens the study time.
+  ///
+  /// In ko, this message translates to:
+  /// **'줄이기'**
+  String get studyTimeLess;
+
+  /// The button that lengthens the study time.
+  ///
+  /// In ko, this message translates to:
+  /// **'늘리기'**
+  String get studyTimeMore;
+
+  /// Read for the large time, which a press turns into fields.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time}, 직접 쓰기'**
+  String studyTimeType(String time);
+
+  /// The cards the picked time holds.
+  ///
+  /// In ko, this message translates to:
+  /// **'약 {count}장'**
+  String studyTimeCards(int count);
+
+  /// In place of the count once the time holds every card.
+  ///
+  /// In ko, this message translates to:
+  /// **'가진 카드 {count}장 모두'**
+  String studyTimeAllCards(int count);
+
+  /// Where the day already holds an answer.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾼 시간은 내일부터예요'**
+  String get studyTimeTomorrow;
+
+  /// The row that opens exam mode.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험에 맞추기'**
+  String get studyTimeByExam;
+
+  /// The row that turns exam mode off for a time.
+  ///
+  /// In ko, this message translates to:
+  /// **'시간으로 맞추기'**
+  String get studyTimeByTime;
+
+  /// Under the days left while an exam sets the day.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 약 {count}장'**
+  String studyTimeExamCards(int count);
+
+  /// Asks before a time takes exam mode's place.
+  ///
+  /// In ko, this message translates to:
+  /// **'시험 모드를 끌까요?'**
+  String get studyTimeEndExamTitle;
+
+  /// What turning exam mode off leaves.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {time}으로 바뀌어요'**
+  String studyTimeEndExamLine(String time);
+
+  /// Turns exam mode off.
+  ///
+  /// In ko, this message translates to:
+  /// **'끄기'**
+  String get studyTimeEndExam;
+
+  /// 홈's line under today's count before the first answer, for a picked study time.
+  ///
+  /// In ko, this message translates to:
+  /// **'약 {time}'**
+  String homeAboutTime(String time);
+
+  /// The same line on a day the reviews make longer than the picked time.
+  ///
+  /// In ko, this message translates to:
+  /// **'복습할 카드가 많아요,​ 약 {time}'**
+  String homeStretched(String time);
+
+  /// The title of the sheet asking once for a longer daily time.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {time}으로 늘려 볼까요?'**
+  String studyTimeAskUp(String time);
+
+  /// The title of the sheet asking once for a shorter daily time.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {time}으로 줄여 볼까요?'**
+  String studyTimeAskDown(String time);
+
+  /// What the asked time holds.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 약 {count}장이에요'**
+  String studyTimeAskLine(int count);
+
+  /// The button taking the asked time.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time}으로 바꾸기'**
+  String studyTimeChange(String time);
+
+  /// The button keeping the time as it is.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time} 그대로'**
+  String studyTimeKeep(String time);
 }
 
 class _AppLocalizationsDelegate

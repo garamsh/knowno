@@ -522,6 +522,7 @@ void main() {
         head: _,
         minutes: _,
         time: _,
+        studyMinutes: _,
       ) = await device
           .progress();
       return (goal, finished, met);
@@ -605,6 +606,7 @@ void main() {
         reviews: 0,
         head: (reviews: 0, fresh: 0),
         time: null,
+        studyMinutes: null,
       ));
       await storeGoal(
         none.db,
@@ -644,6 +646,7 @@ void main() {
         head: _,
         minutes: _,
         time: _,
+        studyMinutes: _,
       ) = await device
           .progress();
       expect((goal, finished, met), (1, 1, true));
@@ -811,6 +814,7 @@ void main() {
           head: _,
           :minutes,
           time: _,
+          studyMinutes: _,
         ) = await readDayProgress(
           DeckRepository(db, clock: () => now, newId: () => 'unused'),
           StudyRepository(db, newId: () => 'unused'),

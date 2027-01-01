@@ -44,8 +44,11 @@ export 'src/study_goals.dart'
         settlePastGoals,
         shippedGoalDay,
         storeGoal;
+export 'src/day_progress.dart' show DayProgress, readDayProgress;
 export 'src/study_repository.dart' show StudyRepository;
 export 'src/study_screen.dart' show StudyScreen, openStudy;
+export 'src/study_time.dart' show Pace;
+export 'src/time_asked.dart' show keepTimeAsked, timeAsked;
 export 'src/time_goal.dart'
     show
         DayTime,

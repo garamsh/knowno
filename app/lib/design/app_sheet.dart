@@ -39,6 +39,8 @@ class AppSheet extends StatelessWidget {
     this.content,
     this.actions = const [],
     this.onClose,
+    this.compact = false,
+    this.maxScale,
   });
 
   final String title;
@@ -54,18 +56,34 @@ class AppSheet extends StatelessWidget {
   /// What the close button does; null for a sheet that has none.
   final VoidCallback? onClose;
 
+  /// Whether the gaps close, for a sheet to stand lower on a small screen.
+  final bool compact;
+
+  /// The most the title and the actions grow with the text size, so that
+  /// they leave [content] its room; null where they take the whole size.
+  final double? maxScale;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final body = this.body;
     final content = this.content;
     final onClose = this.onClose;
+    Widget held(Widget child) => switch (maxScale) {
+      null => child,
+      final most => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: most,
+        child: child,
+      ),
+    };
     final heading = Semantics(
       header: true,
-      child: Text(
-        keepWords(title),
-        semanticsLabel: title,
-        style: titleWritten ? AppType.deckName : AppType.title,
+      child: held(
+        Text(
+          keepWords(title),
+          semanticsLabel: title,
+          style: titleWritten ? AppType.deckName : AppType.title,
+        ),
       ),
     );
     return Padding(
@@ -73,9 +91,9 @@ class AppSheet extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             AppSpace.gutter,
-            AppSpace.s12,
+            compact ? AppSpace.s4 : AppSpace.s12,
             AppSpace.gutter,
             AppSpace.s16,
           ),
@@ -100,7 +118,7 @@ class AppSheet extends StatelessWidget {
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: AppSpace.s8,
+                    spacing: compact ? AppSpace.s4 : AppSpace.s8,
                     children: [
                       if (onClose == null)
                         heading
@@ -125,7 +143,7 @@ class AppSheet extends StatelessWidget {
                           ),
                         ),
                       if (content != null) ...[
-                        const SizedBox(height: AppSpace.s8),
+                        if (!compact) const SizedBox(height: AppSpace.s8),
                         content,
                       ],
                     ],
@@ -133,11 +151,11 @@ class AppSheet extends StatelessWidget {
                 ),
               ),
               if (actions.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.s24),
+                SizedBox(height: compact ? AppSpace.s12 : AppSpace.s24),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: AppSpace.s8,
-                  children: actions,
+                  children: actions.map(held).toList(),
                 ),
               ],
             ],

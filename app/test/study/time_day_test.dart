@@ -97,7 +97,29 @@ void main() {
       (before.goal, before.head, before.minutes, before.met),
     );
     expect(after.time, isNull);
+    expect(after.studyMinutes, isNull);
   });
+
+  test(
+    'while an exam is on the picked time is said and counts nothing',
+    () async {
+      await openEarly();
+      await study.saveExamPlus(true);
+      final deck = (await db.select(db.decks).get()).first;
+      await study.saveExam('2026-11-13', {DeckId(deck.id)}, at: _now);
+
+      final unpicked = await progress();
+      await picks(60);
+      final picked = await progress();
+
+      expect(
+        (unpicked.studyMinutes, unpicked.time),
+        (defaultStudyMinutes, null),
+      );
+      expect((picked.studyMinutes, picked.time), (60, null));
+      expect(picked.goal, unpicked.goal);
+    },
+  );
 
   test('from the day it opens every user is counted from the time', () async {
     final opened = await progress(examModeOpensAt);

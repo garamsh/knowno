@@ -28,6 +28,7 @@ class AppTextField extends StatelessWidget {
     this.style,
     this.textAlign = TextAlign.start,
     this.height = AppSize.field,
+    this.inset = AppSpace.s16,
     this.onChanged,
     this.onSubmitted,
   });
@@ -74,6 +75,9 @@ class AppTextField extends StatelessWidget {
   /// search over a list.
   final double height;
 
+  /// The room at the text's sides, drawn in for a field a few digits wide.
+  final double inset;
+
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
@@ -103,7 +107,7 @@ class AppTextField extends StatelessWidget {
         decoration: InputDecoration(
           // One line of body text, centred in the field's height.
           contentPadding: EdgeInsets.symmetric(
-            horizontal: AppSpace.s16,
+            horizontal: inset,
             vertical: (height - _line) / 2,
           ),
           hintText: hint,

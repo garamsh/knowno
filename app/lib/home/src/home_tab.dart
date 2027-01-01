@@ -20,9 +20,13 @@ import '../../sharing/sharing.dart';
 import '../../study/study.dart';
 import 'above_menu.dart';
 import 'exam_days.dart';
+import 'goal_chip.dart';
 import 'goal_day.dart';
 import 'new_deck.dart';
 import 'open_assistant.dart';
+import 'open_study_time.dart';
+import 'study_time_ask.dart';
+import 'study_time_sheet.dart';
 
 /// 홈, one screen: the sky, with the app's name, the profile button and the
 /// day's words, over a hill on the ground, with the mascot on its crest; on
@@ -75,7 +79,7 @@ class HomeTab extends ConsumerWidget {
             decks: all,
             builder: (context, overview) {
               final cardless = counts.values.every((count) => count == 0);
-              return GoalDayMotion(
+              final home = GoalDayMotion(
                 overview: switch (overview) {
                   TodayOverview() when !cardless => overview,
                   _ => null,
@@ -83,7 +87,7 @@ class HomeTab extends ConsumerWidget {
                 builder: (context, moving) => _Home(
                   face: cardless
                       ? _cardless(context, decks)
-                      : _face(context, overview, all, exam),
+                      : _face(context, ref, overview, all, exam),
                   assistant: assistant,
                   ground: switch (overview) {
                     _ when cardless => null,
@@ -108,6 +112,14 @@ class HomeTab extends ConsumerWidget {
                   growing: moving.growing,
                   onSettings: onSettings,
                 ),
+              );
+              return StudyTimeAsking(
+                time: switch (overview) {
+                  TodayOverview(:final progress) when !cardless =>
+                    progress.time,
+                  _ => null,
+                },
+                child: home,
               );
             },
           ),
@@ -156,6 +168,7 @@ class HomeTab extends ConsumerWidget {
   /// is read, and only the action while it cannot be.
   _Face? _face(
     BuildContext context,
+    WidgetRef ref,
     TodayOverviewRead overview,
     DeckSelection all,
     String? exam,
@@ -168,17 +181,27 @@ class HomeTab extends ConsumerWidget {
         onPressed: () => unawaited(openStudy(aboveMenu(context), all)),
       ),
     ];
-    _Face count(int cards, MascotExpression mascot, String over, String line) =>
-        _Face(
-          mascot: mascot,
-          eyebrow: over,
-          title: l10n.homeCards(cards),
-          invite: l10n.assistantInviteCards,
-          titleStyle: AppType.heroFigure,
-          line: line,
-          exam: exam,
-          actions: actions,
-        );
+    _Face count(
+      int cards,
+      MascotExpression mascot,
+      String over,
+      String line, {
+      VoidCallback? onOver,
+    }) => _Face(
+      mascot: mascot,
+      eyebrow: over,
+      onEyebrow: onOver,
+      title: l10n.homeCards(cards),
+      invite: l10n.assistantInviteCards,
+      titleStyle: AppType.heroFigure,
+      line: line,
+      exam: exam,
+      actions: actions,
+    );
+    // "오늘의 목표" opens the study time, where that is open.
+    VoidCallback? opens(DayProgress progress) => progress.studyMinutes == null
+        ? null
+        : () => unawaited(openStudyTime(context, ref, progress));
     return switch (overview) {
       TodayOverview(
         progress: (
@@ -190,6 +213,7 @@ class HomeTab extends ConsumerWidget {
           met: _,
           minutes: _,
           time: _,
+          studyMinutes: _,
         ),
       ) =>
         _Face(
@@ -211,6 +235,7 @@ class HomeTab extends ConsumerWidget {
           met: _,
           minutes: _,
           time: _,
+          studyMinutes: _,
         )
             when finished >= goal =>
           count(
@@ -227,14 +252,22 @@ class HomeTab extends ConsumerWidget {
           head: _,
           met: _,
           :final minutes,
-          time: _,
+          :final time,
+          studyMinutes: _,
         ) =>
-          count(
-            goal,
-            MascotExpression.thinking,
-            l10n.homeGoal,
-            minutes == null ? ' ' : l10n.homeAbout(minutes),
-          ),
+          count(goal, MascotExpression.thinking, l10n.homeGoal, switch ((
+            minutes,
+            time,
+          )) {
+            (null, _) => ' ',
+            (final minutes?, null) => l10n.homeAbout(minutes),
+            (final minutes?, DayTime(stretched: true)) => l10n.homeStretched(
+              studyTimeWords(l10n, minutes),
+            ),
+            (final minutes?, _) => l10n.homeAboutTime(
+              studyTimeWords(l10n, minutes),
+            ),
+          }, onOver: opens(progress)),
         (
           :final goal,
           :final finished,
@@ -244,12 +277,14 @@ class HomeTab extends ConsumerWidget {
           met: _,
           minutes: _,
           time: _,
+          studyMinutes: _,
         ) =>
           count(
             goal,
             MascotExpression.thinking,
             l10n.homeGoal,
             l10n.homeFinished(finished),
+            onOver: opens(progress),
           ),
       },
       OverviewUnavailable() => _Face(
@@ -294,6 +329,7 @@ final class _Face {
   const _Face({
     required this.mascot,
     this.eyebrow,
+    this.onEyebrow,
     this.title,
     this.invite,
     this.titleStyle = AppType.title,
@@ -304,6 +340,9 @@ final class _Face {
 
   final MascotExpression mascot;
   final String? eyebrow;
+
+  /// What [eyebrow] opens; null where it is words alone.
+  final VoidCallback? onEyebrow;
   final String? title;
   final String? invite;
   final TextStyle titleStyle;
@@ -480,12 +519,7 @@ class _SkyState extends State<_Sky> {
     Widget words(String text, TextStyle style, {bool header = false}) => _clear(
       Semantics(
         header: header,
-        child: Text(
-          keepWords(text),
-          semanticsLabel: text,
-          textAlign: TextAlign.center,
-          style: style.copyWith(color: colors.onHero),
-        ),
+        child: ClauseLine(text, style: style.copyWith(color: colors.onHero)),
       ),
     );
     return ColoredBox(
@@ -532,7 +566,13 @@ class _SkyState extends State<_Sky> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       spacing: small ? 0 : AppSpace.s4,
                       children: [
-                        if (eyebrow != null) words(eyebrow, AppType.label),
+                        if (eyebrow != null)
+                          switch (face!.onEyebrow) {
+                            null => words(eyebrow, AppType.label),
+                            final open => _clear(
+                              GoalChip(label: eyebrow, onPressed: open),
+                            ),
+                          },
                         if (title != null)
                           words(title, face!.titleStyle, header: true),
                         if (line != null) words(line, AppType.bodyStrong),

@@ -17,6 +17,7 @@ import 'home_tab.dart';
 import 'notes_tab.dart';
 import 'past_conversation.dart';
 import 'record_tab.dart';
+import 'study_time_row.dart';
 import 'unnamed_conversation.dart';
 
 /// The tabs, in the order the bar shows them.
@@ -135,6 +136,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// The rows of 설정's "학습".
   static List<Widget> _studyRows(WidgetRef ref) => [
+    if (ref.watch(examOpenProvider) &&
+        (ref.watch(decksProvider).value?.isNotEmpty ?? false))
+      const StudyTimeRow(),
     const AutoplayAudioRow(),
     const PartOfSpeechPresetsRow(),
     if (ref.watch(pastConversationProvider)) const PastConversationRow(),
