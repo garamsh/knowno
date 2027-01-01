@@ -34,8 +34,11 @@ export function useChecking(ai: "Claude" | "ChatGPT", say: (words: string) => vo
       return;
     }
     const known = before.current;
-    if (now.some((one) => its(one) || (known !== null && !known.has(one.clientId)))) {
-      router.replace(`/account/connect?connected=${ai.toLowerCase()}`);
+    const added = known === null ? [] : now.filter((one) => !known.has(one.clientId));
+    const made = added.find(its) ?? now.find(its) ?? added[0];
+    if (made) {
+      const query = new URLSearchParams({ connected: ai.toLowerCase(), client: made.clientId });
+      router.replace(`/account/connect?${query}`);
     } else if (asked) {
       setMissed(true);
     }

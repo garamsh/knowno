@@ -290,6 +290,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the connection just made is said until that one is cut, with another left',
+    (tester) async {
+      await pumpPage(tester);
+      await tap(tester, 'Claude');
+      await tap(tester, 'Claude에 연결하기');
+      ai.connections = [
+        connection('c1', 'Claude'),
+        connection('c2', 'ChatGPT'),
+        connection('c3', 'Other App'),
+      ];
+      await comeBack(tester);
+
+      /// Cuts the connection listed [at] that place.
+      Future<void> cut(int at) async {
+        await tester.ensureVisible(shownText('끊기').at(at));
+        await tester.pumpAndSettle();
+        await tester.tap(shownText('끊기').at(at));
+        await tester.pumpAndSettle();
+        await tap(tester, '연결 끊기');
+      }
+
+      await cut(2);
+      expect(shownText('Other App'), findsNothing);
+      expect(shownText('Claude와 연결됐어요'), findsOneWidget);
+
+      ai.revokeFails = true;
+      await cut(0);
+      expect(shownText('연결을 끊지 못했어요. 다시 시도해 주세요.'), findsOneWidget);
+      expect(shownText('Claude와 연결됐어요'), findsOneWidget);
+
+      ai.revokeFails = false;
+      await cut(0);
+      expect(shownText('Claude와 연결됐어요'), findsNothing);
+      expect(shownTextContaining('Claude에서 이렇게'), findsNothing);
+      expect(shownTextContaining('ChatGPT에서 이렇게'), findsOneWidget);
+    },
+  );
+
   testWidgets('a cut that fails is said and leaves the connection', (
     tester,
   ) async {

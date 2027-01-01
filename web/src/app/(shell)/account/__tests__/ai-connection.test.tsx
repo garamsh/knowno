@@ -182,11 +182,65 @@ describe("AI 연결's list", () => {
     expect(screen.queryByText(/이렇게 말해 보세요/)).not.toBeInTheDocument();
   });
 
+  const justConnected = () =>
+    render(
+      () => (
+        <AiConnections
+          locked={false}
+          noteNames={[]}
+          fresh={{ ai: "Claude", clientId: "client-1" }}
+        />
+      ),
+      {},
+    );
+  const linked = () => screen.queryByRole("heading", { name: "Claude와 연결됐어요" });
+
+  const cut = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(await screen.findByRole("button", { name: `${name} 연결 끊기` }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "연결 끊기" }));
+  };
+
   it("says the AI just connected", async () => {
     grants("Claude");
-    await render(() => <AiConnections locked={false} noteNames={[]} fresh="Claude" />, {});
+    await justConnected();
 
     expect(await screen.findByRole("heading", { name: "Claude와 연결됐어요" })).toBeVisible();
+  });
+
+  it("stops saying so once that one is cut, with another left, and on a reopen", async () => {
+    grants("Claude", "ChatGPT");
+    const user = userEvent.setup();
+    const first = await justConnected();
+
+    await cut(user, "Claude");
+
+    await waitFor(() => {
+      expect(linked()).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText("Claude에서 이렇게 말해 보세요")).not.toBeInTheDocument();
+    expect(screen.getByText("ChatGPT에서 이렇게 말해 보세요")).toBeVisible();
+
+    first.unmount();
+    await justConnected();
+    await screen.findByRole("button", { name: "ChatGPT 연결 끊기" });
+    expect(linked()).not.toBeInTheDocument();
+  });
+
+  it("keeps saying so while another is cut, or where its own cut fails", async () => {
+    const state = grants("Claude", "ChatGPT");
+    const user = userEvent.setup();
+    await justConnected();
+
+    await cut(user, "ChatGPT");
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "ChatGPT 연결 끊기" })).not.toBeInTheDocument();
+    });
+    expect(linked()).toBeVisible();
+
+    state.cutDown = true;
+    await cut(user, "Claude");
+    expect(await screen.findByText("연결을 끊지 못했어요. 다시 시도해 주세요.")).toBeVisible();
+    expect(linked()).toBeVisible();
   });
 });
 
@@ -215,7 +269,9 @@ describe("connecting Claude", () => {
     await comeBack();
 
     await waitFor(() => {
-      expect(testRouter.replace).toHaveBeenCalledWith("/account/connect?connected=claude");
+      expect(testRouter.replace).toHaveBeenCalledWith(
+        "/account/connect?connected=claude&client=client-9",
+      );
     });
   });
 
@@ -321,7 +377,9 @@ describe("connecting ChatGPT", () => {
     await user.click(screen.getByRole("button", { name: "연결 확인" }));
 
     await waitFor(() => {
-      expect(testRouter.replace).toHaveBeenCalledWith("/account/connect?connected=chatgpt");
+      expect(testRouter.replace).toHaveBeenCalledWith(
+        "/account/connect?connected=chatgpt&client=client-1",
+      );
     });
   });
 });

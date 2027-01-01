@@ -59,8 +59,8 @@ class AiConnectionPage extends ConsumerStatefulWidget {
 }
 
 class _AiConnectionPageState extends ConsumerState<AiConnectionPage> {
-  /// Whether a connection was made from this page just now.
-  var _fresh = false;
+  /// The client connected from this page just now, said while it is listed.
+  String? _made;
 
   /// The clients being cut.
   final _cutting = <String>{};
@@ -127,7 +127,7 @@ class _AiConnectionPageState extends ConsumerState<AiConnectionPage> {
             l10n.aiSayFix(notes.elementAtOrNull(1) ?? notes.first),
           ];
     return [
-      if (_fresh) const _Fresh(),
+      if (connections.any((one) => one.clientId == _made)) const _Fresh(),
       SettingsGroup(
         children: [
           for (final one in connections)
@@ -181,12 +181,12 @@ class _AiConnectionPageState extends ConsumerState<AiConnectionPage> {
   );
 
   Future<void> _openClaude() async {
-    setState(() => _fresh = false);
-    final connected = await Navigator.of(context)
-        .push(MaterialPageRoute<bool>(builder: (_) => const ClaudePage()));
+    setState(() => _made = null);
+    final made = await Navigator.of(context)
+        .push(MaterialPageRoute<String>(builder: (_) => const ClaudePage()));
     if (!mounted) return;
     ref.invalidate(aiConnectionsProvider);
-    setState(() => _fresh = connected ?? false);
+    setState(() => _made = made);
   }
 
   Future<void> _offerPlus() async {
@@ -218,10 +218,7 @@ class _AiConnectionPageState extends ConsumerState<AiConnectionPage> {
       confirmLabel: l10n.aiCutConfirm,
     );
     if (!confirmed || !mounted) return;
-    setState(() {
-      _fresh = false;
-      _cutting.add(one.clientId);
-    });
+    setState(() => _cutting.add(one.clientId));
     try {
       await ref.read(aiConnectionsServerProvider).revoke(one.clientId);
       if (mounted) ref.invalidate(aiConnectionsProvider);
