@@ -32,6 +32,7 @@ import {
   studyDayStart,
   studyDayWindow,
 } from "./queue";
+import { readStudyTime, type StudyTime } from "./read-study-time";
 import { type StudyDayCount, studyDayCounts } from "./stats";
 import { parseGoal } from "./study-days";
 import { type DayGoal, firstGoalDay } from "./study-goals";
@@ -94,6 +95,8 @@ export type Today = {
   week: StudyDayCount[];
   /** The date of every study day with an answer; empty without [week]. */
   studied: ReadonlySet<string>;
+  /** The picked study time the day is counted from, or null where the time does not count it. */
+  studyTime: StudyTime | null;
   /** The time zone the day is read in. */
   timeZone: string;
 };
@@ -131,7 +134,7 @@ export async function readToday(
       .select(columns, counted ? { count: "exact" } : {})
       .eq("user_id", session.userId);
 
-  const [read, before, states, window, goals, week, ran] = await Promise.all([
+  const [read, before, states, window, goals, week, ran, time] = await Promise.all([
     selectAll((from, to, counted) =>
       reviews("id, card_id, rating, reviewed_at, duration_ms", counted)
         .gte("reviewed_at", new Date(start).toISOString())
@@ -145,6 +148,7 @@ export async function readToday(
     readLatestGoals(supabase, session.userId, studyDateOf(start, timeZone)),
     options.week ? readWeek(supabase, now, timeZone) : { week: [], studied: new Set<string>() },
     readModels(supabase, session.userId),
+    readStudyTime(supabase, session.userId, start, timeZone),
   ]);
   if ("failure" in read) return read;
   if ("failure" in before) return before;
@@ -153,6 +157,7 @@ export async function readToday(
   if ("failure" in goals) return goals;
   if ("failure" in week) return week;
   if ("failure" in ran) return ran;
+  if ("failure" in time) return time;
   const answers: StoredAnswer[] = [];
   for (const row of read.rows) {
     const answer = parseAnswer(row);
@@ -246,6 +251,7 @@ export async function readToday(
       streakBefore: before.streak,
       week: week.week,
       studied: week.studied,
+      studyTime: time.study,
       timeZone,
     },
   };

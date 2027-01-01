@@ -1,0 +1,633 @@
+{
+  "days": [
+    {
+      "name": "new cards fill the time the reviews leave",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 30,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 100,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 30,
+        "fresh": 10,
+        "minutes": 10,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 40,
+        "all": false
+      }
+    },
+    {
+      "name": "reviews that fill the time leave no new card",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 60,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 100,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 60,
+        "fresh": 0,
+        "minutes": 10,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 60,
+        "all": false
+      }
+    },
+    {
+      "name": "reviews up to the limit are all taken, longer than the time",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 120,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 100,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 120,
+        "fresh": 0,
+        "minutes": 20,
+        "stretched": true
+      },
+      "preview": {
+        "cards": 120,
+        "all": false
+      }
+    },
+    {
+      "name": "past the limit the reviews are those of the time",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 121,
+          "overdue": 121,
+          "week": 0
+        },
+        "unstarted": 100,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 60,
+        "fresh": 0,
+        "minutes": 10,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 60,
+        "all": false
+      }
+    },
+    {
+      "name": "past the limit what keeps up with the reviews waiting",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 2000,
+          "overdue": 1400,
+          "week": 0
+        },
+        "unstarted": 0,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 100,
+        "fresh": 0,
+        "minutes": 17,
+        "stretched": true
+      },
+      "preview": {
+        "cards": 100,
+        "all": false
+      }
+    },
+    {
+      "name": "the week's reviews count twice towards keeping up",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 1000,
+          "overdue": 0,
+          "week": 700
+        },
+        "unstarted": 0,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 100,
+        "fresh": 0,
+        "minutes": 17,
+        "stretched": true
+      },
+      "preview": {
+        "cards": 100,
+        "all": false
+      }
+    },
+    {
+      "name": "keeping up stops at the limit",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 3000,
+          "overdue": 2800,
+          "week": 0
+        },
+        "unstarted": 0,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 120,
+        "fresh": 0,
+        "minutes": 20,
+        "stretched": true
+      },
+      "preview": {
+        "cards": 120,
+        "all": false
+      }
+    },
+    {
+      "name": "fewer new cards than the time holds",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 0,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 3,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 0,
+        "fresh": 3,
+        "minutes": 2,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 3,
+        "all": true
+      }
+    },
+    {
+      "name": "no card at all",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 0,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 0,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 120,
+      "day": {
+        "reviews": 0,
+        "fresh": 0,
+        "minutes": 0,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 0,
+        "all": true
+      }
+    },
+    {
+      "name": "a whole day of study",
+      "minutes": 1440,
+      "basis": {
+        "due": {
+          "today": 100,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 5000,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 8640,
+      "day": {
+        "reviews": 100,
+        "fresh": 2846,
+        "minutes": 1440,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 2946,
+        "all": true
+      }
+    },
+    {
+      "name": "a long time grows by two hours at the most",
+      "minutes": 180,
+      "basis": {
+        "due": {
+          "today": 1801,
+          "overdue": 1801,
+          "week": 0
+        },
+        "unstarted": 0,
+        "pace": {
+          "reviewMs": 10000,
+          "firstMs": 30000
+        }
+      },
+      "limit": 1800,
+      "day": {
+        "reviews": 1080,
+        "fresh": 0,
+        "minutes": 180,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 1080,
+        "all": false
+      }
+    },
+    {
+      "name": "one review longer than the time is still taken",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 1,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 0,
+        "pace": {
+          "reviewMs": 900000,
+          "firstMs": 900000
+        }
+      },
+      "limit": 1,
+      "day": {
+        "reviews": 1,
+        "fresh": 0,
+        "minutes": 15,
+        "stretched": true
+      },
+      "preview": {
+        "cards": 1,
+        "all": true
+      }
+    },
+    {
+      "name": "past the limit one slow review is taken",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 5,
+          "overdue": 5,
+          "week": 0
+        },
+        "unstarted": 10,
+        "pace": {
+          "reviewMs": 900000,
+          "firstMs": 900000
+        }
+      },
+      "limit": 1,
+      "day": {
+        "reviews": 1,
+        "fresh": 0,
+        "minutes": 15,
+        "stretched": true
+      },
+      "preview": {
+        "cards": 1,
+        "all": false
+      }
+    },
+    {
+      "name": "a new card longer than the time is not started",
+      "minutes": 10,
+      "basis": {
+        "due": {
+          "today": 0,
+          "overdue": 0,
+          "week": 0
+        },
+        "unstarted": 10,
+        "pace": {
+          "reviewMs": 900000,
+          "firstMs": 900000
+        }
+      },
+      "limit": 1,
+      "day": {
+        "reviews": 0,
+        "fresh": 0,
+        "minutes": 0,
+        "stretched": false
+      },
+      "preview": {
+        "cards": 0,
+        "all": false
+      }
+    }
+  ],
+  "asks": [
+    {
+      "name": "half as much again on 5 of the last 7 days asks for longer",
+      "chosen": 10,
+      "days": [
+        {
+          "times": 2,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        },
+        {
+          "times": 5,
+          "cards": 15,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": {
+        "way": "up",
+        "minutes": 20
+      }
+    },
+    {
+      "name": "on 4 of the last 7 days it does not",
+      "chosen": 10,
+      "days": [
+        {
+          "times": 3,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        },
+        {
+          "times": 4,
+          "cards": 15,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "reviews past the limit do not ask within 7 days",
+      "chosen": 10,
+      "days": [
+        {
+          "times": 7,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 121,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "reviews past the limit ask after more than 7 days",
+      "chosen": 10,
+      "days": [
+        {
+          "times": 8,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 121,
+      "limit": 120,
+      "ask": {
+        "way": "up",
+        "minutes": 20
+      }
+    },
+    {
+      "name": "reviews at the limit do not ask",
+      "chosen": 10,
+      "days": [
+        {
+          "times": 8,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 120,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "7 of the last 14 days missed asks for shorter",
+      "chosen": 30,
+      "days": [
+        {
+          "times": 7,
+          "cards": 5,
+          "goal": 10,
+          "met": false
+        },
+        {
+          "times": 7,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": {
+        "way": "down",
+        "minutes": 20
+      }
+    },
+    {
+      "name": "6 of the last 14 days missed does not",
+      "chosen": 30,
+      "days": [
+        {
+          "times": 6,
+          "cards": 5,
+          "goal": 10,
+          "met": false
+        },
+        {
+          "times": 8,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "missed days before the last 14 are not counted",
+      "chosen": 30,
+      "days": [
+        {
+          "times": 7,
+          "cards": 5,
+          "goal": 10,
+          "met": false
+        },
+        {
+          "times": 14,
+          "cards": 10,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "20 minutes goes down to 10",
+      "chosen": 20,
+      "days": [
+        {
+          "times": 7,
+          "cards": 5,
+          "goal": 10,
+          "met": false
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": {
+        "way": "down",
+        "minutes": 10
+      }
+    },
+    {
+      "name": "10 minutes is never asked to go down",
+      "chosen": 10,
+      "days": [
+        {
+          "times": 7,
+          "cards": 5,
+          "goal": 10,
+          "met": false
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "shorter wins over longer",
+      "chosen": 20,
+      "days": [
+        {
+          "times": 7,
+          "cards": 5,
+          "goal": 10,
+          "met": false
+        },
+        {
+          "times": 7,
+          "cards": 15,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": {
+        "way": "down",
+        "minutes": 10
+      }
+    },
+    {
+      "name": "the longest time is not asked to go up",
+      "chosen": 1440,
+      "days": [
+        {
+          "times": 7,
+          "cards": 15,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": null
+    },
+    {
+      "name": "a longer time stops at a whole day",
+      "chosen": 1435,
+      "days": [
+        {
+          "times": 7,
+          "cards": 15,
+          "goal": 10,
+          "met": true
+        }
+      ],
+      "due": 0,
+      "limit": 120,
+      "ask": {
+        "way": "up",
+        "minutes": 1440
+      }
+    }
+  ]
+}
