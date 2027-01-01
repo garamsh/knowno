@@ -1,5 +1,6 @@
 export { AnalysisView } from "./components/analysis-view";
 export { StreakDays } from "./components/streak-days";
+export { GoalDay, GoalGrass, GoalScene, GoalStreak } from "./components/goal-day";
 export { StudyScreen } from "./components/study-screen";
 export { StudyStateRead } from "./components/study-state-read";
 export { readRequestTime } from "./read-time";

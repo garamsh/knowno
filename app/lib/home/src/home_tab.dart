@@ -21,6 +21,7 @@ import '../../study/study.dart';
 import 'above_menu.dart';
 import 'exam_days.dart';
 import 'goal_chip.dart';
+import 'goal_day.dart';
 import 'new_deck.dart';
 import 'open_assistant.dart';
 import 'open_study_time.dart';
@@ -78,27 +79,39 @@ class HomeTab extends ConsumerWidget {
             decks: all,
             builder: (context, overview) {
               final cardless = counts.values.every((count) => count == 0);
-              final home = _Home(
-                face: cardless
-                    ? _cardless(context, decks)
-                    : _face(context, ref, overview, all, exam),
-                assistant: assistant,
-                ground: switch (overview) {
-                  _ when cardless => null,
-                  TodayOverview(:final streak, :final week) => StreakDays(
-                    streak: streak,
-                    week: week,
-                  ),
-                  OverviewUnavailable(:final message) => _ProblemRow(
-                    message: message,
-                  ),
-                  OverviewPending() => null,
+              final home = GoalDayMotion(
+                overview: switch (overview) {
+                  TodayOverview() when !cardless => overview,
+                  _ => null,
                 },
-                grass: switch (overview) {
-                  TodayOverview(:final grass) when !cardless => grass,
-                  _ => 0,
-                },
-                onSettings: onSettings,
+                builder: (context, moving) => _Home(
+                  face: cardless
+                      ? _cardless(context, decks)
+                      : _face(context, ref, overview, all, exam),
+                  assistant: assistant,
+                  ground: switch (overview) {
+                    _ when cardless => null,
+                    TodayOverview(:final streak, :final week) =>
+                      ListenableBuilder(
+                        listenable: moving.moves,
+                        builder: (context, _) => StreakDays(
+                          streak: streak,
+                          week: week,
+                          meeting: moving.meeting,
+                        ),
+                      ),
+                    OverviewUnavailable(:final message) => _ProblemRow(
+                      message: message,
+                    ),
+                    OverviewPending() => null,
+                  },
+                  grass: switch (overview) {
+                    TodayOverview(:final grass) when !cardless => grass,
+                    _ => 0,
+                  },
+                  growing: moving.growing,
+                  onSettings: onSettings,
+                ),
               );
               return StudyTimeAsking(
                 time: switch (overview) {
@@ -367,6 +380,7 @@ class _Home extends StatelessWidget {
     required this.assistant,
     this.ground,
     this.grass = 0,
+    this.growing,
     required this.onSettings,
   });
 
@@ -379,6 +393,9 @@ class _Home extends StatelessWidget {
 
   /// How many days have grown the grass on the ground.
   final int grass;
+
+  /// How far the last of [grass] has grown, while it grows.
+  final Animation<double>? growing;
   final VoidCallback onSettings;
 
   @override
@@ -389,23 +406,29 @@ class _Home extends StatelessWidget {
       face: face,
       assistant: assistant,
       grass: grass,
+      growing: growing,
       onSettings: onSettings,
     );
     // The tab bar's height, which the ground goes on behind.
     final bar = MediaQuery.paddingOf(context).bottom;
+    // A small screen has no room for the wider gaps.
+    final gap = MediaQuery.sizeOf(context).height <= AppSize.smallScreen
+        ? AppSpace.s8
+        : AppSpace.s16;
     final below = HomeGrass(
       days: grass,
+      growing: growing,
       below: bar,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           AppSpace.gutter,
           AppSpace.s4,
           AppSpace.gutter,
-          AppSpace.s16,
+          gap,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s16,
+          spacing: gap,
           children: [
             Expanded(child: Center(child: ground)),
             ...?face?.actions,
@@ -444,12 +467,14 @@ class _Sky extends StatefulWidget {
     required this.face,
     required this.assistant,
     required this.grass,
+    required this.growing,
     required this.onSettings,
   });
 
   final _Face? face;
   final _Assistant? assistant;
   final int grass;
+  final Animation<double>? growing;
   final VoidCallback onSettings;
 
   @override
@@ -475,9 +500,11 @@ class _SkyState extends State<_Sky> {
     final title = face?.title;
     var line = face?.line;
     var exam = face?.exam;
+    final height = MediaQuery.sizeOf(context).height;
+    final small = height <= AppSize.smallScreen;
+    final mascotSize = small ? AppSize.mascotSmall : AppSize.mascotHero;
     // A short screen has no room for a line of its own over the button.
-    if (exam != null &&
-        MediaQuery.sizeOf(context).height < AppSize.shortScreen) {
+    if (exam != null && height < AppSize.shortScreen) {
       line = line == null || line.trim().isEmpty ? exam : '$line · $exam';
       exam = null;
     }
@@ -485,7 +512,7 @@ class _SkyState extends State<_Sky> {
       Mascot(
         plays: true,
         expression: face?.mascot ?? MascotExpression.thinking,
-        size: AppSize.mascotHero,
+        size: mascotSize,
       ),
     );
     Widget words(String text, TextStyle style, {bool header = false}) => _clear(
@@ -504,14 +531,19 @@ class _SkyState extends State<_Sky> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: HomeScene(clearance: _clearance, grass: widget.grass),
+            child: HomeScene(
+              clearance: _clearance,
+              grass: widget.grass,
+              growing: widget.growing,
+            ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.gutter,
-              MediaQuery.paddingOf(context).top + AppSpace.s12,
+              MediaQuery.paddingOf(context).top +
+                  (small ? AppSpace.s4 : AppSpace.s12),
               AppSpace.gutter,
-              AppSize.mascotHero + homeMascotFoot,
+              mascotSize + homeMascotFoot,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -530,10 +562,13 @@ class _SkyState extends State<_Sky> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+                    padding: EdgeInsets.only(
+                      top: small ? AppSize.smallScreenWordsTop : AppSpace.s4,
+                      bottom: small ? 0 : AppSpace.s4,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: AppSpace.s4,
+                      spacing: small ? 0 : AppSpace.s4,
                       children: [
                         if (eyebrow != null)
                           switch (face!.onEyebrow) {
@@ -579,7 +614,7 @@ class _SkyState extends State<_Sky> {
             Positioned(
               left: 0,
               right: 0,
-              bottom: homeMascotFoot + AppSize.mascotHero,
+              bottom: homeMascotFoot + mascotSize,
               child: Center(
                 heightFactor: 1,
                 child: _ChatInvite(

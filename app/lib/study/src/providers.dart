@@ -47,8 +47,9 @@ final studyRandomProvider = Provider<Random Function(DateTime start)>(
 );
 
 /// The device storage that keeps whether the study screen's coach and the
-/// first-run daily minutes step have shown, and whether a card's front sound
-/// plays on its own. The composition site overrides it
+/// first-run daily minutes step have shown, whether a card's front sound
+/// plays on its own, and what 홈 has shown of a day's goal. The composition
+/// site overrides it
 /// with the storage it opens, opened to cache [studyStorageKeys].
 final studyStorageProvider = Provider<SharedPreferencesWithCache>(
   (ref) => throw UnimplementedError(
@@ -60,6 +61,7 @@ final studyStorageProvider = Provider<SharedPreferencesWithCache>(
 const studyStorageKeys = {
   studyCoachShownKey,
   autoplayAudioKey,
+  goalDayKey,
   studyTimeAskedKey,
 };
 
@@ -73,3 +75,11 @@ const studyCoachShownKey = 'studyCoachShown';
 /// Whether a study card's front sound plays once as the card appears; on
 /// while unset, and kept on this device alone (ADR 0112).
 const autoplayAudioKey = 'autoplayAudio';
+
+/// What 홈 has shown each account of today's goal, kept on this device alone
+/// (ADR 0380).
+const goalDayKey = 'homeGoalDay';
+
+/// The id of the account whose day is shown; null while none is signed in.
+/// The composition site overrides it.
+final goalDayOwnerProvider = Provider<String?>((ref) => null);

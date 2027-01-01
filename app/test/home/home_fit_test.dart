@@ -24,15 +24,25 @@ void main() {
   setUpAll(loadAppFonts);
   final ko = lookupAppLocalizations(const Locale('ko'));
 
-  for (final phone in heroPhones) {
+  const smallPhones = <HeroPhone>[
+    (name: 'first SE', size: Size(320, 568), top: 20, bottom: 0),
+    (name: 'small Android', size: Size(360, 640), top: 24, bottom: 0),
+  ];
+  for (final phone in [...smallPhones, ...heroPhones]) {
+    final mascotSize = phone.size.height <= AppSize.smallScreen
+        ? AppSize.mascotSmall
+        : AppSize.mascotHero;
     for (final scale in [1.0, 3.12]) {
       for (final MapEntry(key: state, value: (title, setup))
           in heroStates.entries) {
-        // The exam's line stands in the states with today's count.
-        for (final exam in [false, if (state == 'today') true]) {
+        // The exam's line stands in the states of a day with cards.
+        for (final exam in [
+          false,
+          if (state != 'no cards' && state != 'first run') true,
+        ]) {
           testWidgets(
             '${exam ? 'with an exam on, ' : ''}'
-            '${scale == 1.0 ? 'on a ${phone.name} (${phone.size.height.toInt()} pt) at text scale 1.0, 홈 $state is one screen with no scroll: the sky over the ground, the mascot at 140 on the hill, and the action whole above the tab bar' : 'on a ${phone.name} (${phone.size.height.toInt()} pt) at text scale 3.12, 홈 $state cuts nothing and scrolls to the action whole'}',
+            '${scale == 1.0 ? 'on a ${phone.name} (${phone.size.height.toInt()} pt) at text scale 1.0, 홈 $state is one screen with no scroll: the sky over the ground, the mascot at ${mascotSize.toInt()} on the hill, and the action whole above the tab bar' : 'on a ${phone.name} (${phone.size.height.toInt()} pt) at text scale 3.12, 홈 $state cuts nothing and scrolls to the action whole'}',
             (tester) async {
               tester.view.physicalSize = phone.size;
               tester.view.devicePixelRatio = 1;
@@ -145,13 +155,10 @@ void main() {
                 matching: find.byType(Mascot),
               );
 
-              // The mascot at 140 in every state, at every height and text
+              // The mascot at one size in every state, at every height and text
               // size, under the words and over the action, overlapping
               // neither.
-              expect(
-                tester.getSize(mascot),
-                const Size.square(AppSize.mascotHero),
-              );
+              expect(tester.getSize(mascot), Size.square(mascotSize));
               expect(
                 tester.getRect(heading).bottom,
                 lessThanOrEqualTo(tester.getRect(mascot).top),

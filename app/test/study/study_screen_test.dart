@@ -3221,6 +3221,23 @@ void main() {
     }
   });
 
+  for (final (height, gap) in [(844.0, 6.0), (640.0, 5.0)]) {
+    testWidgets(
+      'on a screen $height high the goal\'s mascot peeks close under the '
+      'previous card',
+      (tester) async {
+        final study = await _open(tester, ['a'], size: Size(390, height));
+        await study.know();
+        await study.settle();
+        expect(
+          tester.getRect(find.byType(Mascot)).top -
+              tester.getRect(find.byType(PreviousCardView)).bottom,
+          moreOrLessEquals(gap),
+        );
+      },
+    );
+  }
+
   // Last in the file: the fonts it loads, which set how much room the words
   // take, stay for every test after them.
   group('with the app\'s fonts', () {
