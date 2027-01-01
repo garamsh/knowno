@@ -3576,4 +3576,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get examNextMonth => 'Next month';
+
+  @override
+  String get studyTimeTitle => 'Daily study time';
+
+  @override
+  String studyTimeHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String studyTimeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get studyTimeHourUnit => 'h';
+
+  @override
+  String get studyTimeMinuteUnit => 'min';
+
+  @override
+  String get studyTimeLess => 'Less';
+
+  @override
+  String get studyTimeMore => 'More';
+
+  @override
+  String studyTimeType(String time) {
+    return '$time, type it';
+  }
+
+  @override
+  String studyTimeCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'About $countString cards';
+  }
+
+  @override
+  String studyTimeAllCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'All $countString of your cards';
+  }
+
+  @override
+  String get studyTimeTomorrow => 'A new time counts from tomorrow';
+
+  @override
+  String get studyTimeByExam => 'Set by an exam';
+
+  @override
+  String get studyTimeByTime => 'Set by time';
+
+  @override
+  String studyTimeExamCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'About $countString cards a day';
+  }
+
+  @override
+  String get studyTimeEndExamTitle => 'Turn exam mode off?';
+
+  @override
+  String studyTimeEndExamLine(String time) {
+    return 'Your day becomes $time';
+  }
+
+  @override
+  String get studyTimeEndExam => 'Turn off';
 }

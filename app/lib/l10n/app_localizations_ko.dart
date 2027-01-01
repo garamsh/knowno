@@ -3231,4 +3231,81 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get examNextMonth => '다음 달';
+
+  @override
+  String get studyTimeTitle => '하루 학습 시간';
+
+  @override
+  String studyTimeHours(int hours) {
+    return '$hours시간';
+  }
+
+  @override
+  String studyTimeMinutes(int minutes) {
+    return '$minutes분';
+  }
+
+  @override
+  String get studyTimeHourUnit => '시간';
+
+  @override
+  String get studyTimeMinuteUnit => '분';
+
+  @override
+  String get studyTimeLess => '줄이기';
+
+  @override
+  String get studyTimeMore => '늘리기';
+
+  @override
+  String studyTimeType(String time) {
+    return '$time, 직접 쓰기';
+  }
+
+  @override
+  String studyTimeCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '약 $countString장';
+  }
+
+  @override
+  String studyTimeAllCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '가진 카드 $countString장 모두';
+  }
+
+  @override
+  String get studyTimeTomorrow => '바꾼 시간은 내일부터예요';
+
+  @override
+  String get studyTimeByExam => '시험에 맞추기';
+
+  @override
+  String get studyTimeByTime => '시간으로 맞추기';
+
+  @override
+  String studyTimeExamCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '하루 약 $countString장';
+  }
+
+  @override
+  String get studyTimeEndExamTitle => '시험 모드를 끌까요?';
+
+  @override
+  String studyTimeEndExamLine(String time) {
+    return '하루 $time으로 바뀌어요';
+  }
+
+  @override
+  String get studyTimeEndExam => '끄기';
 }
