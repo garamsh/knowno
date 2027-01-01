@@ -82,18 +82,16 @@ class _MomentCardState extends State<MomentCard>
       _ => StudyStyle.momentMascot,
     };
     final goOn = widget.onGoOn;
-    // A title on two lines, on a small screen: at a size of its own, which the
+    // A title on two lines, on a small screen: at a scale of its own, which the
     // text size does not raise, with room kept around it and its line.
     final tight = small && widget.title.contains('\n');
-    final titleStyle = (widget.mascot ? AppType.heroTitle : AppType.title)
-        .copyWith(
-          color: colors.ink,
-          fontSize: tight
-              ? large
-                    ? StudyStyle.momentTwoLineTitleLarge
-                    : StudyStyle.momentTwoLineTitle
-              : null,
-        );
+    final titleScaler = tight
+        ? TextScaler.linear(
+            large
+                ? StudyStyle.momentTwoLineScaleLarge
+                : StudyStyle.momentTwoLineScale,
+          )
+        : null;
     final card = DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -130,8 +128,12 @@ class _MomentCardState extends State<MomentCard>
                             softWrap: false,
                             textAlign: TextAlign.center,
                             semanticsLabel: widget.title.replaceAll('\n', ' '),
-                            textScaler: tight ? TextScaler.noScaling : null,
-                            style: titleStyle,
+                            textScaler: titleScaler,
+                            style:
+                                (widget.mascot
+                                        ? AppType.heroTitle
+                                        : AppType.title)
+                                    .copyWith(color: colors.ink),
                           ),
                         ),
                       ),
