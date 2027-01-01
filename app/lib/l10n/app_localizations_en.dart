@@ -3753,7 +3753,7 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'All $countString of your cards';
+    return 'All $countString cards for today';
   }
 
   @override

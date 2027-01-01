@@ -639,6 +639,16 @@ class _Holds extends StatelessWidget {
   final Future<StudyTimePreview> preview;
   final bool startedToday;
 
+  Widget _count(String line, AppColors colors) => Text(
+    keepWords(line),
+    semanticsLabel: line,
+    textAlign: TextAlign.center,
+    style: AppType.back.copyWith(
+      color: colors.ink,
+      fontWeight: FontWeight.w800,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -656,18 +666,14 @@ class _Holds extends StatelessWidget {
             ),
             (final holds, _) => Semantics(
               liveRegion: true,
-              child: Text(
+              child: _count(
                 // The line keeps its place while the first count is read.
                 switch (holds) {
                   null => ' ',
                   (:final cards, all: true) => l10n.studyTimeAllCards(cards),
                   (:final cards, all: false) => l10n.studyTimeCards(cards),
                 },
-                textAlign: TextAlign.center,
-                style: AppType.back.copyWith(
-                  color: colors.ink,
-                  fontWeight: FontWeight.w800,
-                ),
+                colors,
               ),
             ),
           },

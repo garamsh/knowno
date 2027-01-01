@@ -82,7 +82,7 @@ describe("the study time sheet", () => {
     expect(button("2시간")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("약 600장")).toBeInTheDocument();
     await press(button("늘리기"));
-    expect(screen.getByText("가진 카드 700장 모두")).toBeInTheDocument();
+    expect(screen.getByText("오늘 볼 카드 700장 모두")).toBeInTheDocument();
     expect(props.save).not.toHaveBeenCalled();
 
     await press(button("저장"));

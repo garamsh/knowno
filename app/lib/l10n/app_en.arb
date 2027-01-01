@@ -926,7 +926,7 @@
   "@studyTimeType": {"description": "Read for the large time, which a press turns into fields.", "placeholders": {"time": {"type": "String"}}},
   "studyTimeCards": "About {count} cards",
   "@studyTimeCards": {"description": "The cards the picked time holds.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
-  "studyTimeAllCards": "All {count} of your cards",
+  "studyTimeAllCards": "All {count} cards for today",
   "@studyTimeAllCards": {"description": "In place of the count once the time holds every card.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "studyTimeTomorrow": "A new time counts from tomorrow",
   "@studyTimeTomorrow": {"description": "Where the day already holds an answer."},

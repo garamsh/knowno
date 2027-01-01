@@ -3401,7 +3401,7 @@ class AppLocalizationsKo extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return '가진 카드 $countString장 모두';
+    return '오늘 볼 카드 $countString장 모두';
   }
 
   @override

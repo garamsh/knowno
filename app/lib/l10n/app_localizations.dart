@@ -5511,7 +5511,7 @@ abstract class AppLocalizations {
   /// In place of the count once the time holds every card.
   ///
   /// In ko, this message translates to:
-  /// **'가진 카드 {count}장 모두'**
+  /// **'오늘 볼 카드 {count}장 모두'**
   String studyTimeAllCards(int count);
 
   /// Where the day already holds an answer.

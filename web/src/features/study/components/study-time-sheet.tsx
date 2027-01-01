@@ -57,7 +57,9 @@ export function StudyTimeSheet({
   const through = preview?.(shown);
   const count =
     through &&
-    (through.all ? `가진 카드 ${String(through.cards)}장 모두` : `약 ${String(through.cards)}장`);
+    (through.all
+      ? `오늘 볼 카드 ${String(through.cards)}장 모두`
+      : `약 ${String(through.cards)}장`);
 
   const write = (run: () => Promise<Written>, done: () => void) => {
     setProblem("");

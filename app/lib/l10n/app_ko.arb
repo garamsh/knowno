@@ -1905,7 +1905,7 @@
   "@studyTimeType": {"description": "Read for the large time, which a press turns into fields.", "placeholders": {"time": {"type": "String"}}},
   "studyTimeCards": "약 {count}장",
   "@studyTimeCards": {"description": "The cards the picked time holds.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
-  "studyTimeAllCards": "가진 카드 {count}장 모두",
+  "studyTimeAllCards": "오늘 볼 카드 {count}장 모두",
   "@studyTimeAllCards": {"description": "In place of the count once the time holds every card.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "studyTimeTomorrow": "바꾼 시간은 내일부터예요",
   "@studyTimeTomorrow": {"description": "Where the day already holds an answer."},
