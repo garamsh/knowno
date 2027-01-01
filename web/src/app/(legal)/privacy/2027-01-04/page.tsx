@@ -497,7 +497,7 @@ export default function PrivacyPage() {
         <>
           <p>
             <strong>
-              이 글은 시행 전에 바뀌어 적용되지 않았습니다. 2027년 1월 4일부터는{" "}
+              이 글은 시행 전에 바뀌어 적용되지 않았습니다. 2027년 1월 2일부터는{" "}
               <Link href="/privacy" className="underline">
                 최신 글
               </Link>

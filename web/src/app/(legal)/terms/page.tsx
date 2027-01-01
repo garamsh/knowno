@@ -272,13 +272,13 @@ const sections: readonly LegalSection[] = [
     heading: "시행일",
     body: (
       <>
-        <p>이 약관은 2027년 1월 4일부터 시행합니다.</p>
+        <p>이 약관은 2027년 1월 2일부터 시행합니다.</p>
         <p>
-          2027년 1월 4일 전까지는{" "}
+          2027년 1월 1일까지는{" "}
           <Link href="/terms/2026-11-30" className="underline">
             2026년 11월 30일부터 시행한 글
           </Link>
-          이 적용됩니다. 그 글에서 바뀌는 점은 다음과 같습니다.
+          이 적용됐습니다. 그 글에서 바뀐 점은 다음과 같습니다.
         </p>
         <ul>
           <li>만 14세 이상만 가입할 수 있다는 것을 더했습니다.</li>
@@ -322,7 +322,7 @@ export default function TermsPage() {
   return (
     <LegalDocument
       title="이용약관"
-      effectiveDate="2027년 1월 4일"
+      effectiveDate="2027년 1월 2일"
       intro={
         <>
           <p>
@@ -330,7 +330,7 @@ export default function TermsPage() {
             이용하는 조건을 정합니다. 서비스에 로그인하면 이 약관에 동의하는 것으로 봅니다.
           </p>
           <p>
-            이 글은 2027년 1월 4일부터 시행합니다. 그 전까지 적용되는 글은{" "}
+            이 글은 2027년 1월 2일부터 시행합니다. 그 전에 적용된 글은{" "}
             <Link href="/terms/2026-11-30" className="underline">
               2026년 11월 30일부터 시행한 글
             </Link>

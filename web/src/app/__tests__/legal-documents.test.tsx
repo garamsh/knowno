@@ -24,8 +24,8 @@ const documents = [
     name: "the privacy policy",
     page: PrivacyPage,
     title: "개인정보 처리방침",
-    effectiveDate: "2027년 1월 4일",
-    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 4일부터 시행합니다.",
+    effectiveDate: "2027년 1월 2일",
+    effectiveSentence: "이 개인정보 처리방침은 2027년 1월 2일부터 시행합니다.",
     headings: [
       "수집하는 개인정보 항목과 수집 방법",
       "개인정보의 이용 목적",
@@ -44,8 +44,8 @@ const documents = [
     name: "the terms of service",
     page: TermsPage,
     title: "이용약관",
-    effectiveDate: "2027년 1월 4일",
-    effectiveSentence: "이 약관은 2027년 1월 4일부터 시행합니다.",
+    effectiveDate: "2027년 1월 2일",
+    effectiveSentence: "이 약관은 2027년 1월 2일부터 시행합니다.",
     headings: [
       "서비스",
       "계정과 로그인",
@@ -768,7 +768,7 @@ describe.each([
     ],
     digest: "72418ca1d4f85bf06b02cba8d71747b5cbe1aa466645e475cf16b5791034ca9d",
   },
-])("$name, from 2027-01-04", (document) => {
+])("$name, from 2027-01-02", (document) => {
   const { page, published, latest, path, changes, earlier, added, digest } = document;
 
   it("says which text applies until then, and lists every change from it", async () => {
@@ -776,7 +776,7 @@ describe.each([
 
     const section = screen.getByRole("region", { name: changes });
     expect(section).toHaveTextContent(
-      `2027년 1월 4일 전까지는 ${earlier}부터 시행한 글이 적용됩니다. 그 글에서 바뀌는 점은 다음과 같습니다.`,
+      `2027년 1월 1일까지는 ${earlier}부터 시행한 글이 적용됐습니다. 그 글에서 바뀐 점은 다음과 같습니다.`,
     );
     expect(
       within(section)
@@ -792,7 +792,7 @@ describe.each([
     await render(published, {});
 
     const notice =
-      "이 글은 시행 전에 바뀌어 적용되지 않았습니다. 2027년 1월 4일부터는 최신 글이 적용됩니다.";
+      "이 글은 시행 전에 바뀌어 적용되지 않았습니다. 2027년 1월 2일부터는 최신 글이 적용됩니다.";
     expect(screen.getByRole("link", { name: "최신 글" })).toHaveAttribute("href", latest);
     const text = screen.getByRole("main").textContent.replace(/\s+/g, " ");
     expect(text.indexOf(notice)).toBeGreaterThan(-1);
@@ -810,8 +810,8 @@ describe.each([
     path: "/privacy",
     date: "2026-12-22",
     words: "2026년 12월 22일부터 시행한 글",
-    period: "이전 글입니다. 2026년 12월 22일부터 2027년 1월 3일까지 적용됩니다.",
-    digest: "903b6a11ee9519a0afbfa07a99fbe0aee1145ffb9156104e52f5289571f6e255",
+    period: "이전 글입니다. 2026년 12월 22일부터 2027년 1월 1일까지 적용됩니다.",
+    digest: "3fc553d35c3cdc2987f4d2451a7060db86f586dcfa4fb3f68eedf7bc7188e742",
   },
   {
     name: "the terms of service",
@@ -821,10 +821,10 @@ describe.each([
     path: "/terms",
     date: "2026-11-30",
     words: "2026년 11월 30일부터 시행한 글",
-    period: "이전 글입니다. 2026년 11월 30일부터 2027년 1월 3일까지 적용됩니다.",
-    digest: "20f9db0a2cadd814ac2fd5c4f2234e24ea07a488ae44509f1e287719f0dff70b",
+    period: "이전 글입니다. 2026년 11월 30일부터 2027년 1월 1일까지 적용됩니다.",
+    digest: "40bb2756b9927c0cefdcda48a182f9eaac990dc8cbc8aa8300c748f3f9a01555",
   },
-])("$name, on the text before 2027-01-04", (document) => {
+])("$name, on the text before 2027-01-02", (document) => {
   const { current, published, past, path: latest, date, words, period, digest } = document;
 
   it("is linked from the words that name it, on the latest text and on that of 2027-01-04", async () => {
@@ -835,7 +835,7 @@ describe.each([
         expect(link).toHaveAttribute("href", `${latest}/${date}`);
       }
       expect(screen.getByRole("main").textContent.replace(/\s+/g, " ")).toMatch(
-        new RegExp(`(전에는|전까지는) ${words}`),
+        new RegExp(`(전에는|전까지는|1일까지는) ${words}`),
       );
       cleanup();
     }
