@@ -326,6 +326,8 @@ values
   ('function save_study_goals(jsonb)', 'service_role', 'execute'),
   ('function save_study_settings(integer, timestamp with time zone)', 'authenticated', 'execute'),
   ('function save_study_settings(integer, timestamp with time zone)', 'service_role', 'execute'),
+  ('function save_study_time_choice(integer, timestamp with time zone)', 'authenticated', 'execute'),
+  ('function save_study_time_choice(integer, timestamp with time zone)', 'service_role', 'execute'),
   ('function save_triage_configuration(uuid, text, text, text, text, text, numeric, numeric, numeric, numeric, numeric, integer, integer)', 'service_role', 'execute'),
   ('function schedule_model()', 'authenticated', 'execute'),
   ('function schedule_model()', 'service_role', 'execute'),
@@ -391,6 +393,8 @@ values
   ('table study_goals', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table study_settings', 'authenticated', 'select'),
   ('table study_settings', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
+  ('table study_time_choices', 'authenticated', 'select'),
+  ('table study_time_choices', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update'),
   ('table user_blocks', 'authenticated', 'delete,select'),
   ('table user_blocks', 'service_role', 'delete,insert,maintain,references,select,trigger,truncate,update');
 

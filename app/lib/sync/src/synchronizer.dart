@@ -86,6 +86,13 @@ class Synchronizer {
         keyOf: (row) => '${row.id}',
         pageSize: 1,
       ),
+      PushQueue<StudyTimeChoiceRow>(
+        unsynced: () async => [?await _store.unsyncedStudyTimeChoice()],
+        send: _sendStudyTimeChoice,
+        acknowledge: (rows) => _store.acknowledgeStudyTimeChoice(rows.single),
+        keyOf: (row) => '${row.id}',
+        pageSize: 1,
+      ),
       PushQueue<StudySettingsRow>(
         unsynced: () async => [?await _store.unsyncedStudySettings()],
         send: (owner, rows) => _server.pushStudySettings(owner, rows.single),
@@ -122,6 +129,10 @@ class Synchronizer {
     await _store.settleStudyGoals();
     // The study settings are one row a user, pulled whole each run.
     await _store.applyStudySettings(await _server.pullStudySettings(account));
+    // So is the picked study time.
+    await _store.applyStudyTimeChoice(
+      await _server.pullStudyTimeChoice(account),
+    );
     // The exam is one row a user too.
     await _store.applyExamOpen(await _server.examModeOpen(account));
     await _store.applyExam(await _server.pullExam(account));
@@ -141,6 +152,23 @@ class Synchronizer {
       await _server.pushExam(owner, rows.single);
     } on SyncRefused {
       await _store.revertExam(rows.single, await _server.pullExam(owner));
+    }
+  }
+
+  /// Sends the one picked study time of [rows]. Where the server refuses it,
+  /// as one made before it opens to the account, the device takes the server's
+  /// again.
+  Future<void> _sendStudyTimeChoice(
+    UserId owner,
+    List<StudyTimeChoiceRow> rows,
+  ) async {
+    try {
+      await _server.pushStudyTimeChoice(owner, rows.single);
+    } on SyncRefused {
+      await _store.revertStudyTimeChoice(
+        rows.single,
+        await _server.pullStudyTimeChoice(owner),
+      );
     }
   }
 

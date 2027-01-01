@@ -55,6 +55,9 @@ class FakeSyncServer implements SyncServer {
   /// Each account's study settings, as `study_settings` holds them.
   final studySettings = <UserId, StudySettingsRow>{};
 
+  /// Each account's picked study time, as `study_time_choices` holds it.
+  final studyTimeChoices = <UserId, StudyTimeChoiceRow>{};
+
   /// Each account's exam, as `exams` holds it.
   final exams = <UserId, ExamRow>{};
 
@@ -341,6 +344,25 @@ class FakeSyncServer implements SyncServer {
       studySettings[owner] = row.copyWith(dirty: false);
     }
     await onRequest?.call('pushStudySettings', done: true);
+  }
+
+  @override
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner) async {
+    await _answer('pullStudyTimeChoice');
+    return studyTimeChoices[owner];
+  }
+
+  @override
+  Future<void> pushStudyTimeChoice(UserId owner, StudyTimeChoiceRow row) async {
+    await beforePush?.call('study_time_choices');
+    await _answer('pushStudyTimeChoice');
+    _own(owner);
+    _check('study_time_choices', [row]);
+    final stored = studyTimeChoices[owner];
+    if (stored == null || row.updatedAt.isAfter(stored.updatedAt)) {
+      studyTimeChoices[owner] = row.copyWith(dirty: false);
+    }
+    await onRequest?.call('pushStudyTimeChoice', done: true);
   }
 
   @override

@@ -104,6 +104,7 @@ class SyncStore {
     await _db.delete(_db.studyGoals).go();
     await _db.delete(_db.exams).go();
     await _db.delete(_db.examAccess).go();
+    await _db.delete(_db.studyTimeChoices).go();
     await _db.delete(_db.mediaUploads).go();
     await _db.delete(_db.mediaDeletions).go();
   }
@@ -133,6 +134,7 @@ class SyncStore {
       _db.cardMemories,
       _db.studySettings,
       _db.exams,
+      _db.studyTimeChoices,
     ]) {
       final query = _db.customSelect(
         // The term repeats the partial index's, which SQLite needs to use it.
@@ -503,6 +505,55 @@ class SyncStore {
         current: (row) => _db.select(_db.studySettings).getSingleOrNull(),
         clean: (row) => _db
             .into(_db.studySettings)
+            .insertOnConflictUpdate(row.copyWith(dirty: false)),
+      );
+
+  /// Merges the server's picked study time, [pulled], into the device's, as
+  /// [applyStudySettings] does the study settings.
+  Future<void> applyStudyTimeChoice(StudyTimeChoiceRow? pulled) => _guard(
+    () => _db.transaction(() async {
+      if (pulled == null) return;
+      final local = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+      final kept = switch (mergeStudyTimeChoice(local, pulled)) {
+        Kept.remote => pulled.copyWith(dirty: false),
+        Kept.local => local!.copyWith(dirty: true),
+      };
+      if (kept == local) return;
+      await _db.into(_db.studyTimeChoices).insertOnConflictUpdate(kept);
+    }),
+  );
+
+  /// The picked study time waiting to be pushed, or null.
+  Future<StudyTimeChoiceRow?> unsyncedStudyTimeChoice() => _guard(
+    () => (_db.select(
+      _db.studyTimeChoices,
+    )..where((row) => row.dirty)).getSingleOrNull(),
+  );
+
+  /// Puts the server's picked study time, [server], back in place of the
+  /// [refused] one, or none where the server has none. A pick made since stays.
+  Future<void> revertStudyTimeChoice(
+    StudyTimeChoiceRow refused,
+    StudyTimeChoiceRow? server,
+  ) => _guard(
+    () => _db.transaction(() async {
+      final local = await _db.select(_db.studyTimeChoices).getSingleOrNull();
+      if (local != refused) return;
+      if (server == null) {
+        await _db.delete(_db.studyTimeChoices).go();
+      } else {
+        await _db.into(_db.studyTimeChoices).insertOnConflictUpdate(server);
+      }
+    }),
+  );
+
+  /// Clears the picked study time's dirty flag while it is still as [pushed].
+  Future<void> acknowledgeStudyTimeChoice(StudyTimeChoiceRow pushed) =>
+      _acknowledge(
+        [pushed],
+        current: (row) => _db.select(_db.studyTimeChoices).getSingleOrNull(),
+        clean: (row) => _db
+            .into(_db.studyTimeChoices)
             .insertOnConflictUpdate(row.copyWith(dirty: false)),
       );
 

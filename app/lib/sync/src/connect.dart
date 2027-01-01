@@ -57,6 +57,16 @@ final class UnavailableSyncServer implements SyncServer {
   ) async => _refuse();
 
   @override
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner) async =>
+      _refuse();
+
+  @override
+  Future<void> pushStudyTimeChoice(
+    UserId owner,
+    StudyTimeChoiceRow row,
+  ) async => _refuse();
+
+  @override
   Future<bool> examModeOpen(UserId owner) async => _refuse();
 
   @override

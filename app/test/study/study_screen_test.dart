@@ -124,6 +124,13 @@ class _StalledRepository implements StudyRepository {
   Future<void> saveExamPlus(bool plus) => throw UnimplementedError();
 
   @override
+  Future<int?> studyTimeChoice() => throw UnimplementedError();
+
+  @override
+  Future<void> saveStudyTimeChoice(int minutes, {required DateTime at}) =>
+      throw UnimplementedError();
+
+  @override
   Stream<void> get changes => const Stream.empty();
 
   @override

@@ -244,6 +244,38 @@ final class SupabaseSyncServer implements SyncServer {
         ),
       );
 
+  /// Reads [owner]'s row of `study_time_choices`, which row-level security
+  /// limits to the session's own.
+  @override
+  Future<StudyTimeChoiceRow?> pullStudyTimeChoice(UserId owner) =>
+      _request(() async {
+        final row = await _client
+            .from('study_time_choices')
+            .select()
+            .eq('user_id', owner.value)
+            .retry(enabled: false)
+            .maybeSingle();
+        if (row == null) return null;
+        final fields = _Fields(row);
+        return StudyTimeChoiceRow(
+          id: 0,
+          minutes: fields.integer('minutes'),
+          updatedAt: fields.time('updated_at'),
+          dirty: false,
+        );
+      });
+
+  /// Calls `save_study_time_choice`, which keeps the later pick; a session's
+  /// account is the owner, so [owner] is not sent.
+  @override
+  Future<void> pushStudyTimeChoice(UserId owner, StudyTimeChoiceRow row) =>
+      _request(
+        () => _client.rpc<Object?>(
+          'save_study_time_choice',
+          params: {'minutes': row.minutes, 'updated_at': _time(row.updatedAt)},
+        ),
+      );
+
   @override
   Future<bool> examModeOpen(UserId owner) => _request(
     () async =>
