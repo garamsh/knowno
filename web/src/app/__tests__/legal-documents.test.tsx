@@ -591,7 +591,7 @@ describe("the privacy policy", () => {
     // Control: it is the retention section's, which still says what is deleted.
     expect(
       within(screen.getByRole("region", { name: "보유 기간과 파기" })).getByText(
-        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
+        /서버의 계정과 그 계정의 노트, 카드, 학습 기록, 시험 모드 설정, 표시 이름, 신고, 차단, 이용 기록이 모두 삭제됩니다/,
       ),
     ).toBe(way);
   });
@@ -640,6 +640,29 @@ describe("the privacy policy, on the records kept after the account is deleted",
   });
 });
 
+describe("the privacy policy, on exam mode and the records of an admin account", () => {
+  it("says what exam mode stores and computes, and that an admin's records outlive the account", async () => {
+    await render(PrivacyPage, {});
+
+    const items = within(
+      screen.getByRole("region", { name: "수집하는 개인정보 항목과 수집 방법" }),
+    );
+    expect(
+      items.getByText("시험 모드: 시험 모드를 켤 때 정한 시험 날짜와 고른 노트입니다."),
+    ).toBeInTheDocument();
+    const purposes = within(screen.getByRole("region", { name: "개인정보의 이용 목적" }));
+    expect(
+      purposes.getByText("시험 날짜와 고른 노트로 그날까지 하루에 공부할 양을 계산합니다."),
+    ).toBeInTheDocument();
+    const retention = within(screen.getByRole("region", { name: "보유 기간과 파기" }));
+    expect(
+      retention.getByText(
+        "관리자 계정으로 한 일의 기록은 누가 무엇을 바꿨는지 확인하려고 그 계정을 삭제해도 보관합니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe.each([
   {
     name: "the terms of service",
@@ -669,6 +692,8 @@ describe.each([
       "플러스 환불 요청을 처리하기 위해 결제 이후의 서비스 이용 기록을 확인한다는 이용 목적을 더했습니다.",
       "Google Play에서 산 플러스의 환불을 처리할 때 주문 번호와 구매자 이메일을 확인할 수 있다는 것을 더했습니다.",
       "앱 스토어가 판매자로서 결제와 환불을 처리한다고 적었던 것을, 결제가 앱 스토어를 통해 처리된다고 바로잡았습니다.",
+      "시험 모드를 켜면 시험 날짜와 고른 노트를 저장하고, 하루에 공부할 양을 계산하는 데 쓴다는 것을 더했습니다.",
+      "관리자 계정으로 한 일의 기록은 그 계정을 삭제해도 보관한다는 것을 더했습니다.",
       "글 전체의 말투를 격식 있는 말투로 바꿨습니다. 말투만 바꾼 곳은 뜻이 같습니다.",
     ],
     digest: "72418ca1d4f85bf06b02cba8d71747b5cbe1aa466645e475cf16b5791034ca9d",
