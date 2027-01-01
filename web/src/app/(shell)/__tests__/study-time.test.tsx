@@ -127,7 +127,7 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
 
   it("keeps both ways into the sheet while an exam is on, with the days left", async () => {
     counted.studyMinutes = 30;
-    counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };
+    counted.exam = { date: "2026-02-14", deckIds: [deckRow("d-a", "Alpha").id] };
     const user = userEvent.setup();
 
     await render(Today, {});
@@ -143,8 +143,17 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     expect(screen.getByRole("dialog", { name: "하루 학습 시간" })).toBeInTheDocument();
   });
 
+  it("takes an exam whose notes are all gone for one that is off", async () => {
+    counted.studyMinutes = 10;
+    counted.exam = { date: "2026-02-14", deckIds: ["d-gone"] };
+    await render(Today, {});
+
+    await userEvent.click(screen.getByRole("button", { name: "오늘의 목표" }));
+    expect(await screen.findByRole("button", { name: "저장" })).toBeInTheDocument();
+  });
+
   it("shows nothing of it to an account it is not open to while an exam is on", async () => {
-    counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };
+    counted.exam = { date: "2026-02-14", deckIds: [deckRow("d-a", "Alpha").id] };
 
     await render(Today, {});
     expect(screen.queryByRole("button", { name: /목표/ })).not.toBeInTheDocument();

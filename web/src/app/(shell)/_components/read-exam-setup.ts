@@ -10,7 +10,7 @@ import {
 import { endExam, previewExam, saveExam } from "@/features/study/actions";
 
 /**
- * What 시험 모드's row and sheet are drawn from, for the study day holding [readAt] in [timeZone]:
+ * What 시험 모드's button and sheet are drawn from, for the study day holding [readAt] in [timeZone]:
  * null while it is not open to the account, and where the notes cannot be read.
  */
 export async function readExamSetup({
@@ -24,6 +24,8 @@ export async function readExamSetup({
   const [read, exam, plan] = await Promise.all([readDeckList(), readExam(), readMyPlan()]);
   if ("failure" in read) return null;
   const { decks, cards } = read.library;
+  // An exam whose notes are all gone is off, and one counts the notes still there.
+  const chosen = exam?.deckIds.filter((id) => decks.some((deck) => deck.id === id)) ?? [];
   return {
     // The accounts 플러스 opens MCP to are the ones it opens 시험 모드 to.
     plus: !mcpLocked(plan),
@@ -33,7 +35,7 @@ export async function readExamSetup({
       name: deck.name,
       cards: cards.filter((card) => card.deckId === deck.id).length,
     })),
-    exam,
+    exam: exam && chosen.length > 0 ? { ...exam, deckIds: chosen } : null,
     preview: previewExam,
     save: saveExam,
     end: endExam,

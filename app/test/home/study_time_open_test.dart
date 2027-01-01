@@ -8,7 +8,7 @@ import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
 import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/theme.dart';
-import 'package:knowno/home/src/exam_row.dart';
+import 'package:knowno/home/src/exam_button.dart';
 import 'package:knowno/home/src/exam_sheet.dart';
 import 'package:knowno/home/src/goal_chip.dart';
 import 'package:knowno/home/src/home_screen.dart';
@@ -206,11 +206,11 @@ void main() {
     );
   });
 
-  testWidgets('its exam row opens the exam sheet', (tester) async {
+  testWidgets('its exam button opens the exam sheet', (tester) async {
     await start(tester);
     await pump(tester, _time());
     await _tap(tester, find.text('open'));
-    await _tap(tester, find.byType(ExamModeRow));
+    await _tap(tester, find.byType(ExamButton));
     expect(find.byType(StudyTimeSheet), findsNothing);
     expect(find.byType(ExamSheet), findsOneWidget);
   });

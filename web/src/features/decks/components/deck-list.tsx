@@ -32,7 +32,7 @@ let opened: { id: string; painted: number } | null = null;
 
 /**
  * The 노트 page, as the phone's 노트 tab draws it (ADR 0165): "노트" with [actions], the "노트 검색"
- * field under it, keeping the decks whose name holds it, ignoring case, while there is any deck; then [notice] and, while there is any deck, [lead],
+ * field under it, keeping the decks whose name holds it, ignoring case, while there is any deck; then [notice],
  * and a row per deck that opens it: its cover, painted as far as its cards are learned (ADR 0325),
  * its name with "공개" when it is published and "볼 카드 n" while it has cards to review today
  * (ADR 0096), and under it "n장 중 m장 익힘", or while none is mastered and some are studied "n장 중
@@ -41,13 +41,10 @@ let opened: { id: string; painted: number } | null = null;
  */
 export function DeckList({
   rows,
-  lead,
   notice,
   actions,
 }: {
   rows: DeckRow[];
-  /** What stands over the notes while there is any. */
-  lead?: ReactNode;
   notice?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -64,7 +61,6 @@ export function DeckList({
   const list = (
     <section aria-label="노트 목록" className="flex flex-1 flex-col gap-3">
       {notice}
-      {rows.length > 0 && lead}
       {rows.length === 0 ? (
         <EmptyNotes />
       ) : shown.length === 0 ? (

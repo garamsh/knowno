@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
 import '../../design/app_button.dart';
 import '../../design/app_icon.dart';
@@ -12,7 +13,7 @@ import '../../design/theme.dart';
 import '../../design/word_break.dart';
 import '../../l10n/app_localizations.dart';
 import '../../study/study.dart';
-import 'exam_row.dart';
+import 'exam_button.dart';
 import 'study_time_steps.dart';
 
 /// The most the sheet's title and buttons grow with the text size, and its
@@ -32,9 +33,16 @@ const _holdEvery = Duration(milliseconds: 130);
 /// the cards there are.
 typedef StudyTimePreview = ({int cards, bool all});
 
-/// The exam that sets the day: the study days until it, its cards a day, and
-/// whether time is short for every card, which makes them the most suggested.
-typedef StudyTimeExam = ({int daysLeft, int cards, bool short});
+/// The exam that sets the day: its date and how many notes it covers, the study
+/// days until it, its cards a day, and whether time is short for every card,
+/// which makes them the most suggested.
+typedef StudyTimeExam = ({
+  DateTime date,
+  int notes,
+  int daysLeft,
+  int cards,
+  bool short,
+});
 
 /// What the sheet asks of the screen that opened it as it closes.
 enum StudyTimeNext { exam }
@@ -48,13 +56,15 @@ String studyTimeWords(AppLocalizations l10n, int minutes) => [
 /// The sheet of the daily study time: the time, by − and +, the quick times or
 /// typed, what a day of it holds, the way to set the day by an exam, and the
 /// button that saves it; closing it keeps the time as it was. While an [exam]
-/// sets the day it shows the exam instead, and asks before turning it off.
+/// sets the day it shows the exam instead, with the way to change it, and asks
+/// before turning it off for a time.
 class StudyTimeSheet extends StatefulWidget {
   const StudyTimeSheet({
     super.key,
     required this.minutes,
     required this.startedToday,
     required this.exam,
+    required this.plus,
     required this.preview,
     required this.onSave,
     required this.onEndExam,
@@ -68,6 +78,10 @@ class StudyTimeSheet extends StatefulWidget {
   final bool startedToday;
 
   final StudyTimeExam? exam;
+
+  /// Whether the account has 플러스, without which the way to exam mode says so.
+  final bool plus;
+
   final Future<StudyTimePreview> Function(int minutes) preview;
   final Future<void> Function(int minutes) onSave;
   final Future<void> Function() onEndExam;
@@ -199,6 +213,14 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
         ],
       );
     }
+    Widget examButton({required String line, int? day}) => ExamButton(
+      title: l10n.examMode,
+      line: line,
+      badge: widget.plus ? null : l10n.planPlus,
+      day: day,
+      compact: compact,
+      onTap: () => Navigator.of(context).pop(StudyTimeNext.exam),
+    );
     return AppSheet(
       title: l10n.studyTimeTitle,
       onClose: close,
@@ -214,6 +236,13 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
                 MediaQuery.withClampedTextScaling(
                   maxScaleFactor: _figureScale,
                   child: _ExamCard(exam),
+                ),
+                examButton(
+                  line: l10n.examRowOn(
+                    DateFormat.MMMMd(l10n.localeName).format(exam.date),
+                    exam.notes,
+                  ),
+                  day: exam.date.day,
                 ),
                 _Row(
                   label: l10n.studyTimeByTime,
@@ -234,10 +263,7 @@ class _StudyTimeSheetState extends State<StudyTimeSheet> {
                   compact: compact,
                 ),
                 _Holds(preview: _preview, startedToday: widget.startedToday),
-                ExamModeRow(
-                  exam: null,
-                  onTap: () => Navigator.of(context).pop(StudyTimeNext.exam),
-                ),
+                examButton(line: l10n.examRowOff),
                 ?problem,
               ],
       ),
@@ -743,11 +769,10 @@ class _ExamCard extends StatelessWidget {
 
 /// A row of its own that leads somewhere.
 class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.onTap, this.compact = false});
+  const _Row({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -762,9 +787,7 @@ class _Row extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: compact ? AppSize.bar : AppSize.flatButton,
-            ),
+            constraints: const BoxConstraints(minHeight: AppSize.flatButton),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpace.s16,

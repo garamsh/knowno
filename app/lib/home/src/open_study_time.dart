@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../account/account.dart' show paidPlanProvider;
 import '../../deck/deck.dart' show DeckFailure, deckRepositoryProvider;
 import '../../design/app_sheet.dart';
 import '../../study/study.dart';
@@ -50,7 +51,14 @@ Future<void> openStudyTime(
       startedToday: today.finished > 0,
       exam: exam == null
           ? null
-          : (daysLeft: daysLeft, cards: examCards, short: examShort),
+          : (
+              date: exam.date,
+              notes: exam.deckIds.length,
+              daysLeft: daysLeft,
+              cards: examCards,
+              short: examShort,
+            ),
+      plus: ref.read(paidPlanProvider) != false,
       preview: (minutes) async {
         try {
           basis ??= (await readDayProgress(
