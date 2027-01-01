@@ -189,25 +189,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           extendBody: true,
           body: IndexedStack(
             index: _tab.index,
+            // An IndexedStack leaves a hidden child's tickers running, so each
+            // tab mutes its own.
             children: [
               if (_shown.contains(_Tab.record))
-                _AboveBar(child: RecordTab(decks: decks))
+                TickerMode(
+                  enabled: _tab == _Tab.record,
+                  child: _AboveBar(child: RecordTab(decks: decks)),
+                )
               else
                 const SizedBox.shrink(),
-              HomeTab(
-                onOpenDeck: _openDeck,
-                onNotes: () => _select(_Tab.notes),
-                onSettings: _openSettings,
+              TickerMode(
+                enabled: _tab == _Tab.home,
+                child: HomeTab(
+                  onOpenDeck: _openDeck,
+                  onNotes: () => _select(_Tab.notes),
+                  onSettings: _openSettings,
+                ),
               ),
               // Built from the first, so a deck 홈 or an import opens has
               // its navigator to open on.
-              _AboveBar(
-                child: HeroControllerScope.none(
-                  child: Navigator(
-                    key: _notesNavigator,
-                    observers: [_notesObserver],
-                    onGenerateRoute: (_) => MaterialPageRoute<void>(
-                      builder: (_) => const NotesTab(),
+              TickerMode(
+                enabled: _tab == _Tab.notes,
+                child: _AboveBar(
+                  child: HeroControllerScope.none(
+                    child: Navigator(
+                      key: _notesNavigator,
+                      observers: [_notesObserver],
+                      onGenerateRoute: (_) => MaterialPageRoute<void>(
+                        builder: (_) => const NotesTab(),
+                      ),
                     ),
                   ),
                 ),
