@@ -53,7 +53,8 @@ grant execute on function
   public.record_store_purchase(uuid[], text, timestamptz, boolean, timestamptz) to service_role;
 
 -- The purchases of [order_numbers], whoever's, since a purchase can move to another account, and
--- those of [user_id] paid past now; `refunded_at` is when the refund's event happened.
+-- those of [user_id] not over, a renewal being reported after the end as for a store grant that renews;
+-- `refunded_at` is when the refund's event happened.
 create function public.store_purchases(user_id uuid, order_numbers text[])
 returns table (order_number text, expires_at timestamptz, refunded_at timestamptz)
 language sql
@@ -64,7 +65,8 @@ as $$
   select s.order_number, s.expires_at, case when s.refunded then s.refund_said_at end
   from private.store_purchases as s
   where s.order_number = any (store_purchases.order_numbers)
-    or (s.user_id = store_purchases.user_id and s.expires_at > now());
+    or (s.user_id = store_purchases.user_id
+      and private.store_grant_until(s.expires_at, true) > now());
 $$;
 revoke all on function public.store_purchases(uuid, text[])
   from public, anon, authenticated, service_role;

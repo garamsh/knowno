@@ -132,7 +132,7 @@ function date(value: unknown): number | null {
 }
 
 /**
- * What events said of the purchases [orderNumbers] and of those [userId] paid past now. Throws
+ * What events said of the purchases [orderNumbers] and of those of [userId] not over. Throws
  * [SupabaseError] when the database cannot be reached or answers another shape.
  */
 export async function purchases(

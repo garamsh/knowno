@@ -105,8 +105,8 @@ const periodOf = (
 };
 
 /**
- * What is left once the purchase an entitlement names was refunded at [refund]: the one among the
- * others that ends last, or else the refund itself. The others are [subscriptions] and, since Google
+ * What is left once the purchase an entitlement names was refunded and ended at [refund]: the one
+ * among the others that ends last, or else that end, with no renewal. The others are [subscriptions] and, since Google
  * Play's plans of one product share an entry that shows only the purchase ending last, the
  * [purchases] events told of that none of them shows. Whether such a one is cancelled is not known, so
  * it is taken to renew, which ends no paid plan early.
@@ -195,11 +195,10 @@ export async function read(
   const number = subscription === null ? undefined : numberOf(subscription);
   const refund = purchases.find((p) => p.orderNumber === number)?.refundedAt ??
     null;
-  // A refund after the end changes nothing: the plan ended there.
-  const { end, renews } =
-    refund === null || (said.end !== null && said.end <= refund)
-      ? said
-      : afterRefund(refund, shown, purchases);
+  // The end stands where it is before the refund, which RevenueCat can have moved it to.
+  const { end, renews } = refund === null
+    ? said
+    : afterRefund(Math.min(refund, said.end ?? refund), shown, purchases);
   return {
     plan: "pro",
     endsAt: end === null ? null : new Date(end).toISOString(),

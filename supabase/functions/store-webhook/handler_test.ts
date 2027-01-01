@@ -12,7 +12,8 @@ const USER = "00000000-0000-4000-8000-00000000000b";
 const OTHER = "00000000-0000-4000-8000-00000000000c";
 const FUTURE = "2026-12-10T12:00:00Z";
 const PAST = "2026-11-01T12:00:00Z";
-const NOW = "2026-11-20T12:00:00Z";
+/** The end of a purchase the database no longer answers for its user: 6 hours before now. */
+const LATEST_OVER = "2026-11-20T06:00:00Z";
 
 const ENV: Record<string, string> = {
   SUPABASE_URL,
@@ -155,7 +156,7 @@ function respond(
     return Response.json(
       [...state.purchases].filter(([number, kept]) =>
         order_numbers.includes(number) ||
-        kept.user === user_id && (kept.expires_at ?? "") > NOW
+        kept.user === user_id && (kept.expires_at ?? "") > LATEST_OVER
       ).map(([order_number, kept]) => ({
         order_number,
         expires_at: kept.expires_at,
@@ -1368,6 +1369,24 @@ Deno.test("a refund in a grace period ends the plan at the refund, and one after
     ),
     until(MONTH, false),
   );
+});
+
+Deno.test("a refunded purchase does not renew where RevenueCat moved its end to just before the refund's event", async () => {
+  for (const bought of STORES) {
+    const state = fake({
+      revenuecat: answers({ ...bought, until: day(4.99) }),
+    });
+    assert.deepEqual(
+      await leaves(state, said("EXPIRATION", bought.order, 5)),
+      until(day(4.99)),
+      `control: ${bought.store}, not refunded`,
+    );
+    assert.deepEqual(
+      await leaves(state, refund(bought.order, 5)),
+      until(day(4.99), false),
+      bought.store,
+    );
+  }
 });
 
 Deno.test("a refund kept while another call reads ends the plan in that call's second read", async () => {

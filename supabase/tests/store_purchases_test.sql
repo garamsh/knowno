@@ -1,16 +1,16 @@
 -- What events said of each purchase (ADR 0359): the later end and the refund said last stand,
 -- whatever order they arrive in; a purchase is found by its number for any account and by its user
--- while paid; no client role reaches it, and it goes with the account. A store plan ended at a refund
+-- until 6 hours past its end; no client role reaches it, and it goes with the account. A store plan ended at a refund
 -- leaves an admin's grant, a 스페셜 one and a gift as they were.
 begin;
-select plan(15);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'buyer@example.com'),
   ('00000000-0000-4000-8000-00000000000b', 'other@example.com');
 
 -- What the function sends of an event [said] days from now, as the service role.
-create function pg_temp.say(number text, paid_days integer, refunded boolean, said integer,
+create function pg_temp.say(number text, paid_days numeric, refunded boolean, said integer,
   who text[] default '{a}') returns void language plpgsql as $$
 begin
   perform set_config('role', 'service_role', true);
@@ -69,6 +69,10 @@ select results_eq($$select * from pg_temp.told('a') where number <> '1001'$$,
 select pg_temp.say('1004', -1, null, -31);
 select is_empty($$select * from pg_temp.told('a') where number = '1004'$$,
   'a purchase past its end is not among the user''s');
+select pg_temp.say('1007', -0.2, null, -30);
+select pg_temp.say('1008', -0.3, null, -30);
+select results_eq($$select number from pg_temp.told('a') where number in ('1007', '1008')$$,
+  $$values ('1007')$$, 'but one is until 6 hours past it, while its renewal is not yet reported');
 select results_eq($$select * from pg_temp.told('b', '{1001,1004}')$$,
   $$values ('1001', 30, -1), ('1004', -1, null::integer)$$,
   'and by its number it is found for any account, which has none of its own');
