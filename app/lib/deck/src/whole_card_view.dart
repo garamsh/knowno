@@ -303,7 +303,16 @@ class WholeCardView extends StatelessWidget {
               size: size,
               child: Stack(
                 children: [
-                  Positioned.fill(child: ImagePhoto(image)),
+                  Positioned.fill(
+                    child: ImagePhoto(
+                      image,
+                      decodeWidth: min(
+                        (size.width * MediaQuery.devicePixelRatioOf(context))
+                            .ceil(),
+                        image.width,
+                      ),
+                    ),
+                  ),
                   for (final box in image.boxes)
                     Positioned.fromRect(
                       key: ValueKey(('listed box', box.id)),

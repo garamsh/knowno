@@ -79,13 +79,17 @@ class ImageBlockView extends StatelessWidget {
 /// [image]'s photo filling its frame, which has its aspect ratio, or the
 /// ground while the photo is read and when it cannot be.
 class ImagePhoto extends StatelessWidget {
-  const ImagePhoto(this.image, {super.key});
+  const ImagePhoto(this.image, {super.key, this.decodeWidth});
 
   final ImageContent image;
+
+  /// As [MediaImage.decodeWidth].
+  final int? decodeWidth;
 
   @override
   Widget build(BuildContext context) => MediaImage(
     image.media,
+    decodeWidth: decodeWidth,
     fallback: ColoredBox(color: AppColors.of(context).ground),
   );
 }

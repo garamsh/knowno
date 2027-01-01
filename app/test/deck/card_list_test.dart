@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
+import 'package:knowno/deck/src/image_block.dart';
 import 'package:knowno/deck/src/marked_text.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/l10n/app_localizations.dart';
@@ -322,8 +323,10 @@ void main() {
       List<Cell> cells, {
       ThemeMode themeMode = ThemeMode.light,
       VoidCallback? onOpen,
+      // Two sides to draw as they are, in place of [cells].
+      ({List<Content> front, List<Content> back})? split,
     }) {
-      final sides = sidesOf(cells);
+      final sides = split ?? sidesOf(cells);
       // A store whose files no test writes: a photo is drawn as its
       // fallback, which has the photo's frame.
       final media = MediaStore(
@@ -343,7 +346,7 @@ void main() {
             child: CardBackRow(
               front: sides.front,
               back: sides.back,
-              cells: cells,
+              cells: split == null ? cells : null,
               onOpen: onOpen ?? () {},
             ),
           ),
@@ -486,6 +489,25 @@ void main() {
       }
     });
 
+    testWidgets('a side\'s 사진 thumbnail is decoded at the pixels it covers', (
+      tester,
+    ) async {
+      await pumpRow(
+        tester,
+        const [],
+        split: (
+          front: const [
+            ImageContent(media: MediaId('m'), width: 1200, height: 1600),
+          ],
+          back: const [TextContent('뒤')],
+        ),
+      );
+      expect(
+        tester.widget<ImagePhoto>(find.byType(ImagePhoto)).decodeWidth,
+        (AppSize.tapTarget * tester.view.devicePixelRatio).ceil(),
+      );
+    });
+
     testWidgets('a 사진 draws its photo at the thumbnail height, each box '
         'filled over it, and its answers beside it, the row no taller than '
         'the photo', (tester) async {
@@ -493,8 +515,8 @@ void main() {
         BlankCell(
           ImageContent(
             media: MediaId('m'),
-            width: 3,
-            height: 2,
+            width: 1200,
+            height: 800,
             boxes: [
               ImageBox(id: 'a', x: 0.1, y: 0.1, w: 0.3, h: 0.2, answer: '한양'),
               ImageBox(id: 'b', x: 0.5, y: 0.6, w: 0.3, h: 0.2, answer: '개성'),
@@ -524,6 +546,11 @@ void main() {
             .first,
       );
       expect(frame.height, AppSize.listedPhoto);
+      // The photo is decoded at the pixels it is drawn in, not its own.
+      expect(
+        tester.widget<ImagePhoto>(find.byType(ImagePhoto)).decodeWidth,
+        (frame.width * tester.view.devicePixelRatio).ceil(),
+      );
       // Its corners are rounded, as the thumbnail's are.
       final clip = find.ancestor(
         of: find.byKey(const ValueKey(('listed box', 'a'))),

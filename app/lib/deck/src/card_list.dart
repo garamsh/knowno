@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../design/app_icon.dart';
@@ -158,7 +160,10 @@ class CardBackRow extends StatelessWidget {
                 child: SizedBox(
                   width: photo.width.toDouble(),
                   height: photo.height.toDouble(),
-                  child: ImagePhoto(photo),
+                  child: ImagePhoto(
+                    photo,
+                    decodeWidth: _thumbnailWidth(context, photo),
+                  ),
                 ),
               ),
             ),
@@ -167,6 +172,14 @@ class CardBackRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The width [photo] is decoded at for its thumbnail: its shorter side as many
+/// pixels as the square it covers, and no wider than it is.
+int _thumbnailWidth(BuildContext context, ImageContent photo) {
+  final side = AppSize.tapTarget * MediaQuery.devicePixelRatioOf(context);
+  final scale = side / math.min(photo.width, photo.height);
+  return scale >= 1 ? photo.width : (photo.width * scale).ceil();
 }
 
 /// A whole card as a screen reader reads it: its 칸 in order, as
