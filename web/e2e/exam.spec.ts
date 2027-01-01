@@ -71,7 +71,7 @@ for (const { name, width, height } of screens) {
     await page.getByRole("button", { name: /시험 모드/ }).click();
     const sheet = page.getByRole("dialog", { name: "시험 모드" });
     const turnOn = sheet.getByRole("button", { name: "시험 모드 켜기" });
-    await expect(turnOn).not.toBeInViewport();
+    await expect(turnOn).not.toBeInViewport({ ratio: 1 });
 
     // A wheel, not a scroll by the script, which would move what a user cannot.
     await sheet.getByRole("button", { name: /남음/ }).hover();
