@@ -30,10 +30,12 @@ Future<void> openStudyTime(
   // Where it cannot be read, the sheet opens on what today was counted with.
   var minutes = today.studyMinutes!;
   var examCards = today.goal;
+  var examShort = false;
   try {
     minutes = await repository.studyTimeChoice() ?? minutes;
     if (exam != null) {
-      examCards = (await exams.previewExam(exam.date, exam.deckIds)).perDay;
+      final plan = await exams.previewExam(exam.date, exam.deckIds);
+      (examCards, examShort) = (plan.perDay, plan.shortOfTime);
     }
   } on StudyFailure {
     // Saving says what is wrong with the storage.
@@ -46,7 +48,9 @@ Future<void> openStudyTime(
     builder: (context) => StudyTimeSheet(
       minutes: minutes,
       startedToday: today.finished > 0,
-      exam: exam == null ? null : (daysLeft: daysLeft, cards: examCards),
+      exam: exam == null
+          ? null
+          : (daysLeft: daysLeft, cards: examCards, short: examShort),
       preview: (minutes) async {
         try {
           basis ??= (await readDayProgress(

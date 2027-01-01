@@ -3771,7 +3771,25 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'About $countString cards a day';
+    return 'About $countString cards a day on average';
+  }
+
+  @override
+  String studyTimeExamShortCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString cards a day';
+  }
+
+  @override
+  String studyTimeExamDayCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'About $countString cards';
   }
 
   @override

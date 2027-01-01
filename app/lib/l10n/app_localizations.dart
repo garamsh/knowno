@@ -5535,8 +5535,20 @@ abstract class AppLocalizations {
   /// Under the days left while an exam sets the day.
   ///
   /// In ko, this message translates to:
-  /// **'하루 약 {count}장'**
+  /// **'하루 평균 약 {count}장'**
   String studyTimeExamCards(int count);
+
+  /// The same line where time is short for every card.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {count}장씩'**
+  String studyTimeExamShortCards(int count);
+
+  /// The same line on the exam's day.
+  ///
+  /// In ko, this message translates to:
+  /// **'약 {count}장'**
+  String studyTimeExamDayCards(int count);
 
   /// Asks before a time takes exam mode's place.
   ///

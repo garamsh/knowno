@@ -3419,7 +3419,25 @@ class AppLocalizationsKo extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return '하루 약 $countString장';
+    return '하루 평균 약 $countString장';
+  }
+
+  @override
+  String studyTimeExamShortCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '하루 $countString장씩';
+  }
+
+  @override
+  String studyTimeExamDayCards(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '약 $countString장';
   }
 
   @override
