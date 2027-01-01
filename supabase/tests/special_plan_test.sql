@@ -151,8 +151,8 @@ select results_eq(
       and p.proname !~ '^admin_'
     order by 1$$,
   $$values ('assistant_allowance'::text collate "default"), ('extraction_allowance'), ('my_plan'),
-    ('plan_photo_limits'), ('refinement_allowance')$$,
-  'the user-facing functions that read a plan are the three allowances, my_plan and plan_photo_limits, none of which names special');
+    ('plan_photo_limits'), ('refinement_allowance'), ('save_exam')$$,
+  'the user-facing functions that read a plan are the three allowances, my_plan, plan_photo_limits and save_exam, none of which names special');
 select ok(
   (select count(*) from pg_proc as p
     where p.pronamespace = 'public'::regnamespace
