@@ -80,7 +80,8 @@ test("keeps 공부하기 whole above the tab bar on a small phone, with an exam'
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/");
   const start = page.getByRole("link", { name: "공부하기", exact: true });
-  const mascot = page.locator(".size-mascot-hero").first();
+  const mascot = page.locator(".size-mascot-hero").filter({ visible: true });
+  const tabs = page.getByRole("navigation", { name: "주 메뉴" }).filter({ visible: true });
   await expect(page.getByText(/시험까지 \d+일/)).toBeVisible();
 
   for (const [width, height] of [
@@ -89,10 +90,13 @@ test("keeps 공부하기 whole above the tab bar on a small phone, with an exam'
   ] as const) {
     await page.setViewportSize({ width, height });
     const at = `at ${String(width)} × ${String(height)}`;
+    await expect(start, at).toBeVisible();
+    await expect(mascot, at).toBeVisible();
+    await expect(tabs, at).toBeVisible();
     const [button, drawn, tabBar] = await Promise.all([
       start.boundingBox(),
       mascot.boundingBox(),
-      page.getByRole("navigation", { name: "주 메뉴" }).last().boundingBox(),
+      tabs.boundingBox(),
     ]);
     if (!button || !drawn || !tabBar) throw new Error(`홈 is not all drawn ${at}`);
     expect.soft(drawn.height, at).toBe(68);
