@@ -41,3 +41,6 @@ export {
   type TimePreview,
   timePreviewOf,
 } from "./time-goal";
+export { studyMinutesWords } from "./study-minutes";
+export { type StudyTime, StudyTimeGoal, StudyTimeRow } from "./components/study-time-entry";
+export { StudyTimeAsk } from "./components/study-time-ask";

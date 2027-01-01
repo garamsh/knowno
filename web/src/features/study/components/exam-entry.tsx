@@ -13,7 +13,7 @@ import type { ExamSetup } from "./exam-types";
 import { format } from "./month-grid";
 
 /** The sheet, or for an account without 플러스 what it is shown instead. */
-function ExamOpen(props: { setup: ExamSetup; adding?: DeckId; close: () => void }) {
+export function ExamOpen(props: { setup: ExamSetup; adding?: DeckId; close: () => void }) {
   return props.setup.plus ? <ExamSheet {...props} /> : <ExamPlus close={props.close} />;
 }
 

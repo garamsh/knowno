@@ -21,6 +21,7 @@ export function Confirm({
   cancelLabel = "취소",
   pending = false,
   incomplete = false,
+  larger = false,
   children,
   onConfirm,
   close,
@@ -34,6 +35,8 @@ export function Confirm({
   pending?: boolean;
   /** Whether [children] still ask for something, which holds the confirm button alone. */
   incomplete?: boolean;
+  /** Whether [consequence] is in the body's size. */
+  larger?: boolean;
   children?: ReactNode;
   onConfirm: () => void;
   close: () => void;
@@ -44,7 +47,7 @@ export function Confirm({
     cancel.current?.focus();
   }, []);
   return (
-    <Sheet title={title} description={consequence} busy={pending} close={close}>
+    <Sheet title={title} description={consequence} busy={pending} larger={larger} close={close}>
       {children}
       <div className="mt-4 flex flex-col gap-2">
         <button
