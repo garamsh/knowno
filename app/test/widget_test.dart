@@ -897,7 +897,8 @@ void main() {
       await tester.pumpAndSettle();
       await showTab(tester, 'Home');
 
-      expect(shownText('Studied today'), findsOneWidget);
+      expect(shownText("Today's goal"), findsOneWidget);
+      expect(shownText('1 studied'), findsOneWidget);
       // 홈 scrolls where the test font makes it taller than its screen.
       await tester.ensureVisible(shownText('Study'));
       await tester.pumpAndSettle();
