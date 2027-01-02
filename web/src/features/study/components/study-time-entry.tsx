@@ -25,8 +25,17 @@ export type StudyTime = {
   save: (minutes: number) => ReturnType<ExamSetup["save"]>;
 };
 
-/** 홈's button to the sheet, saying [label]: "오늘의 목표" over its count before the goal is reached. */
-export function StudyTimeGoal({ time, label }: { time: StudyTime; label: string }) {
+/** 홈's button to the sheet, over its words, saying [label]: "오늘의 목표" over the day's goal. */
+export function StudyTimeGoal({
+  time,
+  label,
+  raised = false,
+}: {
+  time: StudyTime;
+  label: string;
+  /** Drawn further up from the words, in a layout no taller. */
+  raised?: boolean;
+}) {
   return (
     <Opener time={time}>
       {(open) => (
@@ -35,7 +44,7 @@ export function StudyTimeGoal({ time, label }: { time: StudyTime; label: string 
           type="button"
           aria-haspopup="dialog"
           onClick={open}
-          className="pressable relative mb-1 flex cursor-pointer items-center gap-1 rounded-full bg-hero-button py-1 pr-2.5 pl-3.5 text-label text-on-hero-button shadow-[0_var(--spacing-edge-row)_0_var(--color-on-hero-edge)] [--edge:var(--spacing-edge-row)] before:absolute before:inset-x-0 before:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero"
+          className={`pressable relative ${raised ? "-top-2" : ""} mb-1.5 flex cursor-pointer items-center gap-1 rounded-full bg-hero-button py-1 pr-2.5 pl-3.5 text-label text-on-hero-button shadow-[0_var(--spacing-edge-row)_0_var(--color-on-hero-edge)] [--edge:var(--spacing-edge-row)] before:absolute before:inset-x-0 before:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero low:mb-2.5`}
         >
           {label}
           <AppIcon name="chevron-down" className="size-4" />

@@ -93,7 +93,7 @@ final Map<String, (String Function(AppLocalizations), HeroSetup)> heroStates = {
     },
   ),
   'done': (
-    (l10n) => l10n.homeStudied,
+    (l10n) => l10n.homeGoal,
     (db, repository, decks) async {
       for (var i = 0; i < 35; i++) {
         final card = await _add(repository, decks[0], 'done $i');

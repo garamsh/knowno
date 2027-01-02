@@ -406,11 +406,10 @@ test("a signed-in user studies two cards, and the server holds their reviews and
   await expect(front).toHaveText("plus tard");
   await shot(page, "06c-study-early");
 
-  // With the day's goal met, 홈 tells the cards studied over it.
+  // With the day's goal met, 홈 tells it over the cards studied.
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "오늘 공부한 카드 2장", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^오늘의 목표 \d+장$/ })).toBeVisible();
+  await expect(page.getByText("2장 공부했어요")).toBeVisible();
   await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeVisible();
   await shot(page, "01d-today-done");
 

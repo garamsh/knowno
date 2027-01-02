@@ -5220,13 +5220,13 @@ abstract class AppLocalizations {
   /// **'전체 {cards}장 중 {known}장을 알고 있어요'**
   String studyOfCardsSpoken(int cards, int known);
 
-  /// Over 홈's count before the goal is reached.
+  /// Over 홈's count, the day's goal.
   ///
   /// In ko, this message translates to:
   /// **'오늘의 목표'**
   String get homeGoal;
 
-  /// Over 홈's count once the goal is reached.
+  /// What 홈's count is on a day with cards studied and no goal.
   ///
   /// In ko, this message translates to:
   /// **'오늘 공부한 카드'**
@@ -5238,17 +5238,11 @@ abstract class AppLocalizations {
   /// **'약 {minutes}분'**
   String homeAbout(int minutes);
 
-  /// Under 홈's goal once some of it is done.
+  /// Under 홈's goal once some of it is done, or all.
   ///
   /// In ko, this message translates to:
   /// **'{count}장 공부했어요'**
   String homeFinished(int count);
-
-  /// Under 홈's count of cards studied, once the goal is reached.
-  ///
-  /// In ko, this message translates to:
-  /// **'목표 {count}장'**
-  String homeGoalWas(int count);
 
   /// 홈's button to the study time on a day with no goal to name.
   ///

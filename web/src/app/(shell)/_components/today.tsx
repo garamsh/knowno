@@ -63,12 +63,13 @@ import { SkyThemeColor } from "@/design/sky-theme-color";
  * 홈, read on the server, as the phone draws it: one screen of the sky over the ground. In the sky
  * the app's name and the profile button, then the day's words, over a hill with the mascot on its
  * crest; on the ground the streak over the last seven study days and "공부하기". The words are
- * today's goal with about how long it takes, or once begun the cards studied; at the goal the
- * cards studied over the goal; and on a day with no review due that it rests. With notes but no
+ * today's goal with about how long it takes, or once begun the cards studied, at the goal too; with
+ * cards studied and no goal, their count; and on a day with no review due that it rests. With notes but no
  * card, how to start, and no streak; with no note, how to start. A day that cannot be counted puts
  * why in the streak's place over "공부하기". With a failed read of the notes, why. From 1024 px the
  * side menu's lockup draws the app's name, so 홈's is read and not drawn. Where the day is counted
- * from a study time (ADR 0381), a button opens it in every state of a day with a card, "오늘의 목표" before the goal is reached, and the question of another is asked here.
+ * from a study time (ADR 0381), a button over the day's words opens it in every state of a day with a card, and the
+ * question of another is asked here.
  */
 export async function Today() {
   const [read, today, initial, owner, exam] = await Promise.all([
@@ -160,16 +161,7 @@ export async function Today() {
   // The day's time, for an account it is counted for; another's 홈 is as it was.
   const time = progress.time;
   const studyTime = await studyTimeOf(progress, today.today);
-  // The button on a day with no goal to name: the time picked, or, while an exam sets the day and
-  // the sheet shows no time, exam mode.
-  const timeButton = studyTime && (
-    <StudyTimeGoal
-      time={studyTime}
-      label={time ? `하루 ${studyMinutesWords(studyTime.minutes)}` : "시험 모드"}
-    />
-  );
   const resting = goal === 0 && finished === 0;
-  const studied = reached || (goal === 0 && finished > 0);
   const about = time
     ? minutes !== null && `약 ${studyMinutesWords(minutes)}`
     : minutes !== null && `약 ${String(minutes)}분`;
@@ -184,49 +176,68 @@ export async function Today() {
         words={
           <>
             {/* First in every state, so the sheet it opened stays as the day changes under it. */}
-            {!studied &&
-              (resting
-                ? timeButton
-                : studyTime && <StudyTimeGoal time={studyTime} label="오늘의 목표" />)}
-            {studied ? (
-              <Figure label="오늘 공부한 카드">{finished}장</Figure>
-            ) : resting ? (
+            {studyTime && (
+              <StudyTimeGoal
+                time={studyTime}
+                // Further from a sentence, whose line box holds less of the gap than a figure's.
+                raised={resting}
+                // With no goal to name, the time picked, or, while an exam sets the day and the
+                // sheet shows no time, exam mode.
+                label={
+                  goal > 0
+                    ? "오늘의 목표"
+                    : time
+                      ? `하루 ${studyMinutesWords(studyTime.minutes)}`
+                      : "시험 모드"
+                }
+              />
+            )}
+            {resting ? (
               <Title>
                 오늘은 복습할 <br />
                 카드가 없어요
               </Title>
             ) : (
-              <Figure label="오늘의 목표" labelled={studyTime !== null}>
-                {goal}장
+              <Figure
+                label={goal > 0 ? "오늘의 목표" : "오늘 공부한 카드"}
+                labelled={studyTime !== null}
+                // Under the button, as far from it as from the line under the figure.
+                className={studyTime ? "translate-y-1" : ""}
+              >
+                {goal > 0 ? goal : finished}장
               </Figure>
             )}
-            <ExamLines days={examDays}>
-              {studied ? (
-                goal === 0 ? (
-                  timeButton
-                ) : studyTime ? (
-                  <StudyTimeGoal time={studyTime} label={`목표 ${String(goal)}장`} />
+            {/* Drawn up by what the figure is drawn down; a short screen's gaps are even without. */}
+            <div
+              className={
+                studyTime && !resting
+                  ? "flex -translate-y-1 flex-col items-center low:translate-y-0"
+                  : "contents"
+              }
+            >
+              <ExamLines days={examDays}>
+                {resting ? (
+                  <Line>쉬어도 연속은 이어져요</Line>
+                ) : goal === 0 ? (
+                  // The heading has said it to a screen reader.
+                  studyTime && <Line hidden>오늘 공부한 카드</Line>
                 ) : (
-                  <Line>목표 {goal}장</Line>
-                )
-              ) : resting ? (
-                <Line>쉬어도 연속은 이어져요</Line>
-              ) : (
-                // Its line's place is kept where the time cannot be told.
-                <Line id="hero-time">
-                  {finished > 0 ? (
-                    `${String(finished)}장 공부했어요`
-                  ) : time?.stretched && about ? (
-                    // Where it takes two lines, it breaks after the comma.
-                    <>
-                      복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
-                    </>
-                  ) : (
-                    about
-                  )}
-                </Line>
-              )}
-            </ExamLines>
+                  // Its line's place is kept where the time cannot be told.
+                  <Line id="hero-time">
+                    {finished > 0 ? (
+                      `${String(finished)}장 공부했어요`
+                    ) : time?.stretched && about ? (
+                      // Where it takes two lines, it breaks after the comma.
+                      <>
+                        복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
+                      </>
+                    ) : (
+                      about
+                    )}
+                  </Line>
+                )}
+              </ExamLines>
+            </div>
           </>
         }
         ground={<GoalStreak streak={streak} week={week} />}
@@ -264,24 +275,28 @@ function Title({ children }: { children: ReactNode }) {
 function Figure({
   label,
   labelled = false,
+  className = "",
   children,
 }: {
   label: string;
   labelled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
       <span className={labelled ? "sr-only" : "text-label"}>{label}</span>{" "}
-      <span className="font-display text-hero-figure break-keep tabular-nums">{children}</span>
+      <span className={`font-display text-hero-figure whitespace-nowrap tabular-nums ${className}`}>
+        {children}
+      </span>
     </h2>
   );
 }
 
 /** The sky's line under its heading. */
-function Line({ id, children }: { id?: string; children: ReactNode }) {
+function Line({ id, hidden, children }: { id?: string; hidden?: boolean; children: ReactNode }) {
   return (
-    <p id={id} {...sceneClear} className="min-h-6 text-body-strong break-keep">
+    <p id={id} aria-hidden={hidden} {...sceneClear} className="min-h-6 text-body-strong break-keep">
       {children}
     </p>
   );

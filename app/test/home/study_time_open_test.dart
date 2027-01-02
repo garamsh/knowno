@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:knowno/account/account.dart' show paidPlanProvider;
 import 'package:knowno/database/database.dart';
 import 'package:knowno/deck/deck.dart';
@@ -401,12 +402,97 @@ void main() {
         }
       },
     );
-    expect(shownText(_ko.homeStudied), findsOneWidget);
-    await saveFrom(tester, _ko.homeGoalWas(3), 60);
+    expect(shownText(_ko.homeFinished(3)), findsOneWidget);
+    await saveFrom(tester, _ko.homeGoal, 60);
     expect(await picked(tester), 60);
-    expect(shownText(_ko.homeStudied), findsOneWidget);
+    expect(chip(_ko.homeGoal), findsOneWidget);
     expect(shownText(_ko.homeCards(3)), findsOneWidget);
-    expect(chip(_ko.homeGoalWas(3)), findsOneWidget);
+    expect(shownText(_ko.homeFinished(3)), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a day studied with no goal names its count under it', (
+    tester,
+  ) async {
+    // Tall enough that the days to the exam keep a line of their own.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester);
+    final now = DateTime.utc(2027, 2, 1, 12);
+    await pumpHome(
+      tester,
+      now,
+      count: 1,
+      seed: (cards) async {
+        // An exam over a note with no card leaves the day nothing to count.
+        await storeExam(
+          (await DeckRepository(
+            db,
+            clock: () => now,
+            newId: () => 'empty',
+          ).createDeck('빈 노트')).id,
+        );
+        await storeState(
+          db,
+          cards.single,
+          due: now.add(const Duration(days: 1)),
+        );
+        await storeAnswerAt(db, cards.single, now);
+      },
+    );
+    expect(chip(_ko.examMode), findsOneWidget);
+    expect(shownText(_ko.homeCards(1)), findsOneWidget);
+    expect(shownText(_ko.homeStudied), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a four-figure goal stays on one line within a 320 wide screen '
+      'at the largest text', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester);
+    final now = DateTime.utc(2027, 2, 1, 12);
+    await pumpHome(
+      tester,
+      now,
+      count: 1234,
+      seed: (cards) => db
+          .into(db.studyGoals)
+          .insert(
+            StudyGoalsCompanion.insert(
+              day: '2027-02-01',
+              goal: 1234,
+              finished: 0,
+              met: false,
+              updatedAt: now,
+            ),
+          ),
+    );
+    final figure = shownText(_ko.homeCards(1234));
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: figure, matching: find.byType(RichText)),
+    );
+    expect(
+      paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: 0,
+              extentOffset: paragraph.text.toPlainText().length,
+            ),
+          )
+          .map((box) => box.top)
+          .toSet(),
+      hasLength(1),
+    );
+    expect(tester.getTopLeft(figure).dx, greaterThanOrEqualTo(AppSpace.gutter));
+    expect(
+      tester.getBottomRight(figure).dx,
+      lessThanOrEqualTo(320 - AppSpace.gutter),
+    );
     await unmount(tester);
   });
 

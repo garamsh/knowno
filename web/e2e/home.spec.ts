@@ -1299,7 +1299,7 @@ test("leaves a finished session at once: a note with no card left, then the day'
 
   await page.getByRole("link", { name: "오늘은 여기까지", exact: true }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "오늘 공부한 카드 3장" })).toBeVisible();
+  await expect(page.getByText("3장 공부했어요")).toBeVisible();
 });
 
 test("a session left for 홈 asks the next cards when 홈 opens it again (#1167)", async ({
