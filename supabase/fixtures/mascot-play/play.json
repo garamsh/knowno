@@ -294,5 +294,287 @@
         }
       }
     ]
+  },
+  {
+    "name": "keeps a happy one's smile, answering a hop then a sway",
+    "player": "happy",
+    "steps": [
+      { "follow": [900, 300] },
+      {
+        "frames": 18,
+        "pose": {
+          "mood": "still",
+          "width": 1,
+          "height": 1,
+          "lean": 1.709,
+          "rise": 0,
+          "left": [21.226, -8.462],
+          "right": [46.882, -15.619],
+          "face": [13.751, -3.524]
+        }
+      },
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.049,
+          "height": 0.935,
+          "lean": 1.004,
+          "rise": 0,
+          "left": [18.455, 5.893],
+          "right": [12.419, 3.083],
+          "face": [13.667, -1.709]
+        }
+      },
+      { "release": "lifted" },
+      {
+        "frames": 6,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.083,
+          "height": 0.89,
+          "lean": -0.578,
+          "rise": -117.278,
+          "left": [16.65, 15.241],
+          "right": [-10.024, 15.262],
+          "face": [12.489, 3.52]
+        }
+      },
+      {
+        "frames": 120,
+        "pose": {
+          "mood": "still",
+          "width": 1,
+          "height": 1,
+          "lean": 0,
+          "rise": 0,
+          "left": [16.193, 17.606],
+          "right": [-15.701, 18.343],
+          "face": [11.335, 7.923]
+        }
+      },
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.049,
+          "height": 0.935,
+          "lean": 0,
+          "rise": 0,
+          "left": [16.193, 17.606],
+          "right": [-15.701, 18.343],
+          "face": [11.335, 7.923]
+        }
+      },
+      { "release": "lifted" },
+      {
+        "frames": 6,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.049,
+          "height": 0.935,
+          "lean": 22.761,
+          "rise": 0,
+          "left": [16.193, 17.606],
+          "right": [-15.701, 18.343],
+          "face": [11.335, 7.923]
+        }
+      },
+      {
+        "frames": 240,
+        "pose": {
+          "mood": "still",
+          "width": 1,
+          "height": 1,
+          "lean": 0,
+          "rise": 0,
+          "left": [0, 0],
+          "right": [0, 0],
+          "face": [0, 0]
+        }
+      },
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.049,
+          "height": 0.935,
+          "lean": 0,
+          "rise": 0,
+          "left": [8.917, 9.695],
+          "right": [-8.646, 10.101],
+          "face": [1.878, 1.313]
+        }
+      },
+      { "release": "lifted" },
+      {
+        "frames": 6,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.083,
+          "height": 0.89,
+          "lean": 0,
+          "rise": -117.278,
+          "left": [14.724, 16.009],
+          "right": [-14.277, 16.679],
+          "face": [7.035, 4.917]
+        }
+      }
+    ]
+  },
+  {
+    "name": "leaves a sleepy one dozing under a finger that passes, and wakes it at a press",
+    "player": "sleepy",
+    "steps": [
+      { "follow": [900, 300] },
+      {
+        "frames": 18,
+        "pose": {
+          "mood": "still",
+          "width": 1,
+          "height": 1,
+          "lean": 0,
+          "rise": 0,
+          "left": [0, 0],
+          "right": [0, 0],
+          "face": [0, 0]
+        }
+      },
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.049,
+          "height": 0.935,
+          "lean": 0,
+          "rise": 0,
+          "left": [11.78, -4.73],
+          "right": [-5.644, -5.92],
+          "face": [2.481, -0.64]
+        }
+      },
+      { "release": "lifted" },
+      {
+        "frames": 6,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.083,
+          "height": 0.89,
+          "lean": 0,
+          "rise": -117.278,
+          "left": [19.451, -7.81],
+          "right": [-9.32, -9.775],
+          "face": [9.294, -2.399]
+        }
+      },
+      { "follow": [900, 300] },
+      {
+        "frames": 18,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.039,
+          "height": 0.949,
+          "lean": 1.709,
+          "rise": -97.111,
+          "left": [19.334, -15.535],
+          "right": [41.585, -24.496],
+          "face": [13.422, -6.701]
+        }
+      },
+      {
+        "frames": 120,
+        "pose": {
+          "mood": "still",
+          "width": 1,
+          "height": 1,
+          "lean": -0.067,
+          "rise": 0,
+          "left": [0, 0],
+          "right": [0.001, 0],
+          "face": [0.011, -0.006]
+        }
+      }
+    ]
+  },
+  {
+    "name": "does not throw one again that is still off the ground",
+    "player": "happy",
+    "steps": [
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.049,
+          "height": 0.935,
+          "lean": 0,
+          "rise": 0,
+          "left": [8.917, 9.695],
+          "right": [-8.646, 10.101],
+          "face": [1.878, 1.313]
+        }
+      },
+      { "release": "lifted" },
+      {
+        "frames": 6,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.083,
+          "height": 0.89,
+          "lean": 0,
+          "rise": -117.278,
+          "left": [14.724, 16.009],
+          "right": [-14.277, 16.679],
+          "face": [7.035, 4.917]
+        }
+      },
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.095,
+          "height": 0.874,
+          "lean": 0,
+          "rise": -152.667,
+          "left": [15.533, 16.888],
+          "right": [-15.061, 17.595],
+          "face": [8.682, 6.068]
+        }
+      },
+      { "release": "lifted" },
+      { "press": [512, 500] },
+      {
+        "frames": 3,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.153,
+          "height": 0.797,
+          "lean": 18.898,
+          "rise": -172.556,
+          "left": [15.896, 17.283],
+          "right": [-15.414, 18.007],
+          "face": [9.747, 6.813]
+        }
+      },
+      { "release": "lifted" },
+      {
+        "frames": 6,
+        "pose": {
+          "mood": "smiling",
+          "width": 1.088,
+          "height": 0.882,
+          "lean": 14.86,
+          "rise": -165.833,
+          "left": [16.133, 17.541],
+          "right": [-15.643, 18.275],
+          "face": [10.798, 7.547]
+        }
+      }
+    ]
   }
 ]

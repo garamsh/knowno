@@ -61,24 +61,70 @@ final class MascotPlayPose {
   /// The eyes' scale about their centres.
   double get eye => mood == MascotMood.surprised ? 1.12 : 1;
 
-  /// How far the pupil of the eye at [centre] is from where it rests.
-  Offset lookOf(Offset centre) =>
-      centre == MascotPlay.leftEye.centre ? left : right;
+  /// How far the pupil of the eye at [centre], left or right of the middle of
+  /// the drawing, is from where it rests.
+  Offset lookOf(Offset centre) => centre.dx < 512 ? left : right;
 }
 
-/// How the mascot moves while it is played with (ADR 0341): it looks at a
+/// An eye's centre, and where its pupil rests from it.
+typedef MascotEye = ({Offset centre, Offset rest});
+
+/// What differs between the mascots that are played with (ADR 0391).
+enum MascotPlayer {
+  /// Looks at a finger wherever it is, and answers every third tap with a
+  /// surprise.
+  thinking(
+    leftEye: (centre: Offset(360, 414), rest: Offset(28, -34)),
+    rightEye: (centre: Offset(625, 358), rest: Offset(27, -32)),
+    surprises: true,
+    looksUp: true,
+  ),
+
+  /// Looks at a finger as the thinking one does, and keeps its smile.
+  happy(
+    leftEye: (centre: Offset(358, 400), rest: Offset(14, 2)),
+    rightEye: (centre: Offset(658, 400), rest: Offset(-14, 2)),
+  ),
+
+  /// Looks at nothing until a press wakes it.
+  sleepy(
+    leftEye: (centre: Offset(324, 535), rest: Offset(14, 2)),
+    rightEye: (centre: Offset(609, 535), rest: Offset(-14, 2)),
+    dozes: true,
+  );
+
+  const MascotPlayer({
+    required this.leftEye,
+    required this.rightEye,
+    this.surprises = false,
+    this.looksUp = false,
+    this.dozes = false,
+  });
+
+  final MascotEye leftEye, rightEye;
+  final bool surprises;
+
+  /// Whether its pupils rest looking up, so a smile brings them ahead.
+  final bool looksUp;
+
+  /// Whether its eyes are shut until it is pressed.
+  final bool dozes;
+}
+
+/// How the mascot moves while it is played with (ADR 0391): it looks at a
 /// finger, gives and leans under one that presses it, and answers a tap with a
-/// hop, a sway or a surprise in turn, on springs that bring it back.
+/// hop, a sway or, for the thinking one, a surprise in turn, on springs that
+/// bring it back.
 ///
 /// `mascot-play.ts` moves the web's the same way, and both are held to
 /// supabase/fixtures/mascot-play/play.json.
 final class MascotPlay {
+  MascotPlay([this.player = MascotPlayer.thinking]);
+
+  final MascotPlayer player;
+
   /// What the body gives and leans about: between its feet.
   static const foot = Offset(512, 958);
-
-  /// Each eye's centre, and where its pupil rests from it.
-  static const leftEye = (centre: Offset(360, 414), rest: Offset(28, -34));
-  static const rightEye = (centre: Offset(625, 358), rest: Offset(27, -32));
 
   /// How long it looks on after the finger last moved, and how long the mood
   /// of a tap holds, in seconds.
@@ -105,36 +151,64 @@ final class MascotPlay {
   /// Whether it is pressed or surprised, when it does not blink.
   bool get awake => _pressed || _mood == MascotMood.surprised;
 
-  /// The finger is at [at], or moved there.
+  bool get pressed => _pressed;
+
+  /// Whether nothing moves it any more, so no frame needs drawing until it is
+  /// played with again.
+  bool get settled {
+    bool still(double value) => value.abs() < 0.001;
+    return !_pressed &&
+        _mood == MascotMood.still &&
+        _since >= _looksFor &&
+        [
+          _squash,
+          _squashSpeed,
+          _lean,
+          _leanSpeed,
+          _rise,
+          _riseSpeed,
+        ].every(still) &&
+        [_left, _right, _face].every((point) => point.distance < 0.05);
+  }
+
+  /// The finger is at [at], or moved there. A dozing one not yet woken does
+  /// not notice.
   void follow(Offset at) {
+    if (player.dozes && !_pressed && _mood == MascotMood.still) return;
     _finger = at;
     _since = 0;
   }
 
   /// A finger presses the mascot at [at].
   void press(Offset at) {
-    follow(at);
     _pressed = true;
     _mood = MascotMood.smiling;
+    follow(at);
   }
 
-  /// The finger that pressed lifts: a [tap] is answered by a hop, a sway and a
-  /// surprise in turn, and a press taken away only by the smile.
+  /// The finger that pressed lifts: a [tap] is answered by a hop, a sway and,
+  /// where it [MascotPlayer.surprises], a surprise in turn, and a press taken
+  /// away only by the smile. One already off the ground or leaning far is not
+  /// thrown again, so quick taps do not pile up.
   void release({bool tap = true}) {
     if (!_pressed) return;
     _pressed = false;
     _moodLeft = _moodFor;
     if (!tap) return;
     _taps++;
-    switch (_taps % 3) {
+    final grounded = _rise == 0;
+    switch (_taps % (player.surprises ? 3 : 2)) {
       case 1:
-        _riseSpeed = -1500;
+        if (grounded) _riseSpeed = -1500;
       case 2:
-        _leanSpeed = 520;
+      case 0 when !player.surprises:
+        if (_lean.abs() < 8) _leanSpeed = 520;
       default:
         _mood = MascotMood.surprised;
-        _riseSpeed = -900;
-        _squashSpeed = -6;
+        if (grounded) {
+          _riseSpeed = -900;
+          _squashSpeed = -6;
+        }
     }
   }
 
@@ -166,13 +240,17 @@ final class MascotPlay {
       if (_moodLeft <= 0) _mood = MascotMood.still;
     }
     final finger = _finger;
-    final at = finger != null && (_pressed || _since < _looksFor)
+    final at =
+        finger != null &&
+            (_pressed ||
+                _since < _looksFor &&
+                    (!player.dozes || _mood != MascotMood.still))
         ? finger
         : null;
 
     final pupils = 1 - math.exp(-16 * dt);
-    _left += (_look(leftEye, at, 10) - _left) * pupils;
-    _right += (_look(rightEye, at, -10) - _right) * pupils;
+    _left += (_look(player.leftEye, at, 10) - _left) * pupils;
+    _right += (_look(player.rightEye, at, -10) - _right) * pupils;
     final shift = Offset(
       (_left.dx * 0.7).clamp(-22.0, 22.0),
       (_left.dy * 0.45).clamp(-14.0, 14.0),
@@ -203,10 +281,10 @@ final class MascotPlay {
 
   /// How far [eye]'s pupil goes from where it rests: towards the finger [at],
   /// or, with none to look at, [ahead] of the eye's centre while the mood
-  /// holds.
-  Offset _look(({Offset centre, Offset rest}) eye, Offset? at, double ahead) {
+  /// holds, for one whose pupils rest looking up.
+  Offset _look(MascotEye eye, Offset? at, double ahead) {
     if (at == null) {
-      return _mood == MascotMood.still
+      return _mood == MascotMood.still || !player.looksUp
           ? Offset.zero
           : Offset(ahead, 0) - eye.rest;
     }

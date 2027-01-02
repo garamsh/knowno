@@ -26,9 +26,51 @@ export type MascotPlayPose = {
 /** What the body gives and leans about: between its feet. */
 export const foot: Point = { x: 512, y: 958 };
 
-/** Each eye's centre, and where its pupil rests from it. */
-const leftEye = { centre: { x: 360, y: 414 }, rest: { x: 28, y: -34 } };
-const rightEye = { centre: { x: 625, y: 358 }, rest: { x: 27, y: -32 } };
+/** An eye's centre, and where its pupil rests from it. */
+type Eye = { centre: Point; rest: Point };
+
+/** What differs between the mascots that are played with (ADR 0391). */
+type Player = {
+  leftEye: Eye;
+  rightEye: Eye;
+  /** Whether every third tap is answered by a surprise. */
+  surprises: boolean;
+  /** Whether its pupils rest looking up, so a smile brings them ahead. */
+  looksUp: boolean;
+  /** Whether its eyes are shut until it is pressed. */
+  dozes: boolean;
+};
+
+const eye = (x: number, y: number, restX: number, restY: number): Eye => ({
+  centre: { x, y },
+  rest: { x: restX, y: restY },
+});
+
+export const mascotPlayers = {
+  thinking: {
+    leftEye: eye(360, 414, 28, -34),
+    rightEye: eye(625, 358, 27, -32),
+    surprises: true,
+    looksUp: true,
+    dozes: false,
+  },
+  happy: {
+    leftEye: eye(358, 400, 14, 2),
+    rightEye: eye(658, 400, -14, 2),
+    surprises: false,
+    looksUp: false,
+    dozes: false,
+  },
+  sleepy: {
+    leftEye: eye(324, 535, 14, 2),
+    rightEye: eye(609, 535, -14, 2),
+    surprises: false,
+    looksUp: false,
+    dozes: true,
+  },
+} satisfies Record<string, Player>;
+
+export type MascotPlayer = keyof typeof mascotPlayers;
 
 /** How long it looks on after the finger last moved, and a tap's mood holds, in seconds. */
 const looksFor = 2.5;
@@ -45,14 +87,20 @@ const towards = (from: Point, to: Point, share: number): Point => ({
 });
 
 /**
- * How the mascot moves while it is played with (ADR 0341): it looks at a finger, gives and leans
- * under one that presses it, and answers a tap with a hop, a sway or a surprise in turn, on
- * springs that bring it back.
+ * How the mascot moves while it is played with (ADR 0391): it looks at a finger, gives and leans
+ * under one that presses it, and answers a tap with a hop, a sway or, for the thinking one, a
+ * surprise in turn, on springs that bring it back.
  *
  * The app's `MascotPlay` moves the phone's the same way, and both are held to
  * supabase/fixtures/mascot-play/play.json.
  */
 export class MascotPlay {
+  private readonly player: Player;
+
+  constructor(player: MascotPlayer = "thinking") {
+    this.player = mascotPlayers[player];
+  }
+
   /** The finger, where it has been on the screen, and how long ago it moved. */
   private finger: Point | null = null;
   private since = Infinity;
@@ -88,22 +136,28 @@ export class MascotPlay {
     );
   }
 
-  /** The finger is at [at], or moved there. */
+  get isPressed(): boolean {
+    return this.pressed;
+  }
+
+  /** The finger is at [at], or moved there. A dozing one not yet woken does not notice. */
   follow(at: Point): void {
+    if (this.player.dozes && !this.pressed && this.mood === "still") return;
     this.finger = at;
     this.since = 0;
   }
 
   /** A finger presses the mascot at [at]. */
   press(at: Point): void {
-    this.follow(at);
     this.pressed = true;
     this.mood = "smiling";
+    this.follow(at);
   }
 
   /**
-   * The finger that pressed lifts: a [tap] is answered by a hop, a sway and a surprise in turn, and
-   * a press taken away only by the smile.
+   * The finger that pressed lifts: a [tap] is answered by a hop, a sway and, where it surprises, a
+   * surprise in turn, and a press taken away only by the smile. One already off the ground or
+   * leaning far is not thrown again, so quick taps do not pile up.
    */
   release(tap = true): void {
     if (!this.pressed) return;
@@ -111,12 +165,18 @@ export class MascotPlay {
     this.moodLeft = moodFor;
     if (!tap) return;
     this.taps += 1;
-    if (this.taps % 3 === 1) this.riseSpeed = -1500;
-    else if (this.taps % 3 === 2) this.leanSpeed = 520;
-    else {
+    const grounded = this.rise === 0;
+    const turn = this.taps % (this.player.surprises ? 3 : 2);
+    if (turn === 1) {
+      if (grounded) this.riseSpeed = -1500;
+    } else if (turn === 2 || !this.player.surprises) {
+      if (Math.abs(this.lean) < 8) this.leanSpeed = 520;
+    } else {
       this.mood = "surprised";
-      this.riseSpeed = -900;
-      this.squashSpeed = -6;
+      if (grounded) {
+        this.riseSpeed = -900;
+        this.squashSpeed = -6;
+      }
     }
   }
 
@@ -133,11 +193,12 @@ export class MascotPlay {
       this.moodLeft -= dt;
       if (this.moodLeft <= 0) this.mood = "still";
     }
-    const at = this.pressed || this.since < looksFor ? this.finger : null;
+    const watching = this.since < looksFor && (!this.player.dozes || this.mood !== "still");
+    const at = this.pressed || watching ? this.finger : null;
 
     const pupils = 1 - Math.exp(-16 * dt);
-    this.left = towards(this.left, this.look(leftEye, at, 10), pupils);
-    this.right = towards(this.right, this.look(rightEye, at, -10), pupils);
+    this.left = towards(this.left, this.look(this.player.leftEye, at, 10), pupils);
+    this.right = towards(this.right, this.look(this.player.rightEye, at, -10), pupils);
     const shift = {
       x: clamp(this.left.x * 0.7, -22, 22),
       y: clamp(this.left.y * 0.45, -14, 14),
@@ -166,10 +227,14 @@ export class MascotPlay {
 
   /**
    * How far [eye]'s pupil goes from where it rests: towards the finger [at], or, with none to look
-   * at, [ahead] of the eye's centre while the mood holds.
+   * at, [ahead] of the eye's centre while the mood holds, for one whose pupils rest looking up.
    */
-  private look(eye: { centre: Point; rest: Point }, at: Point | null, ahead: number): Point {
-    if (!at) return this.mood === "still" ? zero : { x: ahead - eye.rest.x, y: -eye.rest.y };
+  private look(eye: Eye, at: Point | null, ahead: number): Point {
+    if (!at) {
+      return this.mood === "still" || !this.player.looksUp
+        ? zero
+        : { x: ahead - eye.rest.x, y: -eye.rest.y };
+    }
     const to = { x: at.x - eye.centre.x, y: at.y - eye.centre.y };
     const far = Math.hypot(to.x, to.y);
     if (far === 0) return { x: -eye.rest.x, y: -eye.rest.y };

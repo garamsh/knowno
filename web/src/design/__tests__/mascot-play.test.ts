@@ -4,7 +4,13 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MascotPlay, type MascotPlayPose, type Point } from "../mascot-play";
+import {
+  MascotPlay,
+  mascotPlayers,
+  type MascotPlayer,
+  type MascotPlayPose,
+  type Point,
+} from "../mascot-play";
 
 type Step =
   | { follow: [number, number] }
@@ -25,12 +31,12 @@ const cases = JSON.parse(
     path.resolve(import.meta.dirname, "../../../../supabase/fixtures/mascot-play/play.json"),
     "utf8",
   ),
-) as { name: string; steps: Step[] }[];
+) as { name: string; player?: MascotPlayer; steps: Step[] }[];
 
 describe("the mascot played with", () => {
   // supabase/fixtures/mascot-play/play.json, which app/test/design/mascot_play_test.dart reads too.
-  it.each(cases)("$name", ({ steps }) => {
-    const play = new MascotPlay();
+  it.each(cases)("$name", ({ player, steps }) => {
+    const play = new MascotPlay(player);
     for (const step of steps) {
       if ("follow" in step) play.follow({ x: step.follow[0], y: step.follow[1] });
       else if ("press" in step) play.press({ x: step.press[0], y: step.press[1] });
@@ -54,6 +60,29 @@ describe("the mascot played with", () => {
       }
     }
   });
+
+  it.each(Object.keys(mascotPlayers) as MascotPlayer[])(
+    "is neither thrown ever higher nor tipped over by quick taps, the %s one",
+    (player) => {
+      const play = new MascotPlay(player);
+      let highest = 0;
+      let farthest = 0;
+      for (let tap = 0; tap < 60; tap += 1) {
+        play.press({ x: 512, y: 500 });
+        play.step(1 / 60);
+        play.release();
+        for (let frame = 0; frame < 2 + (tap % 7); frame += 1) {
+          play.step(1 / 60);
+          highest = Math.min(highest, play.pose.rise);
+          farthest = Math.max(farthest, Math.abs(play.pose.lean));
+        }
+      }
+      expect(highest).toBeGreaterThan(-200);
+      expect(farthest).toBeLessThan(35);
+      for (let frame = 0; frame < 60 * 6; frame += 1) play.step(1 / 60);
+      expect(play.settled).toBe(true);
+    },
+  );
 
   it("is settled only once nothing moves it any more", () => {
     const play = new MascotPlay();

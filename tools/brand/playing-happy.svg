@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>knowno, happy, played with</title>
+<g fill="none" stroke="#E8513F" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" data-part="body">
+<path d="M199 656C164 700 156 790 204 855"/>
+<path d="M825 656C860 700 868 790 820 855"/>
+</g>
+<g data-part="face">
+<g fill="#F65A50">
+<ellipse cx="236" cy="520" rx="44" ry="34"/>
+<ellipse cx="780" cy="520" rx="44" ry="34"/>
+</g>
+<g class="eye">
+<circle cx="358" cy="400" r="94" fill="#FFFFFF"/>
+<g class="pupil">
+<circle cx="372" cy="402" r="58" fill="#3B2118"/>
+<circle cx="352" cy="376" r="20" fill="#FFFFFF"/>
+</g>
+</g>
+<g class="eye">
+<circle cx="658" cy="400" r="94" fill="#FFFFFF"/>
+<g class="pupil">
+<circle cx="644" cy="402" r="58" fill="#3B2118"/>
+<circle cx="624" cy="376" r="20" fill="#FFFFFF"/>
+</g>
+</g>
+<g fill="none" stroke="#E8513F" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+<path d="M296 258Q344 214 402 236"/>
+<path d="M614 236Q672 214 720 258"/>
+</g>
+<path fill="none" stroke="#3B2118" stroke-width="18" stroke-linecap="round" d="M448 520Q508 572 568 520"/>
+</g>
+</svg>

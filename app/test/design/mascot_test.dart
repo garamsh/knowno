@@ -429,12 +429,14 @@ void main() {
       expect(pose(tester).left, Offset.zero);
     });
 
-    testWidgets('is not played with where it is not the thinking one, is '
-        'small, or motion is reduced', (tester) async {
+    testWidgets('is not played with where it is the sad one, is 40 or less '
+        'across, or motion is reduced', (tester) async {
       for (final (expression, size, reduced) in [
-        (MascotExpression.sleepy, AppSize.mascotHero, false),
-        (MascotExpression.thinking, 100.0, false),
+        (MascotExpression.sad, AppSize.mascotHero, false),
+        (MascotExpression.thinking, 40.0, false),
         (MascotExpression.thinking, AppSize.mascotHero, true),
+        (MascotExpression.happy, AppSize.mascotHero, true),
+        (MascotExpression.sleepy, AppSize.mascotSmall, true),
       ]) {
         await open(
           tester,
@@ -456,33 +458,121 @@ void main() {
       }
     });
 
-    testWidgets('at rest paints the thinking one as it stands', (tester) async {
-      Future<img.Image> painted({required bool plays}) async {
-        final key = Key('plays $plays');
-        // A muted ticker holds the moving mascot at rest.
-        await pumpComponent(
-          tester,
-          TickerMode(
-            enabled: false,
-            child: RepaintBoundary(
-              key: key,
-              child: Mascot(
-                expression: MascotExpression.thinking,
-                size: 200,
-                plays: plays,
-              ),
+    for (final expression in [
+      MascotExpression.thinking,
+      MascotExpression.happy,
+      MascotExpression.sleepy,
+    ]) {
+      for (final size in [AppSize.mascotHero, AppSize.mascotSmall]) {
+        testWidgets('the $expression one $size across gives under a press '
+            'and answers the lift', (tester) async {
+          final taps = await open(tester, expression: expression, size: size);
+          await tester.pump();
+          final finger = await tester.startGesture(
+            tester.getCenter(find.byType(Mascot)),
+          );
+          await frames(tester, 12);
+          expect(pose(tester).mood, MascotMood.smiling);
+          expect(pose(tester).height, lessThan(0.9));
+          await finger.up();
+          await frames(tester, 6);
+          expect(pose(tester).rise, lessThan(-50));
+          expect(taps(), 1);
+          await frames(tester, 240);
+          expect(pose(tester).mood, MascotMood.still);
+          expect(pose(tester).height, closeTo(1, 0.001));
+        });
+      }
+    }
+
+    testWidgets('a small one stops drawing frames once it has settled', (
+      tester,
+    ) async {
+      // A sleepy one this small has nothing else to move.
+      await open(
+        tester,
+        expression: MascotExpression.sleepy,
+        size: AppSize.mascotSmall,
+      );
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.tap(find.byType(Mascot));
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pumpAndSettle(_ms * 16);
+      expect(pose(tester).mood, MascotMood.still);
+      // A finger that does not press it leaves it be.
+      await tester.dragFrom(const Offset(20, 20), const Offset(0, 100));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('lets a page scroll by a drag begun on it, and does not hop', (
+      tester,
+    ) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SingleChildScrollView(
+            controller: scroll,
+            child: const Column(
+              children: [
+                SizedBox(height: 200),
+                Mascot(
+                  expression: MascotExpression.happy,
+                  size: AppSize.mascotHero,
+                  plays: true,
+                ),
+                SizedBox(height: 1000),
+              ],
             ),
           ),
-          settle: false,
-        );
-        return _painted(tester, key);
-      }
-
-      expect(
-        _difference(await painted(plays: true), await painted(plays: false)),
-        lessThan(0.5),
+        ),
       );
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(Mascot)),
+      );
+      for (var i = 0; i < 8; i++) {
+        await finger.moveBy(const Offset(0, -20));
+        await tester.pump(_ms * 16);
+      }
+      expect(scroll.offset, greaterThan(100));
+      await finger.up();
+      await frames(tester, 6);
+      expect(pose(tester).rise, 0);
     });
+
+    for (final expression in [
+      MascotExpression.thinking,
+      MascotExpression.happy,
+      MascotExpression.sleepy,
+    ]) {
+      testWidgets('at rest paints the $expression one as it stands', (
+        tester,
+      ) async {
+        Future<img.Image> painted({required bool plays}) async {
+          final key = Key('plays $plays');
+          // A muted ticker holds the moving mascot at rest.
+          await pumpComponent(
+            tester,
+            TickerMode(
+              enabled: false,
+              child: RepaintBoundary(
+                key: key,
+                child: Mascot(expression: expression, size: 200, plays: plays),
+              ),
+            ),
+            settle: false,
+          );
+          return _painted(tester, key);
+        }
+
+        expect(
+          _difference(await painted(plays: true), await painted(plays: false)),
+          lessThan(0.5),
+        );
+      });
+    }
   });
 
   group('a blink', () {
