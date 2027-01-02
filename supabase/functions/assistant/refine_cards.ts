@@ -17,6 +17,8 @@ import { losesLimit, saysMore, tellsAnswer } from "./refine_checks.ts";
 import {
   type Ask,
   type CardView,
+  LEFT,
+  type Left,
   MAX_ADDED,
   piecesOf,
   PLAINER,
@@ -275,6 +277,10 @@ export class Revision {
   readonly #plainer = new Set<number>();
   /** The cards with a term the model was not sure of: a second answer does not take it back. */
   readonly #unsure = new Set<number>();
+  /** The cards an answer spoke of, right or wrong. */
+  readonly #said = new Set<number>();
+  /** Why each card the model left stays as it is, as it last said. */
+  readonly #left = new Map<number, Left>();
 
   constructor(
     readonly sources: readonly Source[],
@@ -291,9 +297,31 @@ export class Revision {
     return this.#changed.size + this.#removed.size + this.#added.length > 0;
   }
 
-  /** Whether no card of [batch] was changed or taken out, and one of them could have been. */
+  /** The cards of [batch] that no answer spoke of: neither changed, taken out nor left for a reason. */
+  unsaid(batch: readonly Source[]): number[] {
+    return this.kind === "more"
+      ? []
+      : batch.flatMap(({ number }) =>
+        this.#said.has(number) || this.#unsure.has(number) ? [] : [number]
+      );
+  }
+
+  /** How many cards stay as they are, by the reason the model gave. */
+  get left(): Partial<Record<Left, number>> {
+    const counts: Partial<Record<Left, number>> = {};
+    for (const [number, reason] of this.#left) {
+      if (this.#changed.has(number) || this.#removed.has(number)) continue;
+      counts[reason] = (counts[reason] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /**
+   * Whether the user's own line changed or took out no card of [batch], though one of them could
+   * have been. A button may well find every card as it should be.
+   */
   untouched(batch: readonly Source[]): boolean {
-    return this.kind !== "more" &&
+    return this.kind === "text" &&
       !batch.some(({ number }) =>
         this.#changed.has(number) || this.#removed.has(number)
       ) &&
@@ -350,8 +378,18 @@ export class Revision {
     }
     for (const entry of cards) {
       const source = find(isRecord(entry) ? entry.number : null);
+      if (source === undefined) continue;
+      this.#said.add(source.number);
+      const reason = isRecord(entry) && !("becomes" in entry)
+        ? LEFT.find((one) => one === entry.leave)
+        : undefined;
+      if (reason !== undefined) {
+        this.#left.set(source.number, reason);
+        if (reason === UNSURE) this.#unsure.add(source.number);
+        continue;
+      }
       if (
-        source === undefined || this.#unsure.has(source.number) ||
+        this.#unsure.has(source.number) ||
         this.#changed.has(source.number) || this.#removed.has(source.number)
       ) continue;
       const refused = this.#change(
@@ -363,6 +401,7 @@ export class Revision {
     for (const number of this.kind === "text" ? remove : []) {
       const source = find(number);
       if (source === undefined) continue;
+      this.#said.add(source.number);
       if (this.#changed.has(source.number)) {
         wrong(source.number, "it is changed and cannot be taken out too");
       } else if (source.held.includes(true)) {
@@ -376,7 +415,9 @@ export class Revision {
     const plainer = this.#plainer.has(source.number);
     const most = plainer ? 1 : piecesOf(this.kind);
     if (!Array.isArray(becomes) || becomes.length === 0) {
-      return "becomes must be a list of cards";
+      return `becomes must be a list of cards, or leave one of ${
+        LEFT.join(", ")
+      }`;
     }
     if (becomes.length > most) return `it may become at most ${most}`;
     // A split that leaves one card split nothing.

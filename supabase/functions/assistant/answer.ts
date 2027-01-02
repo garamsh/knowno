@@ -14,6 +14,7 @@ import type { Store } from "../_shared/store.ts";
 import type { ToolDeps } from "../_shared/tools.ts";
 import type { Config } from "./config.ts";
 import type { ProviderFailure } from "./providers.ts";
+import type { Left } from "./refine_prompt.ts";
 import type { SettingsOutcome } from "./settings.ts";
 import { type Outcome, userSuspended } from "./supabase.ts";
 
@@ -80,6 +81,8 @@ export type LogEntry = {
   /** A commit's note left behind because its deletion was refused, and why: never a card. */
   readonly left_deck_id?: string;
   readonly left_reason?: string;
+  /** How many cards a refinement left as they were, by the model's reason of a fixed list. */
+  readonly left_cards?: Partial<Record<Left, number>>;
 };
 
 export type HandlerDeps = ToolDeps & {
