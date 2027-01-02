@@ -3503,16 +3503,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String studyOfGoal(int finished, int goal) {
-    return '$finished / $goal';
+    final intl.NumberFormat finishedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String finishedString = finishedNumberFormat.format(finished);
+    final intl.NumberFormat goalNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String goalString = goalNumberFormat.format(goal);
+
+    return '$finishedString / $goalString';
   }
 
   @override
-  String studyToday(int count) {
-    final intl.NumberFormat countNumberFormat =
+  String studyOfCardsSpoken(int cards, int finished) {
+    final intl.NumberFormat cardsNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
+    final String cardsString = cardsNumberFormat.format(cards);
+    final intl.NumberFormat finishedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String finishedString = finishedNumberFormat.format(finished);
 
-    return '$countString today';
+    return '$finishedString today of $cardsString';
   }
 
   @override

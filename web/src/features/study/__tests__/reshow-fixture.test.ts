@@ -21,6 +21,8 @@ type Case = {
   now: string;
   /** The new cards left today, in order. */
   new: string[];
+  /** The day's goal, where it holds the session to the missed cards. */
+  goal?: number;
   /** The model the account runs, FSRS-7 without one. */
   model?: Model;
   /** The cards answered before the session opened, last in its day: every answer, and whether "안다". */
@@ -99,7 +101,12 @@ describe("a card shown again in its day", () => {
         more: [],
         unsent: 0,
         unsentDue: 0,
-        target: { cards: 0, reviews: 0, reviewsDue: 0, head: { reviews: 0, fresh: 0 } },
+        target: {
+          cards: rest.goal ?? 0,
+          reviews: 0,
+          reviewsDue: 0,
+          head: { reviews: 0, fresh: 0 },
+        },
         before,
         model,
         goalDay: null,
@@ -107,7 +114,8 @@ describe("a card shown again in its day", () => {
           answers: today,
           met: false,
         },
-        elsewhere: 0,
+        elsewhere: { drawn: 0, finished: 0 },
+        cards: 0,
       },
       () => now,
       () => `review${String((id += 1))}`,

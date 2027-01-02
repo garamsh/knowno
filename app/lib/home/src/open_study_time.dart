@@ -48,7 +48,7 @@ Future<void> openStudyTime(
     over,
     builder: (context) => StudyTimeSheet(
       minutes: minutes,
-      startedToday: today.finished > 0,
+      startedToday: today.drawn > 0,
       exam: exam == null
           ? null
           : (

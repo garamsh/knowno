@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../deck/deck.dart';
 import '../../design/app_notice.dart';
@@ -593,8 +595,8 @@ Widget _emerge(Widget child, Animation<double> animation) => AnimatedBuilder(
   child: child,
 );
 
-/// The close button, the bar filling towards the day's goal, and the count of
-/// cards answered.
+/// The close button, and the cards finished today as a bar and a count: towards
+/// the day's goal, then, once it is reached, out of every card (ADR 0389).
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.progress, required this.onClose});
 
@@ -605,12 +607,15 @@ class _TopBar extends StatelessWidget {
   static const _closeOverhang =
       (kMinInteractiveDimension - StudyStyle.closeIcon) / 2;
 
-  /// "9 / 23장" towards the goal, then "오늘 31장", the cards done in bold.
+  /// What the bar counts up to: the goal, then every card.
+  static int _whole(SessionProgress progress) =>
+      progress.reached ? progress.cards : progress.goal;
+
+  /// "9 / 23장" towards the goal, then "31 / 600장", the cards done in bold.
   static TextSpan _count(AppLocalizations l10n, SessionProgress progress) {
-    final count = progress.reached
-        ? l10n.studyToday(progress.finished)
-        : l10n.studyOfGoal(progress.finished, progress.goal);
-    final done = '${progress.finished}';
+    final count = l10n.studyOfGoal(progress.finished, _whole(progress));
+    final done = NumberFormat.decimalPattern(l10n.localeName)
+        .format(progress.finished);
     final at = count.indexOf(done);
     if (at < 0) return TextSpan(text: count);
     return TextSpan(
@@ -623,6 +628,15 @@ class _TopBar extends StatelessWidget {
         TextSpan(text: count.substring(at + done.length)),
       ],
     );
+  }
+
+  /// The bar's filled share on a track [width] wide: out of every card, a
+  /// count too small to see still shows the bar's start.
+  static double _share(SessionProgress progress, double width) {
+    final whole = _whole(progress);
+    final share = whole == 0 ? 0.0 : min(1.0, progress.finished / whole);
+    if (progress.finished == 0) return share;
+    return max(share, min(1.0, StudyStyle.progressHeight / width));
   }
 
   @override
@@ -658,17 +672,22 @@ class _TopBar extends StatelessWidget {
                 Expanded(
                   child: progress == null
                       ? const SizedBox.shrink()
-                      : LinearProgressIndicator(
-                          value: progress.reached
-                              ? 1
-                              : progress.finished / progress.goal,
-                          minHeight: StudyStyle.progressHeight,
-                          color: colors.accent,
-                          backgroundColor: colors.hairline,
-                          borderRadius: BorderRadius.circular(
-                            StudyStyle.progressHeight,
+                      : LayoutBuilder(
+                          builder: (context, track) => LinearProgressIndicator(
+                            value: _share(progress, track.maxWidth),
+                            minHeight: StudyStyle.progressHeight,
+                            color: colors.accent,
+                            backgroundColor: colors.hairline,
+                            borderRadius: BorderRadius.circular(
+                              StudyStyle.progressHeight,
+                            ),
+                            semanticsLabel: progress.reached
+                                ? l10n.studyOfCardsSpoken(
+                                    progress.cards,
+                                    progress.finished,
+                                  )
+                                : _count(l10n, progress).toPlainText(),
                           ),
-                          semanticsLabel: _count(l10n, progress).toPlainText(),
                         ),
                 ),
                 if (progress != null) ...[

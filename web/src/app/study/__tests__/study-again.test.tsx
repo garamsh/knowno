@@ -273,10 +273,22 @@ describe("the study page returned to", () => {
 
   it("keeps the reached goal's card when nothing was saved, and asks a card added since", async () => {
     seedDeck(postgrest, "d1", ["un"]);
+    // A card not due today, which the day's goal leaves out and the session goes on to.
+    postgrest.seed("cards", cardRow("later", "d1", "later"));
+    postgrest.seed("reviews", reviewRow("r-later", "later", start - day, 1_000));
+    postgrest.seed(
+      "card_memories",
+      memoryRow("later", {
+        stability: 1,
+        difficulty: 5,
+        lastReview: start - day,
+        due: start + 2 * day,
+      }),
+    );
     await show();
-    // "모른다" meets the goal and leaves the card to be shown again.
-    await press("{ArrowLeft}");
-    await settled(1);
+    // Known, it meets the goal of the one new card.
+    await press("{ArrowRight}");
+    await settled(2);
     expect(reached()).toBeInTheDocument();
     leave();
     await show();
@@ -292,8 +304,9 @@ describe("the study page returned to", () => {
   it("starts from what is stored once it was left by 오늘은 여기까지", async () => {
     seedDeck(postgrest, "d1", ["un"]);
     await show();
-    // "모른다" meets the goal and leaves the card to be shown again.
-    await press("{ArrowLeft}");
+    // Known, then changed to "모른다": the goal stays met and the card is to be shown again.
+    await press("{ArrowRight}");
+    await press("z");
     await settled(1);
     await userEvent.setup().click(screen.getByRole("link", { name: "오늘은 여기까지" }));
     leave();

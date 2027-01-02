@@ -16,6 +16,8 @@ TodayOverview _overview(DayState state, {DateTime? date, bool grew = true}) =>
       progress: (
         goal: 5,
         finished: state is DayMet ? 5 : 2,
+        drawn: state is DayMet ? 5 : 2,
+        cards: 20,
         due: 0,
         reviews: 0,
         head: (reviews: 0, fresh: 0),

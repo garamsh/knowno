@@ -407,10 +407,11 @@ describe("the days' goals", () => {
       seedDeck(postgrest, "es", ["gato"]);
       kept(2, 3, 1);
       kept(1, 2, 0);
-      // The 13th: one card twice, one missed, and one a second before the day started.
+      // The 13th: one card twice, one known, one missed, and one a second before the day started.
       answered("a", dayStart(2));
       answered("a", dayStart(2) + hour);
-      answered("b", dayStart(2) + hour, "again");
+      answered("b", dayStart(2) + hour);
+      answered("d", dayStart(2) + hour, "again");
       answered("c", dayStart(2) - 1000);
       // The 14th: one card, and one as the day after it started.
       answered("a", dayStart(1) + hour);

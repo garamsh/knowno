@@ -82,6 +82,11 @@ export type Today = {
    * the `leastGoalDays` days before it. None while no goal is kept.
    */
   goals: DayGoal[];
+  /**
+   * The distinct cards answered on each day of `goals` before today kept short of its goal, which
+   * what it finished does not tell (ADR 0389).
+   */
+  drawnOnShort: ReadonlyMap<string, number>;
   /** When each card answered today with an earlier answer was due as the day started. */
   before: Partial<Record<CardId, { due: number }>>;
   /** The cards first answered today, across every deck, which today's new cards include. */
@@ -158,6 +163,8 @@ export async function readToday(
   if ("failure" in week) return week;
   if ("failure" in ran) return ran;
   if ("failure" in time) return time;
+  const short = await readDrawn(supabase, session.userId, goals.goals, start, timeZone);
+  if ("failure" in short) return short;
   const answers: StoredAnswer[] = [];
   for (const row of read.rows) {
     const answer = parseAnswer(row);
@@ -243,6 +250,7 @@ export async function readToday(
       ).slice(-studyDayWindow),
       daysBefore: window.days,
       goals: goals.goals,
+      drawnOnShort: short.drawn,
       before: dueBefore.before,
       startedToday: firstAnswers.length,
       states: states.states,
@@ -381,6 +389,44 @@ async function readLatestGoals(
     goals.push(goal);
   }
   return { goals };
+}
+
+/**
+ * How many distinct cards were answered on each of [goals]' days before the one starting at
+ * [start] that holds more than it finished: none is read while no day does.
+ */
+async function readDrawn(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  goals: readonly DayGoal[],
+  start: number,
+  timeZone: string,
+): Promise<{ drawn: Map<string, number> } | { failure: ServerFailure }> {
+  const today = studyDateOf(start, timeZone);
+  const short = goals.filter((goal) => goal.day < today && goal.finished < goal.goal);
+  if (short.length === 0) return { drawn: new Map() };
+  const oldest = short.reduce((first, { day }) => (day < first ? day : first), today);
+  let from = start;
+  while (studyDateOf(from, timeZone) > oldest) from = studyDayStart(from - 1, timeZone);
+  const read = await selectAll((first, to, counted) =>
+    supabase
+      .from("reviews")
+      .select("card_id, reviewed_at", counted ? { count: "exact" } : {})
+      .eq("user_id", userId)
+      .gte("reviewed_at", new Date(from).toISOString())
+      .lt("reviewed_at", new Date(start).toISOString())
+      .order("id")
+      .range(first, to)
+      .abortSignal(AbortSignal.timeout(requestTimeoutMs)),
+  );
+  if ("failure" in read) return read;
+  const cards = new Map(short.map(({ day }) => [day, new Set<unknown>()]));
+  for (const row of read.rows) {
+    const at = parseTime(field(row, "reviewed_at"));
+    if (at === null) continue;
+    cards.get(studyDateOf(studyDayStart(at, timeZone), timeZone))?.add(field(row, "card_id"));
+  }
+  return { drawn: new Map([...cards].map(([day, ids]) => [day, ids.size])) };
 }
 
 /** [value] when it is a whole number at least zero, or null. */

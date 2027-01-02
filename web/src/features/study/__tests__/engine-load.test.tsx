@@ -56,7 +56,8 @@ const plan: SessionPlan = {
     answers: [],
     met: false,
   },
-  elsewhere: 0,
+  elsewhere: { drawn: 0, finished: 0 },
+  cards: 0,
 };
 
 describe("the study screen's engine", () => {

@@ -7,6 +7,7 @@ import { buttonClass } from "@/design/button";
 
 import { type LibraryFailure, readDeckList, ReadFailure, readLibrary } from "@/features/decks";
 import {
+  dayCountOf,
   examOrderOf,
   firstGoalDay,
   keepGoals,
@@ -64,6 +65,8 @@ export async function Study({
     .digest("base64");
   const ids = new Set(cards.map((card) => card.id));
   const own = answers.filter((answer) => ids.has(answer.cardId));
+  // Of the decks the session leaves out, for the day's goal over every deck.
+  const elsewhere = dayCountOf(answers.filter((answer) => !ids.has(answer.cardId)));
   const engine = await readyServerEngine();
   if ("failure" in engine) return <Failure failure={engine.failure} back={back} />;
   // The day's goal is over every deck, whichever ones are studied (ADR 0331).
@@ -146,7 +149,8 @@ export async function Study({
           })),
           met: goals.kept.met,
         },
-        elsewhere: new Set(answers.flatMap(({ cardId }) => (ids.has(cardId) ? [] : [cardId]))).size,
+        elsewhere: { drawn: elsewhere.drawn.size, finished: elsewhere.finished.size },
+        cards: whole.library.cards.length,
         ...(noteOnly && { note: named[0] }),
       }}
     />

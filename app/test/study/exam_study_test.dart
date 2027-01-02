@@ -58,6 +58,7 @@ typedef _Shown = ({
 Future<_Shown> _shown(
   Future<void> Function(StudyRepository study, DeckId exam) turn, {
   DateTime? now,
+  Set<String> missed = const {},
 }) async {
   final clock = now ?? _now;
   final db = AppDatabase(NativeDatabase.memory());
@@ -140,8 +141,12 @@ Future<_Shown> _shown(
       session.goOn();
       continue;
     }
-    order.add(names[studying.current.id]!);
-    session.answer(Answer.know);
+    final name = names[studying.current.id]!;
+    final first = !order.contains(name);
+    order.add(name);
+    session.answer(
+      first && missed.contains(name) ? Answer.dontKnow : Answer.know,
+    );
     await session.settled;
   }
   expect(failures, isEmpty);
@@ -210,5 +215,15 @@ void main() {
     expect(on.order.take(on.goal), everyElement(startsWith('exam')));
     expect(on.order.toSet(), without.order.toSet());
     expect(on.order, isNot(without.order));
+  });
+
+  test('a card missed inside an exam\'s goal comes back before any card past '
+      'the goal', () async {
+    final on = await _shown(_save);
+    final missed = await _shown(_save, missed: {on.order.first});
+    expect(missed.goal, on.goal);
+    expect(missed.order.take(on.goal).toSet(), on.order.take(on.goal).toSet());
+    expect(missed.order[on.goal], on.order.first);
+    expect(missed.order.skip(on.goal + 1).toSet(), {...on.order.skip(on.goal)});
   });
 }

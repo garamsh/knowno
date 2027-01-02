@@ -121,7 +121,7 @@ class _TodayOverviewReaderState extends ConsumerState<TodayOverviewReader>
     );
     // A session keeps the day's goal with each answer; this keeps what changes
     // it apart from one: a pull, or the cards left being deleted.
-    if (progress.finished > 0) {
+    if (progress.drawn > 0) {
       await repository.saveGoal(
         DayGoal.counted(
           date: studyDateOf(start, zone),

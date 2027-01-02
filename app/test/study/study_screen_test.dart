@@ -823,11 +823,11 @@ void main() {
           textScale: scale,
         );
         await study.know();
-        expect(shownText('31 today'), findsOneWidget, reason: 'setup');
+        expect(shownText('31 / 32'), findsOneWidget, reason: 'setup');
 
         expect(tester.takeException(), isNull);
         expect(
-          tester.getRect(shownText('31 today')).right,
+          tester.getRect(shownText('31 / 32')).right,
           lessThanOrEqualTo(_phone.width),
         );
         expect(
@@ -837,6 +837,61 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'twenty cards, six of them missed and two of those again: only the missed '
+    'come once all twenty are drawn, and the goal is met as the last is known',
+    (tester) async {
+      firstGoalDay = DateTime.utc(2026, 10);
+      addTearDown(() => firstGoalDay = shippedGoalDay);
+      final (names, _) = _deck(30, today: 0);
+      final study = await _open(tester, names);
+      await tester.runAsync(
+        () => storeGoal(
+          study.db,
+          DayGoal.counted(
+            date: DateTime.utc(2026, 10, 14),
+            goal: 20,
+            finished: 0,
+            met: false,
+          ),
+          at: study.now,
+        ),
+      );
+      await study.reopen();
+      final misses = {
+        for (final at in [2, 5, 8, 11, 14, 17]) '${names[at]} front': 1,
+      };
+      misses['${names[5]} front'] = 3;
+      misses['${names[11]} front'] = 4;
+      final times = <String, int>{};
+      final drawn = <String>{};
+      var known = 0;
+
+      while (known < 20) {
+        expect(shownText(_goalMet), findsNothing);
+        expect(shownText('$known / 20'), findsOneWidget);
+        final front = study.current!;
+        if (drawn.length == 20) expect(misses.keys, contains(front));
+        drawn.add(front);
+        final time = times.update(front, (time) => time + 1, ifAbsent: () => 1);
+        if (time <= (misses[front] ?? 0)) {
+          await study.dontKnow();
+        } else {
+          await study.know();
+          known++;
+        }
+      }
+
+      expect(drawn, {for (final name in names.take(20)) '$name front'});
+      expect(shownText(_goalMet), findsOneWidget);
+      expect(shownText('20 / 30'), findsOneWidget);
+
+      await study.close();
+      final overview = await study.overview();
+      expect((overview.progress.finished, overview.progress.goal), (20, 20));
+    },
+  );
 
   testWidgets('a tap on the current card shows no answer', (tester) async {
     final study = await _open(tester, ['a', 'b']);
@@ -867,8 +922,8 @@ void main() {
       await study.swipe(-(StudyStyle.commitDistance + 10));
       expect(study.current, 'c front');
       expect(_label(tester, _previous('b front')), _gradedAs("Don't know"));
-      // Each card answered today counts, whichever way.
-      expect(shownText('2 / 3'), findsOneWidget);
+      // Only a card answered Know is finished.
+      expect(shownText('1 / 3'), findsOneWidget);
     },
   );
 
@@ -1890,7 +1945,7 @@ void main() {
 
       await study.reopen();
       // a falls due tomorrow by its state, and today's list keeps it.
-      expect(shownText('1 / 2'), findsOneWidget);
+      expect(shownText('0 / 2'), findsOneWidget);
       final shown = <String?>[];
       final goOn = widgetWithShownText(AppButton, 'Keep studying');
       // The goal's moment stands between the two.
@@ -1908,7 +1963,7 @@ void main() {
   );
 
   testWidgets(
-    "홈's count agrees with the study bar, a card on Don't know counted",
+    "홈's count agrees with the study bar, a card on Don't know left out",
     (tester) async {
       final study = await _open(
         tester,
@@ -1918,11 +1973,11 @@ void main() {
       expect(shownText('0 / 2'), findsOneWidget);
       await study.know();
       await study.dontKnow();
-      expect(shownText('2 today'), findsOneWidget);
+      expect(shownText('1 / 2'), findsOneWidget);
 
       await study.close();
       final overview = await study.overview();
-      expect(overview.progress.finished, 2);
+      expect(overview.progress.finished, 1);
     },
   );
 
@@ -2153,6 +2208,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsNothing);
 
+        await study.know();
+        // The card on "Don't know" is what is left of the day's.
+        expect(study.current, 'b front');
         await study.know();
         expect(shownText(_goalMet), findsOneWidget);
         expect(find.byType(MomentCard), findsOneWidget);
@@ -2795,7 +2853,7 @@ void main() {
         // card open to a tap, rather than ending.
         await study.dontKnow();
 
-        expect(shownText('1 / 2'), findsOneWidget);
+        expect(shownText('0 / 2'), findsOneWidget);
         expect(markedBlanksUnder(_previousCard), ['Paris']);
         expect(
           find.descendant(
@@ -2853,7 +2911,7 @@ void main() {
 
         await study.dontKnow();
 
-        expect(shownText('1 / 2'), findsOneWidget);
+        expect(shownText('0 / 2'), findsOneWidget);
         expect(markedBlanksUnder(_previousCard), ['France', 'Paris', 'France']);
       },
     );

@@ -1,6 +1,7 @@
 import type { CardId, DeckId } from "@/features/decks";
 
 import { type DailyGoal, dailyGoalOf, dueCountsOf, leastGoalDays, ownGoalDays } from "./daily-goal";
+import { dayCountOf } from "./day-count";
 import { type ExamToday, examDayOf } from "./exam-today";
 import { newCards, paceMinimum, studyDateOf } from "./queue";
 import type { Today } from "./read-today";
@@ -11,8 +12,12 @@ import { type DayTime, reviewLimitOf, timeAskOf, timeDayOf } from "./time-goal";
 export type DayProgress = {
   /** How many cards the goal holds. */
   goal: number;
-  /** The distinct cards answered today, past the goal too. */
+  /** The distinct cards answered "안다" today, past the goal too (ADR 0389). */
   finished: number;
+  /** The distinct cards answered today, whatever the answer. */
+  drawn: number;
+  /** The cards of every deck. */
+  cards: number;
   /** The reviews the day had due as it started, and those of them the goal holds. */
   due: number;
   reviews: number;
@@ -45,6 +50,7 @@ export function readDayProgress(
     model,
     startedToday,
     states,
+    drawnOnShort,
     history,
     studyTime,
     timeZone,
@@ -52,7 +58,11 @@ export function readDayProgress(
   every: readonly { id: CardId; createdAt: number; deckId?: DeckId }[],
   exam: ExamToday | null = null,
 ): DayProgress {
-  const answered = new Set(answers.map(({ cardId }) => cardId));
+  const count = dayCountOf(answers);
+  const answered = count.drawn;
+  // A card missed and since deleted cannot be finished any more.
+  const live = new Set(every.map(({ id }) => id));
+  const gone = [...answered].filter((id) => !count.finished.has(id) && !live.has(id)).length;
   const date = studyDateOf(day.start, timeZone);
   const stored = goals.find((goal) => goal.day === date);
   const before = goals.filter((goal) => goal.day < date).slice(0, leastGoalDays);
@@ -94,7 +104,10 @@ export function readDayProgress(
     const goal = dailyGoalOf(daysBefore, {
       due,
       unstarted,
-      reachedAll: before.every(({ goal, finished }) => finished >= goal),
+      // A day kept short of its goal is counted by the cards it drew (`drawnOnShort`).
+      reachedAll: before.every(
+        ({ day, goal, finished }) => finished >= goal || (drawnOnShort.get(day) ?? 0) >= goal,
+      ),
       model,
       kept: stored?.goal,
     });
@@ -118,14 +131,23 @@ export function readDayProgress(
         time: null,
       }
     : ordinary();
-  const { cards, reviews, minutes, reviewsDue } = counted;
-  const finished = answered.size;
+  const { minutes, reviewsDue } = counted;
+  let { cards, reviews, head: held } = counted;
+  const most = due.today + unstarted - gone;
+  if (cards > most) {
+    cards = most;
+    reviews = Math.min(reviews, most);
+    held = head({ ...counted, cards, reviews });
+  }
+  const finished = count.finished.size;
   return {
     goal: cards,
     finished,
+    drawn: answered.size,
+    cards: every.length,
     due: counted.due,
     reviews,
-    head: counted.head,
+    head: held,
     met: stored?.met === true || (finished > 0 && (!reviewsDue || finished >= cards)),
     minutes,
     time: counted.time,

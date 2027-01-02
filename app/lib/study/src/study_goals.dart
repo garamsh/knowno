@@ -35,7 +35,7 @@ const _settledDays = 14;
 /// held, how many of them are [finished], and whether the day is [met].
 final class DayGoal {
   /// The day at the [goal] the app set (ADR 0366), with [finished] distinct
-  /// cards answered in it. They are kept up to the goal: the databases of
+  /// cards answered "Know" in it (ADR 0389). They are kept up to the goal: the databases of
   /// installed apps refuse a row with more.
   DayGoal.counted({
     required this.date,
@@ -112,7 +112,7 @@ Future<void> storeGoal(
 /// holds, and what a pull has just brought:
 ///
 /// - a day not met, of the last [_settledDays] and today, is counted again from
-///   the distinct cards answered in it, since two devices may have studied it
+///   the distinct cards answered "Know" in it, since two devices may have studied it
 ///   between them, and becomes met where they reach its goal;
 /// - each day since the last with an answer or a goal is stored as one that
 ///   held no card, up to the first with a review due, which was missed. A new
@@ -154,8 +154,9 @@ Future<void> _countSharedDays(
       final answered = await db
           .customSelect(
             'SELECT count(DISTINCT card_id) AS cards FROM reviews '
-            'WHERE reviewed_at >= ? AND reviewed_at < ?',
+            'WHERE rating = ? AND reviewed_at >= ? AND reviewed_at < ?',
             variables: [
+              Variable.withString('good'),
               Variable<DateTime>(storedTime(studyDayOn(date, offsetAt))),
               Variable<DateTime>(storedTime(studyDayOn(_next(date), offsetAt))),
             ],

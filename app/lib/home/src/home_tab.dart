@@ -207,6 +207,8 @@ class HomeTab extends ConsumerWidget {
         progress: (
           goal: 0,
           finished: 0,
+          drawn: _,
+          cards: _,
           due: _,
           reviews: _,
           head: _,
@@ -229,6 +231,8 @@ class HomeTab extends ConsumerWidget {
         (
           :final goal,
           :final finished,
+          drawn: _,
+          cards: _,
           due: _,
           reviews: _,
           head: _,
@@ -247,6 +251,8 @@ class HomeTab extends ConsumerWidget {
         (
           :final goal,
           finished: 0,
+          drawn: _,
+          cards: _,
           due: _,
           reviews: _,
           head: _,
@@ -271,6 +277,8 @@ class HomeTab extends ConsumerWidget {
         (
           :final goal,
           :final finished,
+          drawn: _,
+          cards: _,
           due: _,
           reviews: _,
           head: _,

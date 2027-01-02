@@ -475,8 +475,8 @@ describe("the study page", () => {
         leave: () => userEvent.setup().keyboard("{Escape}"),
       },
       "오늘은 여기까지": {
-        // 모른다 meets today's goal and leaves the card to be shown again.
-        answer: "{ArrowLeft}",
+        // The answer meets today's goal and leaves a card to go on to.
+        answer: "{ArrowRight}",
         leave: () => userEvent.setup().click(screen.getByRole("link", { name: "오늘은 여기까지" })),
       },
       완료: {
@@ -485,6 +485,15 @@ describe("the study page", () => {
       },
     };
     const ways = Object.keys(exits) as (keyof typeof exits)[];
+    /** One card, or for the goal's card a goal of 19 with 18 known this morning and two left. */
+    const seedFor = (way: keyof typeof exits) => {
+      if (way !== "오늘은 여기까지") {
+        seedDeck(postgrest, "d1", ["un"]);
+        return;
+      }
+      seedDeck(postgrest, "d1", past(20));
+      answeredThisMorning(postgrest, 18);
+    };
     const leaveByClose = () => exits["the close"].leave();
     const confirm = () => screen.queryByRole("dialog", { name: "저장하지 않고 나갈까요?" });
     /** The top bar's close, the 그만하기 that Esc follows. */
@@ -499,7 +508,8 @@ describe("the study page", () => {
     it.each(ways)(
       "by %s, sends the failed write again and, when it fails again, asks before leaving without it",
       async (way) => {
-        seedDeck(postgrest, "d1", ["un"]);
+        seedFor(way);
+        const stored = postgrest.rows.reviews.length;
         await open("d1");
         postgrest.fail("reviews", 500);
         await userEvent.setup().keyboard(exits[way].answer);
@@ -541,12 +551,13 @@ describe("the study page", () => {
           testRouter.push.mock.invocationCallOrder[0] ?? 0,
         );
         go.mockRestore();
-        expect(postgrest.rows.reviews).toHaveLength(0);
+        expect(postgrest.rows.reviews).toHaveLength(stored);
       },
     );
 
     it.each(ways)("by %s, loads 홈 anew once the answer is saved", async (way) => {
-      seedDeck(postgrest, "d1", ["un"]);
+      seedFor(way);
+      const stored = postgrest.rows.reviews.length;
       await open("d1");
       await userEvent.setup().keyboard(exits[way].answer);
       const release = postgrest.hold("reviews");
@@ -557,7 +568,7 @@ describe("the study page", () => {
       await waitFor(() => {
         expect(load).toHaveBeenCalledExactlyOnceWith("/");
       });
-      expect(postgrest.rows.reviews).toHaveLength(1);
+      expect(postgrest.rows.reviews).toHaveLength(stored + 1);
       expect(testRouter.push).not.toHaveBeenCalled();
       expect(confirm()).not.toBeInTheDocument();
     });
@@ -814,25 +825,6 @@ describe("the study page", () => {
 
   describe("today", () => {
     /** Seeds "d1" with "un" and "deux", new, and "trois", answered 모른다 this morning. */
-    function seedToday() {
-      seedDeck(postgrest, "d1", ["un", "deux"]);
-      postgrest.seed("cards", cardRow("trois", "d1", "trois"));
-      postgrest.seed(
-        "card_memories",
-        memoryRow("trois", {
-          stability: 1,
-          difficulty: 5,
-          lastReview: start - hour,
-          due: start + 2 * day,
-        }),
-      );
-      postgrest.seed(
-        "reviews",
-        { ...reviewRow("r-today", "trois", start - hour, 90_000), rating: "again" },
-        reviewRow("r-yesterday", "trois", start - day, 1_000),
-      );
-    }
-
     /** The card a session stops on as its answers reach today's goal. */
     const goalMet = () => screen.getByRole("heading", { name: "오늘 목표 달성!" });
     const end = () => userEvent.setup().keyboard("{Escape}");
@@ -857,21 +849,22 @@ describe("the study page", () => {
       await open("d1");
 
       // deux and trois were answered today; un and quatre, new, and deux, missed, are left to show.
-      expect(dayCount()).toBe("2 / 4장");
+      expect(dayCount()).toBe("1 / 4장");
       const fronts = await answerAll("{ArrowRight}", 2);
       expect(fronts.sort()).toEqual(["quatre", "un"]);
-      expect(goalMet()).toBeInTheDocument();
-      // The missed one comes after the new ones.
-      await userEvent.setup().click(screen.getByRole("button", { name: "이어서 학습하기" }));
+      // Four cards are drawn and three known: the missed one is left before the goal.
+      expect(screen.queryByRole("heading", { name: "오늘 목표 달성!" })).toBeNull();
       expect(currentFront()).toBe("deux");
+      await userEvent.setup().keyboard("{ArrowRight}");
+      expect(goalMet()).toBeInTheDocument();
     });
 
     it("stops on the goal's card, goes on with 이어서 학습하기, and leaves for 홈 on Esc with no screen in between", async () => {
-      seedToday();
+      // A goal of 19 new cards, 18 of them known this morning, and three left.
+      seedDeck(postgrest, "d1", past(21));
+      answeredThisMorning(postgrest, 18);
       await open("d1");
       const user = userEvent.setup();
-      // trois, answered 모른다 this morning, counts already, so un and deux reach the goal of 3.
-      await user.keyboard("{ArrowRight}");
       expect(screen.queryByRole("heading", { name: "오늘 목표 달성!" })).not.toBeInTheDocument();
       await user.keyboard("{ArrowRight}");
 
@@ -887,7 +880,7 @@ describe("the study page", () => {
 
       await leftFor("/");
       expect(screen.queryByRole("heading", { level: 1, name: /공부했어요/ })).toBeNull();
-      expect(postgrest.rows.reviews).toHaveLength(5);
+      expect(postgrest.rows.reviews).toHaveLength(20);
     });
 
     it.each([
@@ -1009,7 +1002,7 @@ describe("the study page", () => {
       expect(dayCount()).toBe("4 / 5장");
     });
 
-    it("goes on past the goal to the next new cards, the bar full and counting the day's cards", async () => {
+    it("goes on past the goal to the next new cards, counting towards every card", async () => {
       // A first day's goal holds 19 new cards, 18 of them answered this morning.
       const fronts = past(21);
       seedDeck(postgrest, "d1", fronts);
@@ -1022,9 +1015,10 @@ describe("the study page", () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "이어서 학습하기" }));
       expect(currentFront()).toBe(fronts[19]);
-      expect(dayCount()).toBe("오늘 19장");
+      expect(dayCount()).toBe("19 / 21장");
       const progress = screen.getByRole("progressbar", { name: "진행" });
-      expect(progress.firstElementChild).toHaveStyle({ width: "100%" });
+      expect(progress).toHaveAttribute("aria-valuetext", "전체 21장 중 오늘 19장");
+      expect(progress.firstElementChild).toHaveStyle({ width: `${String((100 * 19) / 21)}%` });
       await user.keyboard("{ArrowRight}");
       expect(currentFront()).toBe(fronts[20]);
       await user.keyboard("{ArrowRight}");
@@ -1586,7 +1580,6 @@ describe("the study page", () => {
       await user.keyboard("{ArrowLeft}");
       expect(next()).toHaveLength(1);
       await user.keyboard("{ArrowRight}");
-      await user.click(screen.getByRole("button", { name: "이어서 학습하기" }));
       expect(currentFront()).not.toBe("");
       expect(next()).toHaveLength(0);
     });

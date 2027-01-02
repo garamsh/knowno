@@ -10,10 +10,12 @@ import type { SessionView } from "../session";
 import { Hint } from "./key-hint";
 import { coachAnnouncement, type CoachStep } from "./study-coach";
 
+const count = (cards: number) => cards.toLocaleString("ko-KR");
+
 /**
- * The study screen's top bar: the close, which [close] takes; the day's progress of [view] towards
- * today's goal, and once it is reached, or on a day with none, the cards studied today on a full
- * bar; "단축키", which [openHelp]s; and the live region announcing the coach's steps.
+ * The study screen's top bar: the close, which [close] takes; the cards answered "안다" today in
+ * [view] towards today's goal, and once it is reached, or on a day with none, towards every card
+ * (ADR 0389); "단축키", which [openHelp]s; and the live region announcing the coach's steps.
  */
 export function StudyHeader({
   back,
@@ -34,8 +36,11 @@ export function StudyHeader({
   coach: CoachStep | null;
   touch: boolean;
 }) {
-  const { studied, target } = view;
-  const toward = studied < target;
+  const { finished, target, cards } = view;
+  const toward = finished < target;
+  const whole = toward ? target : cards;
+  // A deleted card's answer still counts, so the day can pass what is left.
+  const share = whole === 0 ? 0 : Math.min(1, finished / whole);
   return (
     // The phone's top bar (study_screen.dart's _TopBar), 64 high: the close's 24 icon 18 from the
     // screen's edge and 14 before the bar, in a 48 tap target that reaches 12 past it.
@@ -58,28 +63,25 @@ export function StudyHeader({
               role="progressbar"
               aria-label="진행"
               aria-valuemin={0}
-              aria-valuemax={toward ? target : 1}
-              aria-valuenow={toward ? studied : 1}
+              aria-valuemax={whole}
+              aria-valuenow={Math.min(finished, whole)}
               aria-valuetext={
-                toward ? `${String(target)}장 중 ${String(studied)}장` : `오늘 ${String(studied)}장`
+                toward
+                  ? `${count(target)}장 중 ${count(finished)}장`
+                  : `전체 ${count(cards)}장 중 오늘 ${count(finished)}장`
               }
               className="h-3 flex-1 overflow-hidden rounded-full bg-hairline"
             >
+              {/* The least width keeps the bar's start in sight of a very large library. */}
               <div
-                className="h-full rounded-full bg-accent motion-safe:transition-[width]"
-                style={{ width: `${String(toward ? (100 * studied) / target : 100)}%` }}
+                className={`h-full rounded-full bg-accent motion-safe:transition-[width] ${
+                  finished > 0 ? "min-w-3" : ""
+                }`}
+                style={{ width: `${String(100 * share)}%` }}
               />
             </div>
             <span aria-hidden className="text-count whitespace-nowrap text-ink tabular-nums">
-              {toward ? (
-                <>
-                  <b className="font-extrabold">{studied}</b> / {target}장
-                </>
-              ) : (
-                <>
-                  오늘 <b className="font-extrabold">{studied}</b>장
-                </>
-              )}
+              <b className="font-extrabold">{count(finished)}</b> / {count(whole)}장
             </span>
           </>
         )}
