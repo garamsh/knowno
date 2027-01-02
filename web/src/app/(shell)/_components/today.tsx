@@ -179,6 +179,8 @@ export async function Today() {
             {studyTime && (
               <StudyTimeGoal
                 time={studyTime}
+                // Further from a sentence, whose line box holds less of the gap than a figure's.
+                raised={resting}
                 // With no goal to name, the time picked, or, while an exam sets the day and the
                 // sheet shows no time, exam mode.
                 label={
@@ -191,8 +193,7 @@ export async function Today() {
               />
             )}
             {resting ? (
-              // Further from the button than a figure, whose line box holds some of the gap.
-              <Title className={studyTime ? "mt-1" : ""}>
+              <Title>
                 오늘은 복습할 <br />
                 카드가 없어요
               </Title>
@@ -200,32 +201,43 @@ export async function Today() {
               <Figure
                 label={goal > 0 ? "오늘의 목표" : "오늘 공부한 카드"}
                 labelled={studyTime !== null}
+                // Under the button, as far from it as from the line under the figure.
+                className={studyTime ? "translate-y-1" : ""}
               >
                 {goal > 0 ? goal : finished}장
               </Figure>
             )}
-            <ExamLines days={examDays}>
-              {resting ? (
-                <Line>쉬어도 연속은 이어져요</Line>
-              ) : goal === 0 ? (
-                // The heading has said it to a screen reader.
-                studyTime && <Line hidden>오늘 공부한 카드</Line>
-              ) : (
-                // Its line's place is kept where the time cannot be told.
-                <Line id="hero-time">
-                  {finished > 0 ? (
-                    `${String(finished)}장 공부했어요`
-                  ) : time?.stretched && about ? (
-                    // Where it takes two lines, it breaks after the comma.
-                    <>
-                      복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
-                    </>
-                  ) : (
-                    about
-                  )}
-                </Line>
-              )}
-            </ExamLines>
+            {/* Drawn up by what the figure is drawn down; a short screen's gaps are even without. */}
+            <div
+              className={
+                studyTime && !resting
+                  ? "flex -translate-y-1 flex-col items-center low:translate-y-0"
+                  : "contents"
+              }
+            >
+              <ExamLines days={examDays}>
+                {resting ? (
+                  <Line>쉬어도 연속은 이어져요</Line>
+                ) : goal === 0 ? (
+                  // The heading has said it to a screen reader.
+                  studyTime && <Line hidden>오늘 공부한 카드</Line>
+                ) : (
+                  // Its line's place is kept where the time cannot be told.
+                  <Line id="hero-time">
+                    {finished > 0 ? (
+                      `${String(finished)}장 공부했어요`
+                    ) : time?.stretched && about ? (
+                      // Where it takes two lines, it breaks after the comma.
+                      <>
+                        복습할 카드가 많아요, <span className="whitespace-nowrap">{about}</span>
+                      </>
+                    ) : (
+                      about
+                    )}
+                  </Line>
+                )}
+              </ExamLines>
+            </div>
           </>
         }
         ground={<GoalStreak streak={streak} week={week} />}
@@ -251,9 +263,9 @@ export async function Today() {
 }
 
 /** The sky's heading in the title's size. */
-function Title({ children, className = "" }: { children: ReactNode; className?: string }) {
+function Title({ children }: { children: ReactNode }) {
   return (
-    <h2 id="hero-title" {...sceneClear} className={`text-title break-keep ${className}`}>
+    <h2 id="hero-title" {...sceneClear} className="text-title break-keep">
       {children}
     </h2>
   );
@@ -263,16 +275,18 @@ function Title({ children, className = "" }: { children: ReactNode; className?: 
 function Figure({
   label,
   labelled = false,
+  className = "",
   children,
 }: {
   label: string;
   labelled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
     <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
       <span className={labelled ? "sr-only" : "text-label"}>{label}</span>{" "}
-      <span className="font-display text-hero-figure whitespace-nowrap tabular-nums">
+      <span className={`font-display text-hero-figure whitespace-nowrap tabular-nums ${className}`}>
         {children}
       </span>
     </h2>

@@ -559,6 +559,14 @@ class _SkyState extends State<_Sky> {
         size: mascotSize,
       ),
     );
+    // Under the button, a figure is drawn as far from it as from the line
+    // under it, both drawn nearer each other in a layout no taller.
+    final figure = face?.titleStyle == AppType.heroFigure;
+    final spread = figure && face?.onEyebrow != null;
+    Widget nudged(double down, Widget child) => spread
+        ? Transform.translate(offset: Offset(0, down), child: child)
+        : child;
+    final lineUp = small || tight ? 0.0 : -AppSpace.s4;
     Widget words(String text, TextStyle style, {bool header = false}) => _clear(
       Semantics(
         header: header,
@@ -616,40 +624,45 @@ class _SkyState extends State<_Sky> {
                         if (eyebrow != null)
                           switch (face!.onEyebrow) {
                             null => words(eyebrow, AppType.label),
-                            // Raised where less would be seen between the
-                            // button and the words under it: over a sentence,
-                            // whose line box holds less of that gap than a
+                            // Raised further over a sentence, whose line box
+                            // holds less of the gap under the button than a
                             // figure's, and on a short screen.
                             final open => _clear(
                               GoalChip(
                                 label: eyebrow,
                                 onPressed: open,
-                                raised:
-                                    tight || face.titleStyle == AppType.title,
+                                rise: figure
+                                    ? (tight ? 0.5 : 0)
+                                    : (tight ? 1 : 0.75),
                               ),
                             ),
                           },
                         if (title != null)
                           // A count and its unit are one line at every text
                           // size, drawn smaller where the sky is narrower.
-                          face!.titleStyle == AppType.heroFigure
-                              ? _clear(
-                                  Semantics(
-                                    header: true,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        title,
-                                        style: face.titleStyle.copyWith(
-                                          color: colors.onHero,
+                          figure
+                              ? nudged(
+                                  AppSpace.s4,
+                                  _clear(
+                                    Semantics(
+                                      header: true,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          title,
+                                          style: AppType.heroFigure.copyWith(
+                                            color: colors.onHero,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 )
-                              : words(title, face.titleStyle, header: true),
-                        if (line != null) words(line, AppType.bodyStrong),
-                        if (exam != null) words(exam, AppType.body),
+                              : words(title, face!.titleStyle, header: true),
+                        if (line != null)
+                          nudged(lineUp, words(line, AppType.bodyStrong)),
+                        if (exam != null)
+                          nudged(lineUp, words(exam, AppType.body)),
                       ],
                     ),
                   ),
