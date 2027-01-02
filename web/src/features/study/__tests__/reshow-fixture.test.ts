@@ -115,6 +115,7 @@ describe("a card shown again in its day", () => {
           met: false,
         },
         elsewhere: { drawn: 0, finished: 0 },
+        knowing: { count: 0, unknownAhead: [] },
         cards: 0,
       },
       () => now,

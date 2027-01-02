@@ -140,13 +140,15 @@ final class PreviousCard {
 }
 
 /// The cards answered "Know" today, each once across every deck, the day's
-/// goal, and how many cards the decks held as the session opened.
+/// goal, how many cards the decks held as the session opened, and how many of
+/// those the user knows now (`knownCardsOf`).
 final class SessionProgress {
-  const SessionProgress(this.finished, this.goal, this.cards);
+  const SessionProgress(this.finished, this.goal, this.cards, this.known);
 
   final int finished;
   final int goal;
   final int cards;
+  final int known;
 
   bool get reached => finished >= goal;
 }
@@ -276,6 +278,10 @@ class StudySession extends ChangeNotifier {
   /// How many cards the decks held when the session opened.
   var _cardCount = 0;
 
+  /// The cards the user knows: counted as the session opened, then changed
+  /// only by its answers, so a card falling due while it is open stays.
+  var _known = <CardId>{};
+
   /// Whether the day's goal was reached, by the time the session opened or in
   /// it, which holds it to no card again.
   bool _filled = false;
@@ -299,7 +305,12 @@ class StudySession extends ChangeNotifier {
           changed: answered.answer != answered.first,
         ),
     ];
-    final progress = SessionProgress(_count.finished.length, _goal, _cardCount);
+    final progress = SessionProgress(
+      _count.finished.length,
+      _goal,
+      _cardCount,
+      _known.length,
+    );
     if (_queue.isEmpty) {
       return SessionAllSeen(
         previous,
@@ -422,6 +433,7 @@ class StudySession extends ChangeNotifier {
         ),
       ),
     );
+    _answerKnown(card.id, answer);
     _putBack(card);
     _bringWaiting(now);
     _show(now);
@@ -447,6 +459,10 @@ class StudySession extends ChangeNotifier {
     if (_pausedAt case final since?) _away += _clock().difference(since);
     _pausedAt = null;
   }
+
+  /// Counts [card] by [answer], now its latest.
+  void _answerKnown(CardId card, Answer answer) =>
+      answer == Answer.know ? _known.add(card) : _known.remove(card);
 
   /// Puts [card] back after its last answer when the day shows it again: at the
   /// time the engine sets, or, missed under FSRS-6, after a gap of other cards.
@@ -553,6 +569,7 @@ class StudySession extends ChangeNotifier {
     final isLast = !_answers
         .skip(position + 1)
         .any((later) => later.card.id == card.id);
+    if (isLast) _answerKnown(card.id, answered.answer);
     _toggleQueued(card, answered.answer, isLast);
     _reachGoal();
     _write(card.id);
@@ -629,6 +646,20 @@ class StudySession extends ChangeNotifier {
           (card: stored.card, answer: stored.answer),
       ];
       _cardCount = progress.cards;
+      final every = await cards.everyDeck();
+      _known = knownCardsOf(
+        every == null
+            ? const []
+            : await _repository.liveCards(every.ids.toSet()),
+        latest: await _repository.latestAnswers(),
+        due: {
+          for (final MapEntry(:key, :value)
+              in (await _repository.allStates()).entries)
+            key: value.due,
+        },
+        start: _day.start,
+        end: _day.end,
+      );
       if (decks.ids.length == 1) {
         final others = {...?(await cards.everyDeck())?.ids}
             .difference(decks.ids.toSet());

@@ -14,8 +14,8 @@ const count = (cards: number) => cards.toLocaleString("ko-KR");
 
 /**
  * The study screen's top bar: the close, which [close] takes; the cards answered "안다" today in
- * [view] towards today's goal, and once it is reached, or on a day with none, towards every card
- * (ADR 0389); "단축키", which [openHelp]s; and the live region announcing the coach's steps.
+ * [view] towards today's goal, and once it is reached, or on a day with none, the cards known out
+ * of every card (ADR 0392); "단축키", which [openHelp]s; and the live region announcing the coach's steps.
  */
 export function StudyHeader({
   back,
@@ -36,11 +36,12 @@ export function StudyHeader({
   coach: CoachStep | null;
   touch: boolean;
 }) {
-  const { finished, target, cards } = view;
+  const { finished, target, cards, known } = view;
   const toward = finished < target;
+  const done = toward ? finished : known;
   const whole = toward ? target : cards;
   // A deleted card's answer still counts, so the day can pass what is left.
-  const share = whole === 0 ? 0 : Math.min(1, finished / whole);
+  const share = whole === 0 ? 0 : Math.min(1, done / whole);
   return (
     // The phone's top bar (study_screen.dart's _TopBar), 64 high: the close's 24 icon 18 from the
     // screen's edge and 14 before the bar, in a 48 tap target that reaches 12 past it.
@@ -64,24 +65,24 @@ export function StudyHeader({
               aria-label="진행"
               aria-valuemin={0}
               aria-valuemax={whole}
-              aria-valuenow={Math.min(finished, whole)}
+              aria-valuenow={Math.min(done, whole)}
               aria-valuetext={
                 toward
                   ? `${count(target)}장 중 ${count(finished)}장`
-                  : `전체 ${count(cards)}장 중 오늘 ${count(finished)}장`
+                  : `전체 ${count(cards)}장 중 ${count(known)}장을 알고 있어요`
               }
               className="h-3 flex-1 overflow-hidden rounded-full bg-hairline"
             >
               {/* The least width keeps the bar's start in sight of a very large library. */}
               <div
                 className={`h-full rounded-full bg-accent motion-safe:transition-[width] ${
-                  finished > 0 ? "min-w-3" : ""
+                  done > 0 ? "min-w-3" : ""
                 }`}
                 style={{ width: `${String(100 * share)}%` }}
               />
             </div>
             <span aria-hidden className="text-count whitespace-nowrap text-ink tabular-nums">
-              <b className="font-extrabold">{count(finished)}</b> / {count(whole)}장
+              <b className="font-extrabold">{count(done)}</b> / {count(whole)}장
             </span>
           </>
         )}

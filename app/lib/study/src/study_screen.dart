@@ -607,15 +607,20 @@ class _TopBar extends StatelessWidget {
   static const _closeOverhang =
       (kMinInteractiveDimension - StudyStyle.closeIcon) / 2;
 
+  /// What the bar counts: the cards finished toward the goal, then every card
+  /// known.
+  static int _done(SessionProgress progress) =>
+      progress.reached ? progress.known : progress.finished;
+
   /// What the bar counts up to: the goal, then every card.
   static int _whole(SessionProgress progress) =>
       progress.reached ? progress.cards : progress.goal;
 
-  /// "9 / 23장" towards the goal, then "31 / 600장", the cards done in bold.
+  /// "9 / 23장" towards the goal, then "264 / 600장", the first count in bold.
   static TextSpan _count(AppLocalizations l10n, SessionProgress progress) {
-    final count = l10n.studyOfGoal(progress.finished, _whole(progress));
+    final count = l10n.studyOfGoal(_done(progress), _whole(progress));
     final done = NumberFormat.decimalPattern(l10n.localeName)
-        .format(progress.finished);
+        .format(_done(progress));
     final at = count.indexOf(done);
     if (at < 0) return TextSpan(text: count);
     return TextSpan(
@@ -634,8 +639,8 @@ class _TopBar extends StatelessWidget {
   /// count too small to see still shows the bar's start.
   static double _share(SessionProgress progress, double width) {
     final whole = _whole(progress);
-    final share = whole == 0 ? 0.0 : min(1.0, progress.finished / whole);
-    if (progress.finished == 0) return share;
+    final share = whole == 0 ? 0.0 : min(1.0, _done(progress) / whole);
+    if (_done(progress) == 0) return share;
     return max(share, min(1.0, StudyStyle.progressHeight / width));
   }
 
@@ -684,7 +689,7 @@ class _TopBar extends StatelessWidget {
                             semanticsLabel: progress.reached
                                 ? l10n.studyOfCardsSpoken(
                                     progress.cards,
-                                    progress.finished,
+                                    progress.known,
                                   )
                                 : _count(l10n, progress).toPlainText(),
                           ),

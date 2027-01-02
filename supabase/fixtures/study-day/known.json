@@ -1,0 +1,10 @@
+{
+  "cases": [
+    {"name": "learned before today and not due yet is known", "cards": ["a", "b"], "latest": {"a": ["know", "before"], "b": ["know", "before"]}, "due": {"a": "later", "b": "tomorrow"}, "known": ["a", "b"]},
+    {"name": "only new cards know none", "cards": ["a", "b"], "latest": {}, "due": {}, "known": []},
+    {"name": "a card due today or overdue and not answered today is not known", "cards": ["a", "b", "c"], "latest": {"a": ["know", "before"], "b": ["know", "before"], "c": ["know", "before"]}, "due": {"a": "overdue", "b": "today", "c": "later"}, "known": ["c"]},
+    {"name": "a card last missed is not known, due later or not", "cards": ["a", "b"], "latest": {"a": ["dontKnow", "before"], "b": ["dontKnow", "today"]}, "due": {"a": "later", "b": "today"}, "known": []},
+    {"name": "a card known today stays known though it is to be shown again in the day", "cards": ["a", "b"], "latest": {"a": ["know", "today"], "b": ["know", "today"]}, "due": {"a": "today", "b": "overdue"}, "known": ["a", "b"]},
+    {"name": "a card that is not among those counted, deleted or shared, is left out", "cards": ["a"], "latest": {"a": ["know", "today"], "gone": ["know", "today"]}, "due": {"a": "later", "gone": "later"}, "known": ["a"]}
+  ]
+}

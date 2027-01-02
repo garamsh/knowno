@@ -109,6 +109,11 @@ export type SessionPlan = {
   /** How many cards every deck holds. */
   cards: number;
   /**
+   * How many of them the user knew as the page opened (`knownCardsOf`), and those due after the
+   * day whose latest answer is not "안다": every other card due after it counts as known.
+   */
+  knowing: { count: number; unknownAhead: CardId[] };
+  /**
    * The one note of a session opened while another held a card left to take: one not answered
    * today, or answered "모른다".
    */
@@ -159,6 +164,8 @@ export type SessionView = {
   target: number;
   /** The cards every deck holds, which the day past its goal counts towards. */
   cards: number;
+  /** The cards the user knows now, which the day past its goal counts. */
+  known: number;
   /** Before the session's first answer, the day's last answer from an earlier session. */
   earlier: EarlierAnswer | null;
 } & (
@@ -215,6 +222,10 @@ export class StudySession {
   /** Whether the day's goal was reached, before the session or in it, which holds it no more. */
   private filled: boolean;
   private cleared = false;
+  /** Whether each card answered in the session is known now, and how many cards are. */
+  private readonly knows = new Map<CardId, boolean>();
+  private known: number;
+  private readonly unknownAhead: ReadonlySet<CardId>;
   private shownAt: number;
   /** When the page was last hidden while the card on screen waited, or null while it is visible. */
   private pausedAt: number | null = null;
@@ -245,6 +256,8 @@ export class StudySession {
     this.share = new Set(news.slice(0, head.fresh).map(({ id }) => id));
     this.reviewsAhead = Math.max(0, head.reviews - ordered.slice(0, due).filter(chosen).length);
     this.states = { ...plan.before };
+    this.known = plan.knowing.count;
+    this.unknownAhead = new Set(plan.knowing.unknownAhead);
     this.unsent = plan.unsent;
     this.unsentDue = plan.unsentDue;
     this.due = new Set(
@@ -304,6 +317,7 @@ export class StudySession {
     };
     this.answers.push({ card, answer, first: answer, review });
     const knownDue = answer === "know" && this.due.delete(card.id);
+    this.answerKnown(card.id, answer);
     this.putBack(card);
     this.bringWaiting(now);
     this.notice = this.noticeAfter(knownDue);
@@ -440,6 +454,21 @@ export class StudySession {
     this.pausedAt = null;
   }
 
+  /** Counts [card] by [answer], now its latest. */
+  private answerKnown(card: CardId, answer: Answer): void {
+    const knows = answer === "know";
+    if (knows !== (this.knows.get(card) ?? this.knewAtOpen(card))) this.known += knows ? 1 : -1;
+    this.knows.set(card, knows);
+  }
+
+  /** Whether `plan.knowing` counts [card]. */
+  private knewAtOpen(card: CardId): boolean {
+    const today = this.plan.history[card]?.at(-1);
+    if (today) return today.answer === "know";
+    const due = this.plan.before[card]?.due ?? this.states[card]?.due;
+    return due !== undefined && due >= this.plan.day.end && !this.unknownAhead.has(card);
+  }
+
   /**
    * Puts [card] back after its last answer when the day shows it again: at the time the engine sets,
    * or, missed under FSRS-6, after a gap of other cards.
@@ -512,6 +541,7 @@ export class StudySession {
     answered.review = { ...answered.review, answer };
     const isLast = !this.answers.slice(position + 1).some((later) => later.card.id === card.id);
     const now = this.clock();
+    if (isLast) this.answerKnown(card.id, answer);
     this.toggleQueued(card, answer, isLast, now);
     if (this.reachGoal()) this.notice = "reached";
     this.snapshot = this.build();
@@ -601,6 +631,7 @@ export class StudySession {
       finished,
       target: this.plan.target.cards,
       cards: this.plan.cards,
+      known: Math.min(this.known, this.plan.cards),
       earlier: this.answers.length === 0 ? this.plan.earlier : null,
     };
     if (this.plan.cardless) return { ...counts, kind: "empty" };

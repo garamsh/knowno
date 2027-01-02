@@ -19,6 +19,35 @@ export function dayCountOf(answers: Iterable<{ cardId: CardId; answer: Answer }>
 }
 
 /**
+ * Those of [cards] the user knows in the study day from [start] to [end] (ADR 0392), as
+ * `knownCardsOf` counts them in app/lib/study/src/day_count.dart: the latest answer to each is
+ * "안다", given in the day or with the card [due] after it. A new card has no answer; a card due by
+ * [end] and not answered in the day is to be asked again.
+ */
+export function knownCardsOf(
+  cards: Iterable<CardId>,
+  {
+    latest,
+    due,
+    start,
+    end,
+  }: {
+    latest: ReadonlyMap<CardId, { answer: Answer; at: number }>;
+    due: Partial<Record<CardId, { due: number }>>;
+    start: number;
+    end: number;
+  },
+): Set<CardId> {
+  const known = new Set<CardId>();
+  for (const card of cards) {
+    const last = latest.get(card);
+    if (last?.answer !== "know") continue;
+    if (last.at >= start || (due[card]?.due ?? start) >= end) known.add(card);
+  }
+  return known;
+}
+
+/**
  * Whether a session takes only the cards still missed: the day has drawn its goal's cards without
  * finishing it, and the goal was not [filled] before.
  */

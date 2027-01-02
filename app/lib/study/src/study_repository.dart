@@ -297,6 +297,27 @@ class StudyRepository {
     ];
   });
 
+  /// The latest answer to each card with a stored memory, as `Scheduler.fold`
+  /// orders them: one probe of the index on a card's answers each.
+  Future<Map<CardId, GivenAnswer>> latestAnswers() => _read(() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT r.card_id, r.rating, r.reviewed_at FROM card_memories AS m '
+          'JOIN reviews AS r ON r.id = (SELECT e.id FROM reviews AS e '
+          'WHERE e.card_id = m.card_id '
+          'ORDER BY e.reviewed_at DESC, e.id DESC LIMIT 1)',
+          readsFrom: {_db.cardMemories, _db.reviews},
+        )
+        .get();
+    return {
+      for (final row in rows)
+        CardId(row.read<String>('card_id')): (
+          answer: answerOf(row.read<String>('rating')),
+          at: row.read<DateTime>('reviewed_at'),
+        ),
+    };
+  });
+
   /// Every answer to each of [cards], in the order `Scheduler.fold` takes them;
   /// a card without one is absent.
   Future<Map<CardId, List<GivenAnswer>>> answersTo(List<CardId> cards) =>

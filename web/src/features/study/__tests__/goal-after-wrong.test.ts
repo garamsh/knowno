@@ -42,11 +42,15 @@ function open(
     missed = [],
     elsewhere = { drawn: 0, finished: 0 },
     reviewsDue = 0,
+    knowing = { count: 0, unknownAhead: [] },
+    before = {},
   }: {
     more?: string[];
     missed?: string[];
     elsewhere?: SessionPlan["elsewhere"];
     reviewsDue?: number;
+    knowing?: SessionPlan["knowing"];
+    before?: Record<string, { lastReview: number; due: number }>;
   } = {},
 ) {
   let now = start;
@@ -69,12 +73,13 @@ function open(
       unsent: 0,
       unsentDue: 0,
       target: { cards: goal, reviews: 0, reviewsDue, head: { reviews: 0, fresh: goal } },
-      before: {},
+      before,
       model: "fsrs7",
       goalDay: "2027-01-10",
       today: { answers: today, met: false },
       elsewhere,
-      cards: fresh.length + more.length + missed.length + elsewhere.drawn,
+      knowing,
+      cards: fresh.length + more.length + missed.length + elsewhere.drawn + knowing.count,
     },
     () => now,
     () => `review${String((id += 1))}`,
@@ -161,5 +166,51 @@ describe("a goal with cards missed on the way", () => {
     study.toggle(0);
     study.toggle(0);
     expect(study.view().kind).not.toBe("reached");
+  });
+});
+
+// Past the goal the session counts the cards known (ADR 0392).
+describe("the cards known", () => {
+  it("is what the page opened with, up with a card due or new known and down with one missed", () => {
+    // "later" is due after the day with its latest answer "안다", "lost" with it "모른다".
+    const ahead = { lastReview: start - 86_400_000, due: day.end + 86_400_000 };
+    const { study, answer } = open(1, ["new1", "new2"], {
+      more: ["later", "lost"],
+      knowing: { count: 3, unknownAhead: ["lost" as CardId] },
+      before: { later: ahead, lost: ahead },
+    });
+    expect(study.view().known).toBe(3);
+
+    answer("know");
+    study.goOn();
+    expect(study.view().known).toBe(4);
+    answer("dontKnow");
+    expect(study.view().known).toBe(4);
+
+    study.toggle(1);
+    expect(study.view().known).toBe(5);
+    study.toggle(1);
+    expect(study.view().known).toBe(4);
+
+    const current = () => {
+      const view = study.view();
+      return view.kind === "studying" ? (view.current.id as string) : null;
+    };
+    while (current() !== "later") answer("know");
+    const before = study.view().known;
+    // Known as the page opened, and missed now.
+    answer("dontKnow");
+    expect(study.view().known).toBe(before - 1);
+  });
+
+  it("keeps a card known today in the count until it is missed", () => {
+    const { study, answer } = open(1, [], {
+      missed: ["c1"],
+      knowing: { count: 2, unknownAhead: [] },
+    });
+    answer("know");
+    expect(study.view().known).toBe(3);
+    study.toggle(0);
+    expect(study.view().known).toBe(2);
   });
 });

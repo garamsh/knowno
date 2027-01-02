@@ -15,7 +15,8 @@ import 'package:knowno/study/src/study_repository.dart';
 import 'fixtures.dart';
 
 /// A day's goal is reached by cards known, and once its cards are drawn only
-/// those still missed are shown (ADR 0389).
+/// those still missed are shown (ADR 0389). Past it the session counts the
+/// cards known (ADR 0392), with no server: every read is the device's own.
 
 final _start = DateTime.utc(2026, 10, 14, 9);
 
@@ -23,6 +24,17 @@ Duration _utc(DateTime _) => Duration.zero;
 
 /// Puts no card to wait, so a card missed is reinserted a few cards on.
 class _Scheduler extends Fake implements Scheduler {
+  _Scheduler([this.interval = const Duration(days: 1), this.repeats = false]);
+
+  /// How long after an answer its card is due again.
+  final Duration interval;
+
+  /// Whether a card known in the day is shown again once [interval] passes.
+  final bool repeats;
+
+  @override
+  Future<double> retrievability(CardState state, DateTime at) async => 0.9;
+
   @override
   DayRepeat? repeatAt(
     CardState? before,
@@ -30,7 +42,9 @@ class _Scheduler extends Fake implements Scheduler {
     List<ScheduleModelRow> models, {
     required DateTime dayStart,
     required DateTime dayEnd,
-  }) => null;
+  }) => repeats && answers.last.answer == Answer.know
+      ? (at: answers.last.at.add(interval), known: true, early: false)
+      : null;
 
   @override
   Future<CardState?> fold(
@@ -42,7 +56,7 @@ class _Scheduler extends Fake implements Scheduler {
       stability: 1,
       difficulty: 5,
       lastReview: last.reviewedAt,
-      due: last.reviewedAt.add(const Duration(days: 1)),
+      due: last.reviewedAt.add(interval),
     );
   }
 }
@@ -90,21 +104,32 @@ class _Device {
     at: now,
   );
 
+  var interval = const Duration(days: 1);
+  var repeats = false;
+
   /// Gives [card] an answer long before today, due before it.
-  Future<void> due(String card) => study.record(
+  Future<void> due(String card) => answered(card, DateTime.utc(2026, 9, 2));
+
+  /// Stores an [answer] to [card] given [at], its card due [after] it.
+  Future<void> answered(
+    String card,
+    DateTime at, {
+    Answer answer = Answer.know,
+    Duration after = const Duration(days: 1),
+  }) => study.record(
     CardId(card),
     [
       Review(
         id: study.newReviewId(),
         cardId: CardId(card),
-        answer: Answer.know,
-        reviewedAt: DateTime.utc(2026, 9, 2),
+        answer: answer,
+        reviewedAt: at,
         duration: Duration.zero,
         fuzzFactor: FuzzFactor.draw(FirstDraw()),
       ),
     ],
-    _Scheduler().fold,
-    at: DateTime.utc(2026, 9, 2),
+    _Scheduler(after).fold,
+    at: at,
   );
 
   Future<StudySession> session(List<Deck> decks) async {
@@ -112,7 +137,7 @@ class _Device {
       decks: DeckSelection.of([for (final deck in decks) deck.id])!,
       cards: cards,
       repository: study,
-      scheduler: _Scheduler(),
+      scheduler: _Scheduler(interval, repeats),
       clock: () => now,
       random: FirstDraw(),
       onFailure: failures.add,
@@ -140,6 +165,12 @@ String _current(StudySession session) =>
 
 SessionProgress _progress(StudySession session) =>
     (session.state as SessionStudying).progress;
+
+int _known(StudySession session) => switch (session.state) {
+  SessionStudying(:final progress) => progress.known,
+  SessionAllSeen(:final progress) => progress.known,
+  _ => -1,
+};
 
 SessionMoment? _moment(StudySession session) => switch (session.state) {
   SessionStudying(:final moment) => moment,
@@ -369,5 +400,93 @@ void main() {
 
     expect(_moment(session), SessionMoment.backlogDone);
     await session.settled;
+  });
+
+  test('the cards known are those learned before and not due, up with each '
+      'card due or new known and down with one missed', () async {
+    final device = _Device();
+    final french = await device.deck('French', 6);
+    final ids = [
+      for (final card in await device.db.select(device.db.cards).get()) card.id,
+    ];
+    final yesterday = _start.subtract(const Duration(days: 1));
+    const later = Duration(days: 5);
+    await device.answered(ids[0], yesterday, after: later);
+    await device.answered(ids[1], yesterday, after: later);
+    await device.due(ids[2]);
+    await device.answered(
+      ids[3],
+      yesterday,
+      answer: Answer.dontKnow,
+      after: later,
+    );
+    await device.goal(1);
+    final session = await device.session([french]);
+    expect(_progress(session).known, 2);
+
+    // The card due, then the two new ones.
+    expect(_current(session), ids[2]);
+    session.answer(Answer.know);
+    expect(_progress(session).known, 3);
+    session.goOn();
+    session.answer(Answer.dontKnow);
+    expect(_progress(session).known, 3);
+    session.answer(Answer.know);
+    expect(_progress(session).known, 4);
+
+    // The last answer changed takes its card off and back.
+    session.toggle(2);
+    expect(_progress(session).known, 3);
+    session.toggle(2);
+    expect(_progress(session).known, 4);
+
+    // The card missed comes back: wrong again, then right.
+    for (var i = 0; _current(session) != ids[4]; i++) {
+      expect(i, lessThan(5), reason: 'at ${_current(session)}');
+      session.answer(Answer.know);
+    }
+    final before = _progress(session).known;
+    session.answer(Answer.know);
+    expect(_progress(session).known, before + 1);
+    // Changing an answer a later one replaced changes nothing.
+    session.toggle(1);
+    expect(_progress(session).known, before + 1);
+    await session.settled;
+  });
+
+  test('every card due and new known fills the count, which a card shown '
+      'again in the day stays in, left and opened again', () async {
+    final device = _Device()
+      ..interval = const Duration(hours: 1)
+      ..repeats = true;
+    final french = await device.deck('French', 2);
+    final german = await device.deck('German', 2);
+    await device.goal(1);
+    final first = await device.session([french]);
+    expect((_progress(first).known, _progress(first).cards), (0, 4));
+    first.answer(Answer.know);
+    first.goOn();
+    first.answer(Answer.know);
+    await first.settled;
+    // Their times to be asked again pass while the session is open.
+    device.now = device.now.add(const Duration(hours: 3));
+    expect(_known(first), 2);
+
+    final again = await device.session([german]);
+    expect(_known(again), 2);
+    again.answer(Answer.dontKnow);
+    expect(_known(again), 2);
+    again
+      ..answer(Answer.know)
+      ..answer(Answer.know);
+    expect(_known(again), 4);
+    await again.settled;
+
+    final all = await device.session([french, german]);
+    expect(_known(all), 4);
+    // A card known today and missed at its showing again is not known.
+    all.answer(Answer.dontKnow);
+    expect(_known(all), 3);
+    await all.settled;
   });
 }
