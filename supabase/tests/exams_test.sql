@@ -2,7 +2,7 @@
 -- which keeps the later change, needs the mode open and, but to turn it off, a plan above Free, and
 -- takes only the user's own notes and a day from the one it was set on to two years ahead.
 begin;
-select plan(28);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'a@example.com'),
@@ -79,17 +79,9 @@ select throws_ok($$select pg_temp.save(30, '{b1}')$$, '42501', null,
 select ok(public.save_exam(null, '{}', now()), 'and may turn it off');
 reset role;
 
--- The clock cannot be set, so the day the function names is read from its body.
-select matches((select prosrc from pg_proc where oid = 'public.exam_mode_open()'::regprocedure),
-  '2027-01-04 00:00[+]09', 'the mode opens to every account on 2027-01-04 in Korea');
-
 select pg_temp.sign_in('c');
-select is(public.exam_mode_open(), now() >= '2027-01-04 00:00+09',
-  'to an account not designated, the mode opens on its day');
-select case when now() < '2027-01-04 00:00+09'
-  then throws_ok($$select pg_temp.save(30, '{c1}')$$, '42501', null,
-    'until when the server takes no exam of it')
-  else ok(pg_temp.save(30, '{c1}'), 'from when the server takes its exam') end;
+select ok(public.exam_mode_open(), 'the mode is open to an account not designated');
+select ok(pg_temp.save(30, '{c1}'), 'and the server takes its exam');
 select throws_ok($$select * from private.exam_mode_early$$, '42501', null,
   'a user cannot read who is designated');
 reset role;

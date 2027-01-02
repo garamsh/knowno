@@ -43,7 +43,6 @@ if (!deckId) throw new Error("fixture deck id");
 const deck = { id: deckId, name: "단어장", publication: "private" as const };
 
 /** When a card report is first offered. */
-const reportsFrom = Date.parse("2027-01-04T00:00:00+09:00");
 
 let db: FakePostgrest;
 let requests: ReturnType<typeof servePhotoCards>;
@@ -1095,11 +1094,9 @@ describe("the list of cards made", () => {
   };
   const identify = { ...card, type: "identify", front: "수도는?", answer: "서울" };
   const words = { status: 200, body: { cards: [apple] } };
-  /** The ⋯ menu of the list, opened at [at], a day on which a report is offered where not said. */
-  async function openMenu(at = reportsFrom + 86_400_000) {
-    const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+  /** The ⋯ menu of the list. */
+  async function openMenu() {
     await userEvent.click(screen.getByRole("button", { name: "사진 작업" }));
-    clock.mockRestore();
     return screen.getByRole("menu", { name: "사진 작업" });
   }
   /** The type and payload of a stored card's first 칸. */
@@ -1617,24 +1614,6 @@ describe("the list of cards made", () => {
       });
     },
   );
-  it("offers the report from the day it is taken, with no line or rule for it before, on a page left open too", async () => {
-    answer(read, { body: { cards: [river] } });
-    await choose(2);
-    await heading("카드 2장을 만들었어요");
-    for (const [at, last] of [
-      [reportsFrom - 1, []],
-      [reportsFrom, [["만든 카드 신고하기"]]],
-      [reportsFrom + 1, [["만든 카드 신고하기"]]],
-    ] as const) {
-      const menu = await openMenu(at);
-      expect(
-        within(menu)
-          .getAllByRole("group")
-          .map((group) => items(group).map((item) => item.textContent)),
-      ).toEqual([["사진 1", "사진 2"], ...last]);
-      await userEvent.keyboard("{Escape}");
-    }
-  });
   it("reports the one card made from the ⋯, its 칸 and the reason sent, and says so", async () => {
     answer(read);
     const reports: unknown[] = [];

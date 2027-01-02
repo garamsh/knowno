@@ -6,6 +6,7 @@ import { ReadFailureMessage, unreachableMessage } from "@/design/read-failure";
 import { SettingsGroup, SettingsLink } from "@/design/settings-list";
 import { getSession, mcpLocked, planName, readMyPlan } from "@/features/account";
 import { KeptConversation, readOwner } from "@/features/assistant";
+import { readDeckList } from "@/features/decks";
 import { readExamOpen } from "@/features/study";
 
 /**
@@ -17,8 +18,15 @@ export async function Profile() {
   const session = await getSession();
   switch (session.kind) {
     case "signed-in": {
-      // 학습 holds the study time for an account its day is counted for, as exam mode is open.
-      const [plan, owner, timed] = await Promise.all([readMyPlan(), readOwner(), readExamOpen()]);
+      // 학습 holds the study time for an account its day is counted for, as exam mode is open, and
+      // with a note, as the phone's does.
+      const [plan, owner, open, read] = await Promise.all([
+        readMyPlan(),
+        readOwner(),
+        readExamOpen(),
+        readDeckList(),
+      ]);
+      const timed = open && !("failure" in read) && read.library.decks.length > 0;
       const locked = mcpLocked(plan);
       const study = <SettingsLink href="/account/study" icon="stack" title="학습" />;
       return (

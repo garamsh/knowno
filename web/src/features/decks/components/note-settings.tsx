@@ -9,7 +9,6 @@ import { type Cover, coverOf } from "../cover";
 import { type Card, type Deck, isOffered } from "../library";
 import { arriveAt } from "@/design/use-address";
 import { leaveThen } from "@/design/use-back-entry";
-import { isPolicyInEffect } from "../policy-day";
 import {
   characters,
   maxDescriptionLength,
@@ -273,7 +272,7 @@ function DecorateSheet({ deck, close, done }: { deck: Deck; close: () => void; d
 /**
  * `"name" 공개`, as the phone's publish sheet: the display name the first time, with the line
  * saying where it shows, the subject, none chosen but the one the note was published with before,
- * once the policy that covers it is in effect, an optional description of at most 300 characters,
+ * an optional description of at most 300 characters,
  * and the agreement, which "공개" requires. A name that could not be read offers "다시 시도".
  */
 function PublishSheet({
@@ -292,8 +291,6 @@ function PublishSheet({
   const router = useRouter();
   const [name, setName] = useState("");
   const [description, setDescription] = useState(deck.description ?? "");
-  // Read as the sheet opens and as it is sent, so that one left open past the day asks too.
-  const [asksSubject, setAsksSubject] = useState(isPolicyInEffect);
   const [subject, setSubject] = useState<Subject | undefined>(deck.subject);
   const [agreed, setAgreed] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -342,20 +339,14 @@ function PublishSheet({
   }
   const askName = displayName.name === null;
   const nameInvalid = showErrors && askName && parseDisplayName(name) === null;
-  const subjectMissing = showErrors && asksSubject && subject === undefined;
+  const subjectMissing = showErrors && subject === undefined;
   const tooLong = characters(description.trim()) > maxDescriptionLength;
   return (
     <Sheet title={title} close={close}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const asks = isPolicyInEffect();
-          setAsksSubject(asks);
-          if (
-            (askName && parseDisplayName(name) === null) ||
-            (asks && subject === undefined) ||
-            tooLong
-          ) {
+          if ((askName && parseDisplayName(name) === null) || subject === undefined || tooLong) {
             setShowErrors(true);
             return;
           }
@@ -367,7 +358,7 @@ function PublishSheet({
               deck.id,
               description,
               askName ? name : undefined,
-              asks ? subject : undefined,
+              subject,
             );
             busy.current = false;
             if (result.saved) done("노트를 공개했어요");
@@ -406,46 +397,44 @@ function PublishSheet({
             </div>
           </>
         )}
-        {asksSubject && (
-          <div className="flex flex-col gap-2">
-            <span id={subjectLabel} className="text-caption text-muted">
-              과목
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby={subjectLabel}
-              aria-required
-              aria-invalid={subjectMissing}
-              aria-describedby={subjectMissing ? subjectError : undefined}
-              className="flex flex-wrap gap-2"
-            >
-              {subjects.map(([value, label]) => (
-                <label
-                  key={value}
-                  className={buttonClass(value === subject ? "flatTonal" : "flat", "row")}
-                >
-                  <input
-                    type="radio"
-                    name="subject"
-                    value={value}
-                    checked={value === subject}
-                    disabled={pending}
-                    onChange={() => {
-                      setSubject(value);
-                    }}
-                    className="sr-only"
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-            {subjectMissing && (
-              <p id={subjectError} className="text-caption text-dont-know-text">
-                과목을 골라 주세요
-              </p>
-            )}
+        <div className="flex flex-col gap-2">
+          <span id={subjectLabel} className="text-caption text-muted">
+            과목
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby={subjectLabel}
+            aria-required
+            aria-invalid={subjectMissing}
+            aria-describedby={subjectMissing ? subjectError : undefined}
+            className="flex flex-wrap gap-2"
+          >
+            {subjects.map(([value, label]) => (
+              <label
+                key={value}
+                className={buttonClass(value === subject ? "flatTonal" : "flat", "row")}
+              >
+                <input
+                  type="radio"
+                  name="subject"
+                  value={value}
+                  checked={value === subject}
+                  disabled={pending}
+                  onChange={() => {
+                    setSubject(value);
+                  }}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
           </div>
-        )}
+          {subjectMissing && (
+            <p id={subjectError} className="text-caption text-dont-know-text">
+              과목을 골라 주세요
+            </p>
+          )}
+        </div>
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-2 text-caption text-muted">
             설명 (선택)

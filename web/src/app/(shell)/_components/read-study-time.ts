@@ -32,10 +32,13 @@ export async function studyTimeOf(
   };
 }
 
-/** [studyTimeOf] today, for a page that counts the day for this alone. */
+/**
+ * [studyTimeOf] today, for a page that counts the day for this alone: null with no note, as the
+ * phone shows no study time in 설정 then.
+ */
 export async function readStudyTime(): Promise<StudyTime | null> {
   const [read, today] = await Promise.all([readDeckList(), readToday()]);
-  if ("failure" in read || "failure" in today) return null;
+  if ("failure" in read || "failure" in today || read.library.decks.length === 0) return null;
   if ("failure" in (await readyServerEngine())) return null;
   const exam = await readExamToday(today.today);
   return studyTimeOf(readDayProgress(today.today, read.library.cards, exam), today.today);

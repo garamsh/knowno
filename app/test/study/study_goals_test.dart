@@ -402,26 +402,31 @@ void main() {
       expect(await device.days(), isEmpty);
     });
 
-    test(
-      'keeps them from 2027-01-04 as the app ships, as the server does',
-      () async {
-        firstGoalDay = shippedFirstDay;
-        final device = _Device()..now = DateTime.utc(2027, 1, 3, 9);
-        final french = await device.deck('French', 2);
-        Future<void> answerOne() async {
-          final session = await device.session(french);
-          session.answer(Answer.know);
-          await session.settled;
-        }
+    test('a day of 2027-01-02 is met with one answer, and from 2027-01-03 the '
+        'goal is kept and has to be reached, as the app ships', () async {
+      firstGoalDay = shippedFirstDay;
+      final device = _Device()..now = DateTime.utc(2027, 1, 2, 9);
+      final french = await device.deck('French', 20);
+      Future<void> answerOne() async {
+        final session = await device.session(french);
+        session.answer(Answer.know);
+        await session.settled;
+      }
 
-        await answerOne();
-        expect(await device.days(), isEmpty);
-        device.now = DateTime.utc(2027, 1, 4, 9);
-        await answerOne();
-        expect(await device.db.select(device.db.reviews).get(), hasLength(2));
-        expect((await device.days()).keys, ['2027-01-04']);
-      },
-    );
+      await answerOne();
+      expect(await device.days(), isEmpty);
+      device.now = DateTime.utc(2027, 1, 3, 9);
+      await answerOne();
+      expect((await device.days()).keys, ['2027-01-03']);
+
+      final states = dayStates(
+        goals: await device.study.goals(),
+        answered: {DateTime.utc(2027, 1, 2), DateTime.utc(2027, 1, 3)},
+        first: DateTime.utc(2027, 1, 2),
+        today: DateTime.utc(2027, 1, 3),
+      );
+      expect(states, [isA<DayMet>(), isA<DayPartly>()]);
+    });
 
     test('keeps none before the first day a goal is kept', () async {
       firstGoalDay = DateTime.utc(2026, 10, 15);

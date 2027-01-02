@@ -199,4 +199,17 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     await user.click(screen.getByRole("button", { name: "하루 학습 시간 1시간 30분" }));
     expect(screen.getByRole("dialog", { name: "하루 학습 시간" })).toBeInTheDocument();
   });
+
+  it("offers no 학습 in 설정 to a user with no note, as the phone does", async () => {
+    counted.time = picked({ chosen: 90 });
+    postgrest.rows.decks = [];
+    postgrest.rows.cards = [];
+
+    await render(Profile, {});
+    expect(screen.queryByRole("link", { name: "학습" })).not.toBeInTheDocument();
+    cleanup();
+
+    await render(Study, {});
+    expect(screen.queryByText("하루 학습 시간")).not.toBeInTheDocument();
+  });
 });

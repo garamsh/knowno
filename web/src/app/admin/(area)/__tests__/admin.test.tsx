@@ -1610,9 +1610,7 @@ describe("the plans page", () => {
     await user.click(form.getByRole("checkbox", { name: "열림" }));
     await user.click(form.getByRole("button", { name: "저장" }));
     const asked = within(screen.getByRole("dialog", { name: "프로 다시 읽기를 열까요?" }));
-    expect(
-      asked.getByText("처리방침 시행일(2027-01-04) 전에는 시험용 요금제(프로)만 엽니다"),
-    ).toBeInTheDocument();
+    expect(asked.getByText("이 요금제를 쓰는 사람에게 다시 읽기가 열립니다")).toBeInTheDocument();
     const sent = () => admin.calls.filter((call) => call.startsWith("admin_set_reread_terms"));
     expect(sent()).toEqual([]);
     await user.click(asked.getByRole("button", { name: "열기" }));

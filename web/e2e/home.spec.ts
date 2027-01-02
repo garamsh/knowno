@@ -662,7 +662,7 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
     }));
   }).flat();
   expect((await db.from("reviews").insert(reviews)).error).toBeNull();
-  // Due two days ago: far more reviews than the user's usual day, so the goal is twice the usual.
+  // Due two days ago: far more reviews than a day takes.
   // Each covers its card's answers, so the page reads it as it stands.
   const states = await db.from("card_memories").insert(
     cards.map((card) => ({
@@ -680,9 +680,9 @@ test("draws 홈 as one screen with the owner's 481 cards over four notes on a 19
   );
   expect(states.error).toBeNull();
   await page.goto("/");
-  // The usual day is 10 cards, the median of the last 14.
-  const sky = page.getByRole("region", { name: "오늘의 목표 20장" });
-  await expect(sky.getByRole("heading", { name: "오늘의 목표 20장", exact: true })).toBeVisible();
+  // With no study time picked, the goal is what 10 minutes take at the user's pace.
+  const sky = page.getByRole("region", { name: "오늘의 목표 175장" });
+  await expect(sky.getByRole("heading", { name: "오늘의 목표 175장", exact: true })).toBeVisible();
   const week = page.getByRole("region", { name: "19일 연속" });
   await expect(week.getByRole("img")).toBeVisible();
   const start = page.getByRole("link", { name: "공부하기", exact: true });

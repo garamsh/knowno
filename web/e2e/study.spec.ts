@@ -1564,7 +1564,10 @@ test("the shell's menu sits at the side from 1024 px and at the foot below it, a
   await expect(skip).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
-  // 공부하기 is the first stop in the content: 홈's mascot is a drawing (ADR 0313).
+  // "오늘의 목표" over the count is the first stop in the content, then 공부하기: 홈's mascot is a
+  // drawing (ADR 0313).
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "오늘의 목표", exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "공부하기", exact: true })).toBeFocused();
   // The landmarks: the menu, the content.
