@@ -9,8 +9,10 @@ import 'package:knowno/design/app_button.dart';
 import 'package:knowno/design/mascot.dart';
 import 'package:knowno/design/theme.dart';
 import 'package:knowno/home/home.dart';
+import 'package:knowno/home/src/goal_chip.dart';
 import 'package:knowno/home/src/home_scene.dart';
 import 'package:knowno/l10n/app_localizations.dart';
+import 'package:knowno/study/study.dart';
 
 import '../app_fonts.dart';
 import '../study/study_storage.dart';
@@ -35,12 +37,18 @@ void main() {
     for (final scale in [1.0, 3.12]) {
       for (final MapEntry(key: state, value: (title, setup))
           in heroStates.entries) {
-        // The exam's line stands in the states of a day with cards.
-        for (final exam in [
-          false,
-          if (state != 'no cards' && state != 'first run') true,
+        // The study time's button and the exam's line stand in the states of
+        // a day with cards.
+        for (final (open, exam) in [
+          (false, false),
+          if (state != 'no cards' && state != 'first run') ...[
+            (true, false),
+            (true, true),
+            (false, true),
+          ],
         ]) {
           testWidgets(
+            '${open ? 'with the study time open, ' : ''}'
             '${exam ? 'with an exam on, ' : ''}'
             '${scale == 1.0 ? 'on a ${phone.name} (${phone.size.height.toInt()} pt) at text scale 1.0, 홈 $state is one screen with no scroll: the sky over the ground, the mascot at ${mascotSize.toInt()} on the hill, and the action whole above the tab bar' : 'on a ${phone.name} (${phone.size.height.toInt()} pt) at text scale 3.12, 홈 $state cuts nothing and scrolls to the action whole'}',
             (tester) async {
@@ -77,6 +85,21 @@ void main() {
                     (await repository.createDeck(name)).id,
                 ];
                 final minutes = await setup(db, repository, decks);
+                if (open && exam) {
+                  // The day the exam counts, as 홈 reads it beside its line.
+                  await StudyRepository(
+                    db,
+                    newId: () => 'e',
+                  ).saveExam('2026-11-14', {...decks}, at: homeNow);
+                }
+                if (open) {
+                  // Before the day it opens to all, as an account given it early.
+                  await db
+                      .into(db.examAccess)
+                      .insert(
+                        const ExamAccessRow(id: 0, openEarly: true, plus: true),
+                      );
+                }
                 if (minutes != null) {
                   await storeDailyMinutes(db, minutes, at: homeNow);
                 }
@@ -87,14 +110,17 @@ void main() {
                   overrides: [
                     deckRepositoryProvider.overrideWithValue(repository),
                     ...homeOverrides(db, storage: storage),
-                    if (exam)
+                    if (open || exam)
                       ...examOverrides(
                         FakeExam(
-                          exam: (
-                            date: DateTime.utc(2026, 11, 14),
-                            deckIds: const {},
-                          ),
+                          exam: exam
+                              ? (
+                                  date: DateTime.utc(2026, 11, 14),
+                                  deckIds: const {},
+                                )
+                              : null,
                         ),
+                        open: open,
                       ),
                   ],
                   child: MaterialApp(
@@ -175,6 +201,20 @@ void main() {
                 expect(
                   tester.getRect(streak).bottom,
                   lessThanOrEqualTo(tester.getRect(action).top),
+                );
+              }
+              // The button to the study time in every state of a day with
+              // cards, whole over the mascot.
+              final button = find.byType(GoalChip);
+              expect(button, open ? findsOneWidget : findsNothing);
+              if (open) {
+                expect(
+                  tester.getSize(button).height,
+                  greaterThanOrEqualTo(kMinInteractiveDimension),
+                );
+                expect(
+                  tester.getRect(button).bottom,
+                  lessThanOrEqualTo(tester.getRect(mascot).top),
                 );
               }
               // The sky runs from the top of the screen, behind the status

@@ -4,9 +4,9 @@ import '../../design/app_icon.dart';
 import '../../design/theme.dart';
 import '../../design/word_break.dart';
 
-/// "오늘의 목표" where it opens the study time: a small pill in the hero
-/// button's colours on its edge, a chevron after the words, touched over a tap
-/// target.
+/// 홈's button to the study time, "오늘의 목표" before the goal is reached: a
+/// small pill in the hero button's colours on its edge, a chevron after the
+/// words, touched over a tap target.
 class GoalChip extends StatelessWidget {
   const GoalChip({super.key, required this.label, required this.onPressed});
 

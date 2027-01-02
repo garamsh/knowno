@@ -5250,6 +5250,12 @@ abstract class AppLocalizations {
   /// **'목표 {count}장'**
   String homeGoalWas(int count);
 
+  /// 홈's button to the study time on a day with no goal to name.
+  ///
+  /// In ko, this message translates to:
+  /// **'하루 {time}'**
+  String homeDailyTime(String time);
+
   /// 홈 on a day with no card to study.
   ///
   /// In ko, this message translates to:

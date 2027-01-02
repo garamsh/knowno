@@ -25,8 +25,8 @@ export type StudyTime = {
   save: (minutes: number) => ReturnType<ExamSetup["save"]>;
 };
 
-/** 홈's "오늘의 목표", over its count, which opens the sheet. */
-export function StudyTimeGoal({ time }: { time: StudyTime }) {
+/** 홈's button to the sheet, saying [label]: "오늘의 목표" over its count before the goal is reached. */
+export function StudyTimeGoal({ time, label }: { time: StudyTime; label: string }) {
   return (
     <Opener time={time}>
       {(open) => (
@@ -37,7 +37,7 @@ export function StudyTimeGoal({ time }: { time: StudyTime }) {
           onClick={open}
           className="pressable relative mb-1 flex cursor-pointer items-center gap-1 rounded-full bg-hero-button py-1 pr-2.5 pl-3.5 text-label text-on-hero-button shadow-[0_var(--spacing-edge-row)_0_var(--color-on-hero-edge)] [--edge:var(--spacing-edge-row)] before:absolute before:inset-x-0 before:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero"
         >
-          오늘의 목표
+          {label}
           <AppIcon name="chevron-down" className="size-4" />
         </button>
       )}

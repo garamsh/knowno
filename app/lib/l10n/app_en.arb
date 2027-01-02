@@ -874,6 +874,7 @@
   "homeAbout": "About {minutes} min",
   "homeFinished": "{count} studied",
   "homeGoalWas": "Goal {count}",
+  "homeDailyTime": "{time} a day",
   "homeNoReviews": "No cards to\nreview today",
   "homeRest": "Resting keeps your streak",
   "homeStudy": "Study",

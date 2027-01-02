@@ -311,6 +311,154 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  /// 홈 at [now] over one note of [count] cards, set up by [seed].
+  Future<void> pumpHome(
+    WidgetTester tester,
+    DateTime now, {
+    required int count,
+    Future<void> Function(List<CardId> cards)? seed,
+    bool open = true,
+    bool exam = false,
+  }) async {
+    final repository = DeckRepository(
+      db,
+      clock: () => now,
+      newId: () => 'id${_ids++}',
+    );
+    await tester.runAsync(() async {
+      final deck = (await repository.createDeck('영어')).id;
+      for (var i = 0; i < count; i++) {
+        await repository.addCard(
+          deck,
+          front: [TextContent('a$i')],
+          back: [TextContent('b$i')],
+        );
+      }
+      if (exam) await storeExam(deck);
+      await seed?.call([
+        for (final card in await repository.listCards(deck)) card.id,
+      ]);
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          deckRepositoryProvider.overrideWithValue(repository),
+          ...homeOverrides(db, storage: storage, clock: () => now),
+          examOpenProvider.overrideWithValue(open),
+          paidPlanProvider.overrideWithValue(true),
+        ],
+        child: MaterialApp(
+          theme: lightTheme,
+          locale: const Locale('ko'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  }
+
+  Finder chip(String label) => find.byWidgetPredicate(
+    (widget) => widget is GoalChip && widget.label == label,
+  );
+
+  /// The button under the count, opened, saved at [minutes] and closed.
+  Future<void> saveFrom(WidgetTester tester, String label, int minutes) async {
+    await _tap(tester, chip(label));
+    await _tap(tester, shownText(studyTimeWords(_ko, minutes)));
+    await _tap(tester, _button(_ko.save));
+  }
+
+  testWidgets('once the goal is reached 홈 keeps the button, and a longer time '
+      'leaves the day as it was met', (tester) async {
+    await start(tester);
+    final now = DateTime.utc(2027, 2, 1, 12);
+    await pumpHome(
+      tester,
+      now,
+      count: 200,
+      seed: (cards) async {
+        await db
+            .into(db.studyGoals)
+            .insert(
+              StudyGoalsCompanion.insert(
+                day: '2027-02-01',
+                goal: 3,
+                finished: 3,
+                met: true,
+                updatedAt: now,
+              ),
+            );
+        for (final card in cards.take(3)) {
+          await storeAnswerAt(db, card, now);
+        }
+      },
+    );
+    expect(shownText(_ko.homeStudied), findsOneWidget);
+    await saveFrom(tester, _ko.homeGoalWas(3), 60);
+    expect(await picked(tester), 60);
+    expect(shownText(_ko.homeStudied), findsOneWidget);
+    expect(shownText(_ko.homeCards(3)), findsOneWidget);
+    expect(chip(_ko.homeGoalWas(3)), findsOneWidget);
+    await unmount(tester);
+  });
+
+  for (final exam in [false, true]) {
+    testWidgets('a day with no card to review keeps the button, an exam on: '
+        '$exam', (tester) async {
+      await start(tester);
+      final now = DateTime.utc(2027, 2, 1, 12);
+      await pumpHome(
+        tester,
+        now,
+        count: 1,
+        exam: exam,
+        seed: (cards) => storeState(
+          db,
+          cards.single,
+          due: now.add(const Duration(days: 60)),
+        ),
+      );
+      expect(shownText(_ko.homeNoReviews), findsOneWidget);
+      final label = exam ? _ko.examMode : _ko.homeDailyTime('10분');
+      await _tap(tester, chip(label));
+      expect(find.byType(StudyTimeSheet), findsOneWidget);
+      await unmount(tester);
+    });
+  }
+
+  testWidgets('홈 has no button with no card, or where the study time is not '
+      'open', (tester) async {
+    await start(tester);
+    final now = DateTime.utc(2027, 2, 1, 12);
+    await pumpHome(tester, now, count: 0);
+    expect(find.byType(GoalChip), findsNothing);
+    await unmount(tester);
+    await start(tester);
+    // Before the day it opens to all.
+    await pumpHome(
+      tester,
+      homeNow,
+      count: 1,
+      open: false,
+      seed: (cards) => storeState(
+        db,
+        cards.single,
+        due: homeNow.add(const Duration(days: 60)),
+      ),
+    );
+    expect(shownText(_ko.homeNoReviews), findsOneWidget);
+    expect(find.byType(GoalChip), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('on an exam day 홈 and 학습 keep the study time, whose sheet '
       'takes the exam off and then counts a picked one', (tester) async {
     await start(tester);
