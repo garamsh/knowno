@@ -6,6 +6,9 @@
 begin;
 select plan(13);
 
+-- The state before prompt v14's activation, which prompt_v14_activation_test.sql covers.
+select private.revert_prompt_v14();
+
 -- An OpenRouter key in Vault, so the plans' OpenRouter configurations can be served (ADR 0162).
 insert into private.provider_keys (provider, secret_id, last_four)
   values ('openrouter', vault.create_secret('sk-or-test-key-0000'), '0000');
@@ -80,9 +83,9 @@ end;
 $$;
 
 create temp table v9 as
-  select v.id, v.text, v.note from private.prompt_versions as v order by v.id desc limit 1;
+  select v.id, v.text, v.note from private.prompt_versions as v where v.note like 'prompt v9 %';
 
-select is((select count(*) from private.prompt_versions)::int, 2,
+select is((select count(*) from private.prompt_versions as v, v9 where v.id <= v9.id)::int, 2,
   'the migration appends one version to the seed');
 select is((select text from v9), (select text from expected),
   'the new version holds prompt_v9.ts''s text, character for character');
@@ -123,7 +126,7 @@ select is(public.admin_activate_ai_configuration('free'), 'activated',
   'and applies it to everyone');
 select results_eq($$ select version_id from pg_temp.served('b') $$, $$ values (1::bigint) $$,
   'a user''s photo is served version 1, prompt v8, again');
-select is((select count(*) from private.prompt_versions)::int, 2,
+select is((select count(*) from private.prompt_versions where id <= 2)::int, 2,
   'the rollback removes no version, so v9 can be activated again');
 select is((select text from private.prompt_versions where id = 2), (select text from expected),
   'version 2 still holds prompt v9');

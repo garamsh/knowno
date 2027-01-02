@@ -77,6 +77,10 @@ The server's side of photo extraction: the extraction count, the AI providers an
   - it points the `active` label at version 2 under the labels lock;
   - it records `activate_prompt` on `prompt` `2`, with the version before and no test label cleared, as `migration (owner delegated to PM, 2026-10-19)` with no admin id.
   - It changes no version: activating version 1 in the admin area serves prompt v8 again.
+- Migration `20261227180000_activate_prompt_v14.sql` activates prompt v14 on every plan ([ADR 0363](adr/0363-ask-prompt-v14-to-make-no-card-of-an-example-and-count-the-cards-not-worth-memorizing.md)), as an admin's saving and applying does:
+  - `private.activate_prompt_v14()` saves `prompt_v14.ts`'s text as a new version and, for each plan, appends a configuration with the provider and model its active one has and that version, and points the `active` label at it; no saved version or configuration changes, and a plan's draft stays;
+  - it records `activate_ai_configuration` on each plan, with the configuration before, as `migration (prompt v14)` with no admin id.
+  - **Revert.** `select private.revert_prompt_v14();`, run once against production, points each plan still served by the configuration it added at the one before it. A plan an admin has configured since is left, and the version stays saved.
 
 ### Reading again
 
