@@ -1109,3 +1109,10 @@ Deno.test("the output contract asks for card text in the markup and an Anki cloz
     /___/,
   );
 });
+
+Deno.test("a line break the model wrote as a tag is one on the card, against a card about HTML", () => {
+  const answered = (fields: Record<string, unknown>) =>
+    (parseCard(note(fields)) as { answer: string }).answer;
+  assert.equal(answered({ answer: "하나<br>둘" }), "하나\n둘");
+  assert.equal(answered({ front: "HTML", answer: "a<br>b" }), "a<br>b");
+});

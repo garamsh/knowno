@@ -12,8 +12,15 @@ export type Ask =
 export const MAX_PIECES = 10;
 export const MAX_ADDED = 20;
 
+/** The most terms of one card that are explained: more parentheses make it harder to read, not easier. */
+export const MAX_TERMS = 3;
+
 /** How the model says it knows a term's meaning when it is not certain; the card is left then. */
 export const UNSURE = "unsure";
+
+/** How the model says what the words of a card are, before it gives the card's terms. */
+export const EVERYDAY = "everyday";
+const SUBJECT = "subject";
 
 /** Why the model leaves a card as it is: it names one for each card it does not change. */
 export const LEFT = ["as_asked", "not_meant", UNSURE] as const;
@@ -27,15 +34,11 @@ const OTHER = "other";
 /** The one tool the model answers with. */
 export const REFINE_TOOL = "refine_cards";
 
-/** What a first answer that left every card is told: to look again, and not to change for its sake. */
-export const ASK_AGAIN =
-  `That changed no card. Read the request again and hold each card against it. Call ${REFINE_TOOL} once more for every card: change each that lacks what the request asks for. One that has it already, that the request does not mean, or that needs a fact you do not know for certain is left again, and leaving them all is a right answer too.`;
-
-/** What a first answer that said nothing of the cards of [numbers] is told. */
+/** What a first answer that said nothing of the cards of [numbers], but did of others, is told. */
 export const askUnsaid = (numbers: readonly number[]): string =>
   `You did not say what becomes of these cards: ${
     numbers.join(", ")
-  }. Call ${REFINE_TOOL} once more for them alone: what each becomes, or why it is left. Leaving one is right when the reason is true of it.`;
+  }. Call ${REFINE_TOOL} once more with an entry for each of them alone. Leaving one as it is is right when that is true of it.`;
 
 /** The instructions; code-owned, since the tool and its checks change with them. */
 export const REFINE_PROMPT =
@@ -81,15 +84,13 @@ export function piecesOf(kind: Ask["kind"]): number {
 function requestOf(ask: Ask): string {
   switch (ask.kind) {
     case "easier":
-      return `Make the cards easier to understand. A card is hard for its terms or for a hard sentence. A term is a word that a textbook of the subject explains: a concept, a process, a part, a system, an event. A word people use in daily life outside class is no term, and neither is a number, a formula, or the name of a person or a place. First go through the cards one by one and write in terms every term on them, with the meaning you would put beside it and how you know that meaning. Then answer for each card.
-- A card with a term that it does not explain gets the meaning in a few words in parentheses right after the term, as in 등압선 (기압이 같은 곳을 이은 선). A hard sentence is put in plainer words.
-- A card with no term and no hard sentence is easy already: it is as_asked. So is one that gives a word of another language its meaning in everyday words.
-- Judge each card by its own words, whatever the others are and however many change.
+      return `Say what the hard terms of the cards mean, so that the cards are easier to understand. You change no card: each meaning you give is put in parentheses right after its term, as in 등압선(기압이 같은 곳을 이은 선). An entry of cards has words and terms here, in place of becomes or leave.
+- Say first what the words of the card are. ${EVERYDAY}: people use every one of them in daily life outside class, or the card only gives a word of another language its meaning in such words. It is easy already and has no terms. ${SUBJECT}: the card has a term, which is a word that a textbook of the subject explains: a concept, a process, a part, a system, an event. A number, a formula, and the name of a person or a place are no terms.
+- Judge each card by its own words, whatever the others are and however many have terms.
+- Then give the terms that the card does not explain itself, at most ${MAX_TERMS}, the ones it is least understood without first. Spell each as it stands on the card, without the particle after it. Never give one that a blank of a cloze or a table hides.
 - When one of the cards explains the term, its meaning is that explanation, in those words. Otherwise it is the first line of a textbook's definition: what the thing is, short, and true of it alone. Leave out every detail you do not need, since each may be wrong. What only says the card's other side again is no meaning.
 - What the parts of a name seem to say is not its meaning. A meaning you put together from them, or are not certain of, is "unsure", and a card with such a term stays as it is.
-- Before the answer is seen, nothing may say or hint at it. Do not explain on the front a term whose meaning leads to the answer, and leave a front that is only the term its back explains. A back that is only a term gets its meaning too.
-- What a blank of a cloze or a table hides stays exactly as it is, and nothing new is said about it: not in the blank, not beside it, not in its row. Only when the card already has a text block with a back does its meaning go there, in that back.
-- Keep the term itself, every condition, number and formula, and everything else the card says.`;
+- Write a meaning in a few words of the card's language, with no parentheses and no full stop.`;
     case "shorter":
       return `Make the cards shorter. Cut only words that carry nothing: a long-winded ending, a phrase like "it can be said that", what the same side says twice. Everything the card says must still be there, and be as clear.
 - Cut words out and do not build the sentence anew. Each word that describes stays with the very thing it describes, each condition with what it is a condition of, and what does what to what stays the same.
@@ -144,16 +145,19 @@ export function refineTurn(
 
 const number = { type: "integer", minimum: 1 };
 
-/** The hard words of the cards, each with its meaning weighed before a card is written. */
+/** The terms of a card, each with its meaning weighed. */
 const TERMS = {
   type: "array",
+  maxItems: MAX_TERMS,
   description:
-    "Every term on the cards that a textbook of the subject explains, before any card is written; no everyday word.",
+    "The terms of the card that a textbook of the subject explains, the most needed first; empty for a card of everyday words.",
   items: {
     type: "object",
     properties: {
-      number,
-      term: { type: "string" },
+      term: {
+        type: "string",
+        description: "The term as it stands on the card.",
+      },
       meaning: { type: "string" },
       known: {
         type: "string",
@@ -162,9 +166,26 @@ const TERMS = {
           "card: one of the cards says it. textbook: every textbook says it so. unsure: anything else.",
       },
     },
-    required: ["number", "term", "meaning", "known"],
+    required: ["term", "meaning", "known"],
     additionalProperties: false,
   },
+};
+
+/** An entry of `cards` for `easier`, whose cards the server writes. */
+const EXPLAINED = {
+  type: "object",
+  properties: {
+    number,
+    words: {
+      type: "string",
+      enum: [EVERYDAY, SUBJECT],
+      description:
+        "everyday: the card is easy already. subject: it has a term that a textbook explains.",
+    },
+    terms: TERMS,
+  },
+  required: ["number", "words", "terms"],
+  additionalProperties: false,
 };
 
 /** The tool as a request of [kind] may use it. */
@@ -198,7 +219,6 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
         },
       }
       : {
-        ...(kind === "easier" ? { terms: TERMS } : {}),
         ...(kind === "text"
           ? {
             asks: {
@@ -219,8 +239,12 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
           type: "array",
           description: "One entry for every card of the turn" +
             (kind === "text" ? " but those in remove" : "") +
-            ", in their order: what it becomes, or why it is left. Never empty while a card has no entry.",
-          items: {
+            `, in their order: ${
+              kind === "easier"
+                ? "what its words are, and its terms"
+                : "what it becomes, or why it is left"
+            }. Never empty while a card has no entry.`,
+          items: kind === "easier" ? EXPLAINED : {
             anyOf: [
               {
                 type: "object",
@@ -268,8 +292,6 @@ export function refineTool(kind: Ask["kind"]): ToolSpec {
       properties,
       required: kind === "more"
         ? ["facts", "add"]
-        : kind === "easier"
-        ? ["terms", "cards"]
         : kind === "text"
         ? ["asks", "cards"]
         : ["cards"],

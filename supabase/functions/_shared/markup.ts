@@ -513,6 +513,39 @@ function escape(text: string, lineStart: boolean): string {
   }).join("\n");
 }
 
+/** What a backslash makes literal, a run of code, and a tag for a new line with the spaces by it. */
+const BREAKS =
+  /(\\[\\*_`{}:]|`(?:\\[\\*_`{}:]|[^`\n])+`)|[ \t]*<br\s*\/?>[ \t]*/gi;
+
+/** Whether [value] holds a tag for a new line in any of its texts. */
+export const hasBreakTag = (value: unknown): boolean =>
+  /<br\s*\/?>/i.test(JSON.stringify(value) ?? "");
+
+/**
+ * A card as a model wrote it, with each `<br>` in its texts as the line break it stands for, since
+ * card text has no HTML. One in code stays, as do those of a card about HTML, which are its words,
+ * and those of a table with hidden runs, whose offsets count them.
+ */
+export function breakTags<T>(card: T): T {
+  if (
+    !hasBreakTag(card) || /html|태그|\btags?\b/i.test(JSON.stringify(card))
+  ) return card;
+  const broken = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return value.replace(BREAKS, (_found, kept?: string) => kept ?? "\n");
+    }
+    if (Array.isArray(value)) return value.map(broken);
+    if (typeof value !== "object" || value === null) return value;
+    if ("spans" in value && Array.isArray(value.spans) && value.spans.length) {
+      return value;
+    }
+    return Object.fromEntries(
+      Object.entries(value).map(([name, item]) => [name, broken(item)]),
+    );
+  };
+  return broken(card) as T;
+}
+
 /** [text] written as markup that reads back as exactly that text, newlines normalised. */
 export function escapeLiteral(text: string): string {
   return escape(normalizeNewlines(text), true);

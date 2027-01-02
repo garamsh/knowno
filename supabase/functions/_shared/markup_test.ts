@@ -14,6 +14,7 @@ import plain from "../../../engine/tests/fixtures/markup/plain.json" with {
   type: "json",
 };
 import {
+  breakTags,
   clozeNumbers,
   escapeLiteral,
   fillCloze,
@@ -125,4 +126,20 @@ Deno.test("an escaped text reads back as itself with no mark, list or cloze, for
       JSON.stringify(parseMarkup(text)).includes('"type":"bold"')
     ),
   );
+});
+
+Deno.test("a tag for a new line is a line break, against one in code, of a card about HTML or by an offset", () => {
+  const back = (text: string) => breakTags({ front: "닻", back: text }).back;
+  assert.equal(back("하나<br>둘 <BR /> 셋<br/><br>넷"), "하나\n둘\n셋\n\n넷");
+  for (
+    const kept of ["`<br>`을 쓴다", "a `x<br>y` b", "태그 <br>", "<b>굵게</b>"]
+  ) assert.equal(back(kept), kept);
+  assert.equal(back("\\`하나<br>둘`"), "\\`하나\n둘`");
+  const html = { front: "HTML에서 줄을 바꾸는 것", back: "<br>" };
+  assert.deepEqual(breakTags(html), html);
+  const table = (spans: unknown[]) => ({
+    blocks: [{ type: "table", rows: [["하나<br>둘"]], spans }],
+  });
+  assert.deepEqual(breakTags(table([{ row: 0 }])), table([{ row: 0 }]));
+  assert.deepEqual(breakTags(table([])).blocks[0]!.rows, [["하나\n둘"]]);
 });
