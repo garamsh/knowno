@@ -106,16 +106,21 @@ class PlanController extends Notifier<PlanView> {
   }
 
   /// Reads the plan and, once, has the server sync and reads again where the
-  /// answer is behind the store, or, as 설정 is [opening], shows a store plan
+  /// answer is behind the store, or, as a screen is [opening], shows a store plan
   /// that a refund may have ended: a notice that never came is made up for here.
-  Future<void> _read(UserId user, int epoch, {bool opening = false}) async {
-    await _ask(user, epoch);
+  Future<void> _read(
+    UserId user,
+    int epoch, {
+    bool opening = false,
+    bool keep = false,
+  }) async {
+    await _ask(user, epoch, keep: keep);
     if (epoch != _epoch) return;
     final mayBeBehind = opening && _storePlanToSync(state);
     if (!mayBeBehind && !await _behindStore(state)) return;
     if (epoch != _epoch) return;
     await _sync();
-    await _ask(user, epoch);
+    await _ask(user, epoch, keep: keep);
   }
 
   /// Whether [view] shows a store's plan and the last sync is long enough ago.
@@ -141,11 +146,14 @@ class PlanController extends Notifier<PlanView> {
     return renews != null && renews.isBefore(ref.read(planClockProvider)());
   }
 
-  Future<void> _ask(UserId user, int epoch) async {
+  /// Asks the server once. A failed read leaves a plan already shown where it
+  /// is to [keep].
+  Future<void> _ask(UserId user, int epoch, {bool keep = false}) async {
     PlanView next;
     try {
       next = PlanKnown(await ref.read(planServerProvider).read(user));
     } on PlanUnavailable {
+      if (keep && epoch == _epoch && state is PlanKnown) return;
       next = const PlanUnknown();
     }
     if (epoch == _epoch) state = next;
@@ -158,11 +166,12 @@ class PlanController extends Notifier<PlanView> {
     await _read(user, _epoch);
   }
 
-  /// Asks again as 설정 opens. The plan already shown stays while it does.
-  Future<void> refreshOnOpen() async {
+  /// Asks again as a screen that shows the plan opens. The plan already shown
+  /// stays while it does, and where the read fails too if [keep].
+  Future<void> refreshOnOpen({bool keep = false}) async {
     final user = _user;
     if (user == null) return;
-    await _read(user, _epoch, opening: true);
+    await _read(user, _epoch, opening: true, keep: keep);
   }
 
   /// Buys [package], then refreshes the plan after a purchase.
