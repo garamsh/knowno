@@ -70,7 +70,8 @@ function plan({
       })),
       met: false,
     },
-    elsewhere: 0,
+    elsewhere: { drawn: 0, finished: 0 },
+    cards: 0,
   };
 }
 
@@ -99,12 +100,12 @@ describe("a session with no quota", () => {
   it("studies the due, the new and then the early cards, and stops once at today's goal", () => {
     const study = open(plan({ due: ["a"], fresh: ["b"], early: ["c", "d"], goal: 2 }));
     expect(answerOn(study)).toEqual(["a", "b"]);
-    expect(study.view()).toMatchObject({ kind: "reached", studied: 2, target: 2 });
+    expect(study.view()).toMatchObject({ kind: "reached", finished: 2, target: 2 });
     // A stop takes no answer.
     expect(study.answer("know")).toBeNull();
     study.goOn();
     expect(answerOn(study)).toEqual(["c", "d"]);
-    expect(study.view()).toMatchObject({ kind: "allSeen", studied: 4 });
+    expect(study.view()).toMatchObject({ kind: "allSeen", finished: 4 });
   });
 
   it("does not stop at a goal reached before it opened", () => {
@@ -162,12 +163,12 @@ describe("a session with no quota", () => {
     expect(study.view().kind).toBe("allSeen");
   });
 
-  it("counts a card shown again once, and never fewer", () => {
+  it("counts a known card once however often it is shown, and a missed one only once known", () => {
     const study = open(plan({ due: ["a", "b"], goal: 9 }));
     study.answer("dontKnow");
     study.answer("know");
-    const before = study.view().studied;
+    const before = study.view().finished;
     study.answer("know");
-    expect([before, study.view().studied]).toEqual([2, 2]);
+    expect([before, study.view().finished]).toEqual([1, 2]);
   });
 });

@@ -272,13 +272,14 @@ void main() {
       expect(device.failures, isEmpty);
     });
 
-    test('counts a card answered "Don\'t know" as finished', () async {
+    test('does not count a card answered "Don\'t know" as finished until it '
+        'is known', () async {
       final device = _Device();
       final session = await device.session(await device.deck('French', 1));
 
       session.answer(Answer.dontKnow);
       await session.settled;
-      expect(await device.days(), {'2026-10-14': (1, 1, true)});
+      expect(await device.days(), {'2026-10-14': (1, 0, false)});
       session
         ..goOn()
         ..answer(Answer.know);
@@ -550,6 +551,14 @@ void main() {
         await device.answerAll(
           DateTime.utc(2026, 10, day, 9),
           due: DateTime.utc(2026, 11, 1),
+        );
+      }
+      // A card only missed counts for no day.
+      await device.deck('German', 1);
+      for (final day in [12, 13]) {
+        await device.answerAll(
+          DateTime.utc(2026, 10, day, 10),
+          due: DateTime.utc(2026, 11, 1),
           rating: 'again',
         );
       }
@@ -559,7 +568,7 @@ void main() {
           DayGoal.counted(
             date: DateTime.utc(2026, 10, day),
             goal: goal,
-            finished: 1,
+            finished: 0,
             met: false,
           ),
           at: DateTime.utc(2026, 10, day, 10),
@@ -569,7 +578,7 @@ void main() {
       await device.settle();
 
       expect(await device.days(), {
-        '2026-10-11': (3, 1, false),
+        '2026-10-11': (3, 0, false),
         '2026-10-12': (3, 2, false),
         '2026-10-13': (2, 2, true),
       });
@@ -583,6 +592,8 @@ void main() {
         :goal,
         :finished,
         :met,
+        drawn: _,
+        cards: _,
         due: _,
         reviews: _,
         head: _,
@@ -606,7 +617,7 @@ void main() {
           at: DateTime.utc(2026, 10, day, 8),
         );
 
-    test('counts each card answered once, whatever the answer, towards a goal '
+    test('counts each card known once towards a goal '
         'answering does not move, and stores nothing', () async {
       firstGoalDay = DateTime.utc(9999);
       final device = _Device();
@@ -617,10 +628,14 @@ void main() {
 
       session.answer(Answer.dontKnow);
       await session.settled;
-      expect(await shown(device), (3, 1, false));
+      expect(await shown(device), (3, 0, false));
       session
         ..answer(Answer.know)
         ..answer(Answer.know);
+      await session.settled;
+      expect(await shown(device), (3, 2, false));
+      // The goal's cards are drawn: the missed one is what is left.
+      session.answer(Answer.know);
       await session.settled;
       expect(await shown(device), (3, 3, true));
       expect(await device.days(), isEmpty);
@@ -666,6 +681,8 @@ void main() {
       expect(await none.progress(), (
         goal: 0,
         finished: 0,
+        drawn: 0,
+        cards: 0,
         met: false,
         minutes: 0,
         due: 0,
@@ -707,6 +724,8 @@ void main() {
         :goal,
         :finished,
         :met,
+        drawn: _,
+        cards: _,
         due: _,
         reviews: _,
         head: _,
@@ -764,6 +783,11 @@ void main() {
 
       // Control: a day with no goal stored counts as reached.
       await device.db.delete(device.db.studyGoals).go();
+      expect((await shown(device)).$1, raised);
+
+      // A day stored short of its goal, its cards only missed, reached it
+      // where it drew as many: the goal is as before what it finishes changed.
+      await store(device, 9, 6, 0);
       expect((await shown(device)).$1, raised);
     });
   });
@@ -875,6 +899,8 @@ void main() {
           :goal,
           :finished,
           :met,
+          drawn: _,
+          cards: _,
           due: _,
           reviews: _,
           head: _,

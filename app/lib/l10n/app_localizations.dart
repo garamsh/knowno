@@ -5208,17 +5208,17 @@ abstract class AppLocalizations {
   /// **'다음 복습은 {day}이에요'**
   String allSeenLater(DateTime day);
 
-  /// The study screen's count towards the day's goal.
+  /// The study screen's count towards the day's goal, then out of every card.
   ///
   /// In ko, this message translates to:
   /// **'{finished} / {goal}장'**
   String studyOfGoal(int finished, int goal);
 
-  /// The study screen's count once the goal is reached.
+  /// What a screen reader says for the study screen's count once the goal is reached.
   ///
   /// In ko, this message translates to:
-  /// **'오늘 {count}장'**
-  String studyToday(int count);
+  /// **'전체 {cards}장 중 오늘 {finished}장'**
+  String studyOfCardsSpoken(int cards, int finished);
 
   /// Over 홈's count before the goal is reached.
   ///

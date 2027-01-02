@@ -11,7 +11,7 @@ export const firstGoalDay = "2027-01-03";
 export type DayGoal = { day: string; goal: number; finished: number; met: boolean };
 
 /**
- * The [day] at the [goal] the app set (ADR 0366), with [finished] distinct cards answered in it,
+ * The [day] at the [goal] the app set (ADR 0366), with [finished] distinct cards answered "안다" in it,
  * kept up to the goal: the databases of installed apps refuse a row with more.
  */
 export function countedGoal(day: string, goal: number, finished: number, met: boolean): DayGoal {

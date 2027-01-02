@@ -107,6 +107,11 @@ export class WaitingCards<C extends { id: CardId }> {
     return true;
   }
 
+  /** The cards whose last answer is "모른다". */
+  get missed(): C[] {
+    return this.waiting.filter((waiting) => waiting.missed).map(({ card }) => card);
+  }
+
   /**
    * Takes out the card to show at [now], or none for the session's queue to go on. In this order:
    *
@@ -117,16 +122,20 @@ export class WaitingCards<C extends { id: CardId }> {
    *   `earlyRepeatMaxMs` and it was not shown early today.
    *
    * A clock set back before a card's answer would hold it for as long as the clock moved, so
-   * its time counts as come.
+   * its time counts as come. With `missedOnly`, no known card is taken.
    */
   next(
     now: number,
-    { answered, nothingElse }: { answered: number; nothingElse: boolean },
+    {
+      answered,
+      nothingElse,
+      missedOnly = false,
+    }: { answered: number; nothingElse: boolean; missedOnly?: boolean },
   ): C | undefined {
     const isDue = ({ repeat, answeredAt }: Waiting<C>) => now >= repeat.at || now < answeredAt;
     const missed = this.waiting.filter((waiting) => waiting.missed);
     const known = this.waiting
-      .filter((waiting) => !waiting.missed)
+      .filter((waiting) => !missedOnly && !waiting.missed)
       .sort((a, b) => a.repeat.at - b.repeat.at);
     const ready = [...missed, ...known].find(
       (waiting) => answered - waiting.answered >= reshowOthersMin && isDue(waiting),

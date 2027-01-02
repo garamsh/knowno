@@ -39,6 +39,8 @@ DayTime _time({int chosen = 10, TimeAsk? ask}) =>
 const DayProgress _today = (
   goal: 40,
   finished: 0,
+  drawn: 0,
+  cards: 520,
   due: 20,
   reviews: 20,
   head: (reviews: 0, fresh: 0),
@@ -106,6 +108,8 @@ void main() {
                     onPressed: () => openStudyTime(context, ref, (
                       goal: _today.goal,
                       finished: _today.finished,
+                      drawn: _today.drawn,
+                      cards: _today.cards,
                       due: _today.due,
                       reviews: _today.reviews,
                       head: _today.head,

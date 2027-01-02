@@ -830,6 +830,10 @@ void main() {
         tries < 10 && shownText(ko.allSeenNoteTitle).evaluate().isEmpty;
         tries++
       ) {
+        // The goal's card, where the missed card known meets the goal here.
+        if (shownText(ko.studyKeepGoing).evaluate().isNotEmpty) {
+          await tap(tester, shownText(ko.studyKeepGoing));
+        }
         await answer(ko.know);
       }
       await shot(tester, '15-study-complete');

@@ -406,7 +406,8 @@ describe("a study session's writes", () => {
           before: { [card.id]: before },
           goalDay: null,
           today: noAnswerToday,
-          elsewhere: 0,
+          elsewhere: { drawn: 0, finished: 0 },
+          cards: 0,
         }}
       />,
     );
@@ -470,7 +471,8 @@ describe("a study session's writes", () => {
           before: {},
           goalDay: null,
           today: noAnswerToday,
-          elsewhere: 0,
+          elsewhere: { drawn: 0, finished: 0 },
+          cards: 0,
         }}
       />,
     );
@@ -511,7 +513,8 @@ describe("a study session's writes", () => {
           before: {},
           goalDay: null,
           today: noAnswerToday,
-          elsewhere: 0,
+          elsewhere: { drawn: 0, finished: 0 },
+          cards: 0,
         }}
       />,
     );
@@ -561,7 +564,8 @@ describe("a study session's writes", () => {
           before: { [card.id]: before },
           goalDay: null,
           today: noAnswerToday,
-          elsewhere: 0,
+          elsewhere: { drawn: 0, finished: 0 },
+          cards: 0,
         }}
       />,
     );

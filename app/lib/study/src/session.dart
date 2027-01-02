@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../deck/deck.dart';
 import '../../database/database.dart' show ScheduleModelRow;
+import 'day_count.dart';
 import 'day_progress.dart';
 import 'exam_today.dart';
 import 'failure.dart';
@@ -138,12 +139,14 @@ final class PreviousCard {
   final bool changed;
 }
 
-/// The cards answered today, each once across every deck, and the day's goal.
+/// The cards answered "Know" today, each once across every deck, the day's
+/// goal, and how many cards the decks held as the session opened.
 final class SessionProgress {
-  const SessionProgress(this.finished, this.goal);
+  const SessionProgress(this.finished, this.goal, this.cards);
 
   final int finished;
   final int goal;
+  final int cards;
 
   bool get reached => finished >= goal;
 }
@@ -169,7 +172,8 @@ final class _Answered {
 /// It takes the day's reviews, then the new cards, oldest first, then the
 /// others, the least likely to be recalled first, until the user leaves or
 /// none is left (ADR 0366); a card answered in the day comes back at the time
-/// the engine sets, ahead of them.
+/// the engine sets, ahead of them. Once the day has drawn its goal's cards
+/// without finishing it, only the cards still missed are shown (ADR 0389).
 ///
 /// Every random choice, the queue's order, each re-show gap and each answer's
 /// fuzz factor, is drawn from the one [Random] the session receives.
@@ -266,8 +270,15 @@ class StudySession extends ChangeNotifier {
   /// Whether the day had reviews due, without which one answer meets it.
   late bool _reviewsDue;
 
-  /// The cards of every deck answered in the day before the session opened.
-  var _answeredInDay = const <CardId>{};
+  /// The answers given in the day before the session opened, to every deck.
+  var _answersInDay = const <({CardId card, Answer answer})>[];
+
+  /// How many cards the decks held when the session opened.
+  var _cardCount = 0;
+
+  /// Whether the day's goal was reached, by the time the session opened or in
+  /// it, which holds it to no card again.
+  bool _filled = false;
 
   /// Whether the day the session opened in is over.
   bool get dayOver => !_clock().isBefore(_day.end);
@@ -288,7 +299,7 @@ class StudySession extends ChangeNotifier {
           changed: answered.answer != answered.first,
         ),
     ];
-    final progress = SessionProgress(_finished, _goal);
+    final progress = SessionProgress(_count.finished.length, _goal, _cardCount);
     if (_queue.isEmpty) {
       return SessionAllSeen(
         previous,
@@ -310,16 +321,48 @@ class StudySession extends ChangeNotifier {
     );
   }
 
-  /// The cards answered in the day, each once, across every deck. The
-  /// session's own answers count in the day it opened in, whatever their time,
-  /// so a session open across 04:00 goes on counting.
-  int get _finished => {
-    ..._answeredInDay,
-    for (final answered in _answers) answered.card.id,
-  }.length;
+  /// The day's count over every deck. The session's own answers count in the
+  /// day it opened in, whatever their time, so a session open across 04:00
+  /// goes on counting.
+  DayCount get _count => dayCountOf([
+    ..._answersInDay,
+    for (final answered in _answers)
+      (card: answered.card.id, answer: answered.answer),
+  ]);
 
   /// Whether the day the session opened in is met, or its cards meet it.
-  bool get _meets => _finished > 0 && (!_reviewsDue || _finished >= _goal);
+  bool get _meets {
+    final finished = _count.finished.length;
+    return finished > 0 && (!_reviewsDue || finished >= _goal);
+  }
+
+  /// The cards the session holds to, once the day has drawn its goal's cards
+  /// without finishing it: those still missed. Empty while it takes its cards
+  /// as ever, which it also does with no missed card of its own.
+  Set<CardId> get _held {
+    final count = _count;
+    if (!holdsMissed(
+      drawn: count.drawn.length,
+      finished: count.finished.length,
+      goal: _goal,
+      filled: _filled,
+    )) {
+      return const {};
+    }
+    final missed = count.drawn.difference(count.finished);
+    return {
+      for (final card in _queue.followedBy(_waiting.missed))
+        if (missed.contains(card.id)) card.id,
+    };
+  }
+
+  /// Stops for the goal's card where the answers just reached it, once.
+  bool _reachGoal() {
+    if (_filled || _goal == 0 || _count.finished.length < _goal) return false;
+    _filled = true;
+    _moment = SessionMoment.goalReached;
+    return true;
+  }
 
   /// Goes on past the [SessionMoment] on screen.
   void goOn() {
@@ -365,7 +408,6 @@ class StudySession extends ChangeNotifier {
   void answer(Answer answer) {
     if (state is! SessionStudying || _moment != null) return;
     final now = _clock();
-    final before = _finished;
     final card = _queue.removeAt(0);
     _answers.add(
       _Answered(
@@ -383,9 +425,10 @@ class StudySession extends ChangeNotifier {
     _putBack(card);
     _bringWaiting(now);
     _show(now);
-    final backlogDone = _backlog.remove(card.id) && _backlog.isEmpty;
-    if (before < _goal && _finished >= _goal) {
-      _moment = SessionMoment.goalReached;
+    final backlogDone =
+        answer == Answer.know && _backlog.remove(card.id) && _backlog.isEmpty;
+    if (_reachGoal()) {
+      // The goal's card stands in the next card's place.
     } else if (backlogDone && _queue.isNotEmpty) {
       _moment = SessionMoment.backlogDone;
     }
@@ -460,12 +503,21 @@ class StudySession extends ChangeNotifier {
           if (!taken.contains(card.id)) card,
       ]);
     }
+    final held = _held;
     final card = _waiting.next(
       now,
       answered: _answers.length,
-      nothingElse: _queue.isEmpty,
+      nothingElse: held.isEmpty
+          ? _queue.isEmpty
+          : !_queue.any((card) => held.contains(card.id)),
+      missedOnly: held.isNotEmpty,
     );
-    if (card != null) _queue.insert(0, card);
+    if (card != null) {
+      _queue.insert(0, card);
+    } else if (held.isNotEmpty) {
+      final at = _queue.indexWhere((card) => held.contains(card.id));
+      if (at > 0) _queue.insert(0, _queue.removeAt(at));
+    }
   }
 
   /// Starts the clock of the next card shown, at [now].
@@ -502,6 +554,7 @@ class StudySession extends ChangeNotifier {
         .skip(position + 1)
         .any((later) => later.card.id == card.id);
     _toggleQueued(card, answered.answer, isLast);
+    _reachGoal();
     _write(card.id);
     notifyListeners();
   }
@@ -571,7 +624,11 @@ class StudySession extends ChangeNotifier {
       _goal = progress.goal;
       // A card answered and since deleted still counts, as [readDayProgress]
       // counts it.
-      _answeredInDay = {for (final stored in storedSince) stored.card};
+      _answersInDay = [
+        for (final stored in storedSince)
+          (card: stored.card, answer: stored.answer),
+      ];
+      _cardCount = progress.cards;
       if (decks.ids.length == 1) {
         final others = {...?(await cards.everyDeck())?.ids}
             .difference(decks.ids.toSet());
@@ -584,6 +641,10 @@ class StudySession extends ChangeNotifier {
                 .any((card) => last[card] != Answer.know);
       }
       _reviewsDue = progress.due > 0;
+      _filled =
+          _goal > 0 && progress.finished >= _goal ||
+          // A day with no review due is met by one card, short of its goal.
+          _reviewsDue && progress.met;
       _before.addAll(states);
       _history = await _repository.answersTo([
         for (final card in answeredToday) card.id,
@@ -637,9 +698,12 @@ class StudySession extends ChangeNotifier {
             );
       _queue.addAll(ordered);
       if (progress.due > progress.reviews) {
+        final today = _count;
         _backlog.addAll([
           for (final card in ordered)
             if (states.containsKey(card.id)) card.id,
+          for (final card in answeredToday)
+            if (!today.finished.contains(card.id)) card.id,
         ]);
       }
       final queued = {for (final card in ordered) card.id};
@@ -681,7 +745,7 @@ class StudySession extends ChangeNotifier {
       now,
       _offsetAt,
     );
-    if (progress.finished == 0) return null;
+    if (progress.drawn == 0) return null;
     return DayGoal.counted(
       date: studyDateOf(studyDayStart(now, _offsetAt), _offsetAt),
       goal: progress.goal,
@@ -705,7 +769,7 @@ class StudySession extends ChangeNotifier {
     final opened = stillFinishes(_day.end, now)
         ? DayGoal.counted(
             date: studyDateOf(_day.start, _offsetAt),
-            finished: _finished,
+            finished: _count.finished.length,
             goal: _goal,
             met: _meets,
           )

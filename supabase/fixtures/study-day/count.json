@@ -1,0 +1,12 @@
+{
+  "cases": [
+    {"name": "no answer counts nothing", "answers": [], "goal": 3, "filled": false, "drawn": [], "finished": [], "holds": false},
+    {"name": "a card only missed is drawn and not finished", "answers": [["a", "dontKnow"], ["a", "dontKnow"], ["b", "know"]], "goal": 3, "filled": false, "drawn": ["a", "b"], "finished": ["b"], "holds": false},
+    {"name": "the goal's cards drawn with one missed hold the session to it", "answers": [["a", "know"], ["b", "dontKnow"], ["c", "know"]], "goal": 3, "filled": false, "drawn": ["a", "b", "c"], "finished": ["a", "c"], "holds": true},
+    {"name": "a missed card known later is finished", "answers": [["a", "know"], ["b", "dontKnow"], ["c", "know"], ["b", "know"]], "goal": 3, "filled": false, "drawn": ["a", "b", "c"], "finished": ["a", "b", "c"], "holds": false},
+    {"name": "a card known and missed after it stays finished", "answers": [["a", "know"], ["a", "dontKnow"]], "goal": 1, "filled": false, "drawn": ["a"], "finished": ["a"], "holds": false},
+    {"name": "cards drawn past the goal still hold it until it is finished", "answers": [["a", "dontKnow"], ["b", "dontKnow"], ["c", "know"], ["d", "know"]], "goal": 3, "filled": false, "drawn": ["a", "b", "c", "d"], "finished": ["c", "d"], "holds": true},
+    {"name": "a day filled before holds nothing", "answers": [["a", "dontKnow"], ["b", "dontKnow"]], "goal": 2, "filled": true, "drawn": ["a", "b"], "finished": [], "holds": false},
+    {"name": "a day with no goal holds nothing", "answers": [["a", "dontKnow"]], "goal": 0, "filled": false, "drawn": ["a"], "finished": [], "holds": false}
+  ]
+}

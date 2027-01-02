@@ -5,6 +5,7 @@ import '../../database/database.dart'
 import '../../deck/deck.dart'
     show CardId, DatedCard, DeckRepository, DeckSelection;
 import 'daily_goal.dart';
+import 'day_count.dart';
 import 'exam_today.dart';
 import 'failure.dart';
 import 'model.dart' show CardState;
@@ -17,8 +18,9 @@ import 'study_time_read.dart';
 import 'time_goal.dart';
 
 /// Today's goal over every deck (ADR 0366): how many cards it holds; how many
-/// distinct cards were answered today, past the goal too; how many reviews the
-/// day had due as it started, and those of them the goal holds; the reviews and
+/// distinct cards were answered today, and how many of them answered "Know",
+/// past the goal too (ADR 0389); how many cards are left on any deck; how many
+/// reviews the day had due as it started, and those of them the goal holds; the reviews and
 /// new cards the goal still holds, which a session takes first; whether the day
 /// is met; the whole minutes the goal takes, null where too few answers tell
 /// them; the picked study time, where today is counted from it (ADR 0381); and
@@ -26,6 +28,8 @@ import 'time_goal.dart';
 typedef DayProgress = ({
   int goal,
   int finished,
+  int drawn,
+  int cards,
   int due,
   int reviews,
   ({int reviews, int fresh}) head,
@@ -57,9 +61,11 @@ Future<DayProgress> readDayProgress(
   final (cards, states) = every == null
       ? (const <DatedCard>[], const <CardId, CardState>{})
       : await readDatedCards(every, decks, repository);
-  final answered = {
-    for (final answer in await repository.answersSince(start)) answer.card,
-  };
+  final count = dayCountOf([
+    for (final answer in await repository.answersSince(start))
+      (card: answer.card, answer: answer.answer),
+  ]);
+  final answered = count.drawn;
   final before = await statesBefore(
     scheduler,
     repository,
@@ -77,6 +83,12 @@ Future<DayProgress> readDayProgress(
     offsetAt: offsetAt,
   );
   final started = answered.length - before.length;
+  // A card missed and since deleted cannot be finished any more.
+  final live = {for (final card in cards) card.id};
+  final gone = answered
+      .difference(count.finished)
+      .where((card) => !live.contains(card))
+      .length;
   final days = await readStudyDays(repository, start, offsetAt);
   final unstarted = newCards(cards, states).length + started;
   final model = latestModel(await repository.scheduleModels());
@@ -87,9 +99,9 @@ Future<DayProgress> readDayProgress(
   final exam = await readExamToday(repository, now, offsetAt);
   final picked = await readStudyTime(repository, now, offsetAt);
   final timed = exam == null ? picked : null;
-  final DailyGoal goal;
+  DailyGoal goal;
   final int goalDue;
-  final ({int reviews, int fresh}) head;
+  ({int reviews, int fresh}) head;
   DayTime? time;
   if (timed != null) {
     // The picked time's day (ADR 0381). A goal is stored only with an answer, so
@@ -146,7 +158,12 @@ Future<DayProgress> readDayProgress(
       days,
       due: due,
       unstarted: unstarted,
-      reachedAll: _reachedAll(goals.values, before: day),
+      reachedAll: await _reachedAll(
+        repository,
+        goals.values,
+        before: day,
+        offsetAt: offsetAt,
+      ),
       model: model,
       kept: kept,
     );
@@ -176,10 +193,26 @@ Future<DayProgress> readDayProgress(
     goalDue = counted.due;
     head = counted.head;
   }
-  final finished = answered.length;
+  final finished = count.finished.length;
+  final most = due.today + unstarted - gone;
+  if (goal.cards > most) {
+    final reviews = min(goal.reviews, most);
+    head = (
+      reviews: max(0, reviews - before.length),
+      fresh: max(0, most - reviews - started),
+    );
+    goal = (
+      cards: most,
+      reviews: reviews,
+      minutes: goal.minutes,
+      reviewsDue: goal.reviewsDue,
+    );
+  }
   return (
     goal: goal.cards,
     finished: finished,
+    drawn: answered.length,
+    cards: cards.length,
     due: goalDue,
     reviews: goal.reviews,
     head: head,
@@ -225,11 +258,30 @@ Future<CardState?> _stateOf(
 }
 
 /// Whether each of the last [leastGoalDays] days [before] today with a stored
-/// goal reached it; a day answered with none stored is not among them.
-bool _reachedAll(Iterable<StudyGoalRow> goals, {required String before}) {
+/// goal drew as many cards as it held; a day answered with none stored is not
+/// among them. A day stored short of its goal is counted from its answers,
+/// since what it finished leaves out the cards it only missed (ADR 0389).
+Future<bool> _reachedAll(
+  StudyRepository repository,
+  Iterable<StudyGoalRow> goals, {
+  required String before,
+  required UtcOffsetAt offsetAt,
+}) async {
   final days = [
     for (final row in goals)
       if (row.goal > 0 && row.day.compareTo(before) < 0) row,
   ]..sort((a, b) => b.day.compareTo(a.day));
-  return days.take(leastGoalDays).every((row) => row.finished >= row.goal);
+  for (final row in days.take(leastGoalDays)) {
+    if (row.finished >= row.goal) continue;
+    final date = DateTime.parse('${row.day}T00:00:00Z');
+    final drawn = {
+      for (final answer in await repository.answersBetween(
+        studyDayOn(date, offsetAt),
+        studyDayOn(DateTime.utc(date.year, date.month, date.day + 1), offsetAt),
+      ))
+        answer.card,
+    };
+    if (drawn.length < row.goal) return false;
+  }
+  return true;
 }

@@ -165,7 +165,7 @@ export async function keepGoals(
 
 /**
  * Counts each of the [open] days, not met and before the one starting at [today], again from the
- * distinct cards answered in it, and keeps it where they come to more, met once they reach its
+ * distinct cards answered "안다" in it, and keeps it where they come to more, met once they reach its
  * goal: two devices studied it between them, or an older build that kept no goal. A failure is
  * logged, and the next page that reads the day tries again.
  */
@@ -182,7 +182,7 @@ async function countDaysAgain(
   const read = await selectAll((from, to, counted) =>
     supabase
       .from("reviews")
-      .select("card_id, reviewed_at", counted ? { count: "exact" } : {})
+      .select("card_id, rating, reviewed_at", counted ? { count: "exact" } : {})
       .eq("user_id", userId)
       .gte("reviewed_at", new Date(start).toISOString())
       .lt("reviewed_at", new Date(today).toISOString())
@@ -196,6 +196,8 @@ async function countDaysAgain(
   }
   const answered = new Map(open.map(({ day }) => [day, new Set<unknown>()]));
   for (const row of read.rows) {
+    // Only a card answered "안다" is finished (ADR 0389).
+    if (field(row, "rating") !== "good") continue;
     const at = parseTime(field(row, "reviewed_at"));
     if (at === null) continue;
     answered.get(studyDateOf(studyDayStart(at, timeZone), timeZone))?.add(field(row, "card_id"));
@@ -224,7 +226,7 @@ export function daysNow(
   { day, timeZone, week, studied, load }: Today,
   goals: ReadonlyMap<string, DayGoal>,
   streakBefore: number,
-  { goal, finished, met }: DayProgress,
+  { goal, finished, drawn, met }: DayProgress,
 ): CountedDays {
   const date = studyDateOf(day.start, timeZone);
   // A day whose goal is not kept shows no part of it, and one with no review due rests until answered.
@@ -233,7 +235,7 @@ export function daysNow(
       ? "met"
       : date >= firstGoalDay
         ? todayState(countedGoal(date, goal, finished, met), false)
-        : load.due === 0 && finished === 0
+        : load.due === 0 && drawn === 0
           ? "rest"
           : "missed";
   const before = grassBefore(goals, studied, date);

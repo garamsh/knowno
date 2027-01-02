@@ -36,6 +36,11 @@ final class WaitingCards {
     _waiting.insert(later == -1 ? _waiting.length : later, waiting);
   }
 
+  /// The cards whose last answer is "Don't know".
+  Iterable<Card> get missed => _waiting
+      .where((waiting) => waiting.missed)
+      .map((waiting) => waiting.card);
+
   bool contains(CardId card) =>
       _waiting.any((waiting) => waiting.card.id == card);
 
@@ -57,15 +62,24 @@ final class WaitingCards {
   ///   come, or comes within [earlyRepeatMax] and it was not shown early today.
   ///
   /// A clock set back before a card's answer would hold it for as long as the
-  /// clock moved, so its time counts as come.
-  Card? next(DateTime now, {required int answered, required bool nothingElse}) {
+  /// clock moved, so its time counts as come. With [missedOnly], no known card
+  /// is taken.
+  Card? next(
+    DateTime now, {
+    required int answered,
+    required bool nothingElse,
+    bool missedOnly = false,
+  }) {
     final missed = _waiting.where((waiting) => waiting.missed);
     // List.sort is not stable, so equal times keep the order answered in.
-    final known = _waiting.indexed.where((entry) => !entry.$2.missed).toList()
-      ..sort((a, b) {
-        final byTime = a.$2.repeat.at.compareTo(b.$2.repeat.at);
-        return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
-      });
+    final known =
+        _waiting.indexed
+            .where((entry) => !missedOnly && !entry.$2.missed)
+            .toList()
+          ..sort((a, b) {
+            final byTime = a.$2.repeat.at.compareTo(b.$2.repeat.at);
+            return byTime != 0 ? byTime : a.$1.compareTo(b.$1);
+          });
     final next =
         [...missed, for (final (_, waiting) in known) waiting].where((waiting) {
           return answered - waiting.answered >= reshowOthersMin &&
