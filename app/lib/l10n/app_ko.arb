@@ -1819,6 +1819,8 @@
   "@homeFinished": {"description": "Under 홈's goal once some of it is done.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "homeGoalWas": "목표 {count}장",
   "@homeGoalWas": {"description": "Under 홈's count of cards studied, once the goal is reached.", "placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
+  "homeDailyTime": "하루 {time}",
+  "@homeDailyTime": {"description": "홈's button to the study time on a day with no goal to name.", "placeholders": {"time": {"type": "String"}}},
   "homeNoReviews": "오늘은 복습할\n카드가 없어요",
   "@homeNoReviews": {"description": "홈 on a day with no card to study."},
   "homeRest": "쉬어도 연속은 이어져요",

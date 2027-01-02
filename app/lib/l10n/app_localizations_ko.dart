@@ -3204,6 +3204,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String homeDailyTime(String time) {
+    return '하루 $time';
+  }
+
+  @override
   String get homeNoReviews => '오늘은 복습할\n카드가 없어요';
 
   @override

@@ -125,6 +125,55 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     expect(screen.getByRole("heading", { name: "오늘의 목표 2장" })).toBeInTheDocument();
   });
 
+  const later = (id: string) =>
+    memoryRow(id, { stability: 30, difficulty: 5, lastReview: start - day, due: start + 9 * day });
+  const open = async (name: string) => {
+    await userEvent.setup().click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("dialog", { name: "하루 학습 시간" })).toBeInTheDocument();
+  };
+
+  it("keeps a button under the cards studied once the goal is reached", async () => {
+    counted.time = picked();
+    for (const id of ["a", "b"]) {
+      postgrest.seed("card_memories", later(id));
+      postgrest.seed("reviews", reviewRow(`r-${id}`, id, start - 3_600_000, 6_000));
+    }
+
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: "오늘 공부한 카드 2장" })).toBeInTheDocument();
+    await open("목표 2장");
+  });
+
+  it("offers the picked time on a day with no card to review", async () => {
+    counted.time = picked({ chosen: 90 });
+    postgrest.seed("card_memories", later("a"), later("b"));
+
+    await render(Today, {});
+    expect(screen.getByRole("heading", { name: /카드가 없어요/ })).toBeInTheDocument();
+    await open("하루 1시간 30분");
+  });
+
+  it("offers 시험 모드 on such a day while an exam is on, whose sheet shows no time", async () => {
+    counted.studyMinutes = 30;
+    counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };
+    postgrest.seed("card_memories", later("a"), later("b"));
+
+    await render(Today, {});
+    await open("시험 모드");
+  });
+
+  it("has no button on such a day where the time is not open, nor with no card", async () => {
+    postgrest.seed("card_memories", later("a"), later("b"));
+    await render(Today, {});
+    expect(screen.queryByRole("button", { name: /하루|목표|시험/ })).not.toBeInTheDocument();
+    cleanup();
+
+    counted.time = picked();
+    postgrest.rows.cards = [];
+    await render(Today, {});
+    expect(screen.queryByRole("button", { name: /하루|목표|시험/ })).not.toBeInTheDocument();
+  });
+
   it("keeps both ways into the sheet while an exam is on, with the days left", async () => {
     counted.studyMinutes = 30;
     counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };

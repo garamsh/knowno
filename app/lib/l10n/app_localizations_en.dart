@@ -3556,6 +3556,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String homeDailyTime(String time) {
+    return '$time a day';
+  }
+
+  @override
   String get homeNoReviews => 'No cards to\nreview today';
 
   @override

@@ -68,7 +68,7 @@ import { SkyThemeColor } from "@/design/sky-theme-color";
  * card, how to start, and no streak; with no note, how to start. A day that cannot be counted puts
  * why in the streak's place over "공부하기". With a failed read of the notes, why. From 1024 px the
  * side menu's lockup draws the app's name, so 홈's is read and not drawn. Where the day is counted
- * from a study time (ADR 0381), "오늘의 목표" opens it, and the question of another is asked here.
+ * from a study time (ADR 0381), a button opens it in every state of a day with a card, "오늘의 목표" before the goal is reached, and the question of another is asked here.
  */
 export async function Today() {
   const [read, today, initial, owner, exam] = await Promise.all([
@@ -160,6 +160,16 @@ export async function Today() {
   // The day's time, for an account it is counted for; another's 홈 is as it was.
   const time = progress.time;
   const studyTime = await studyTimeOf(progress, today.today);
+  // The button on a day with no goal to name: the time picked, or, while an exam sets the day and
+  // the sheet shows no time, exam mode.
+  const timeButton = studyTime && (
+    <StudyTimeGoal
+      time={studyTime}
+      label={time ? `하루 ${studyMinutesWords(studyTime.minutes)}` : "시험 모드"}
+    />
+  );
+  const resting = goal === 0 && finished === 0;
+  const studied = reached || (goal === 0 && finished > 0);
   const about = time
     ? minutes !== null && `약 ${studyMinutesWords(minutes)}`
     : minutes !== null && `약 ${String(minutes)}분`;
@@ -172,28 +182,37 @@ export async function Today() {
         mascot={goal === 0 && finished === 0 ? "sleepy" : reached ? "happy" : "thinking"}
         line={reached ? "done" : "cards"}
         words={
-          reached || (goal === 0 && finished > 0) ? (
-            <>
+          <>
+            {/* First in every state, so the sheet it opened stays as the day changes under it. */}
+            {!studied &&
+              (resting
+                ? timeButton
+                : studyTime && <StudyTimeGoal time={studyTime} label="오늘의 목표" />)}
+            {studied ? (
               <Figure label="오늘 공부한 카드">{finished}장</Figure>
-              <ExamLines days={examDays}>{reached && <Line>목표 {goal}장</Line>}</ExamLines>
-            </>
-          ) : goal === 0 ? (
-            <>
+            ) : resting ? (
               <Title>
                 오늘은 복습할 <br />
                 카드가 없어요
               </Title>
-              <ExamLines days={examDays}>
-                <Line>쉬어도 연속은 이어져요</Line>
-              </ExamLines>
-            </>
-          ) : (
-            <>
-              <Figure label="오늘의 목표" opener={studyTime && <StudyTimeGoal time={studyTime} />}>
+            ) : (
+              <Figure label="오늘의 목표" labelled={studyTime !== null}>
                 {goal}장
               </Figure>
-              {/* Its line's place is kept where the time cannot be told. */}
-              <ExamLines days={examDays}>
+            )}
+            <ExamLines days={examDays}>
+              {studied ? (
+                goal === 0 ? (
+                  timeButton
+                ) : studyTime ? (
+                  <StudyTimeGoal time={studyTime} label={`목표 ${String(goal)}장`} />
+                ) : (
+                  <Line>목표 {goal}장</Line>
+                )
+              ) : resting ? (
+                <Line>쉬어도 연속은 이어져요</Line>
+              ) : (
+                // Its line's place is kept where the time cannot be told.
                 <Line id="hero-time">
                   {finished > 0 ? (
                     `${String(finished)}장 공부했어요`
@@ -206,9 +225,9 @@ export async function Today() {
                     about
                   )}
                 </Line>
-              </ExamLines>
-            </>
-          )
+              )}
+            </ExamLines>
+          </>
         }
         ground={<GoalStreak streak={streak} week={week} />}
         grass={grass}
@@ -241,24 +260,21 @@ function Title({ children }: { children: ReactNode }) {
   );
 }
 
-/** The sky's heading: [label] over a count, a large figure, [opener] standing where it is drawn. */
+/** The sky's heading: [label] over a count, a large figure; [labelled] where the label is drawn apart. */
 function Figure({
   label,
-  opener,
+  labelled = false,
   children,
 }: {
   label: string;
-  opener?: ReactNode;
+  labelled?: boolean;
   children: ReactNode;
 }) {
   return (
-    <>
-      {opener}
-      <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
-        <span className={opener ? "sr-only" : "text-label"}>{label}</span>{" "}
-        <span className="font-display text-hero-figure break-keep tabular-nums">{children}</span>
-      </h2>
-    </>
+    <h2 id="hero-title" {...sceneClear} className="flex flex-col items-center">
+      <span className={labelled ? "sr-only" : "text-label"}>{label}</span>{" "}
+      <span className="font-display text-hero-figure break-keep tabular-nums">{children}</span>
+    </h2>
   );
 }
 

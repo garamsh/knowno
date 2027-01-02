@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -187,6 +188,7 @@ class HomeTab extends ConsumerWidget {
       String over,
       String line, {
       VoidCallback? onOver,
+      VoidCallback? onLine,
     }) => _Face(
       mascot: mascot,
       eyebrow: over,
@@ -195,31 +197,41 @@ class HomeTab extends ConsumerWidget {
       invite: l10n.assistantInviteCards,
       titleStyle: AppType.heroFigure,
       line: line,
+      onLine: onLine,
       exam: exam,
       actions: actions,
     );
-    // "오늘의 목표" opens the study time, where that is open.
+    // 홈's button opens the study time, where that is open.
     VoidCallback? opens(DayProgress progress) => progress.studyMinutes == null
         ? null
         : () => unawaited(openStudyTime(context, ref, progress));
-    return switch (overview) {
-      TodayOverview(
-        progress: (
-          goal: 0,
-          finished: 0,
-          drawn: _,
-          cards: _,
-          due: _,
-          reviews: _,
-          head: _,
-          met: _,
-          minutes: _,
-          time: _,
-          studyMinutes: _,
-        ),
+    // What the button says on a day with no goal to name: the time picked, or,
+    // while an exam sets the day and the sheet shows no time, exam mode.
+    String? timeLabel(DayProgress progress) => switch (progress) {
+      (
+        studyMinutes: null,
+        time: _,
+        goal: _,
+        finished: _,
+        drawn: _,
+        cards: _,
+        due: _,
+        reviews: _,
+        head: _,
+        met: _,
+        minutes: _,
       ) =>
+        null,
+      _ when progress.time == null => l10n.examMode,
+      _ => l10n.homeDailyTime(studyTimeWords(l10n, progress.studyMinutes!)),
+    };
+    return switch (overview) {
+      TodayOverview(:final progress)
+          when progress.goal == 0 && progress.finished == 0 =>
         _Face(
           mascot: MascotExpression.sleepy,
+          eyebrow: timeLabel(progress),
+          onEyebrow: opens(progress),
           title: l10n.homeNoReviews,
           invite: l10n.assistantInviteDone,
           line: l10n.homeRest,
@@ -246,7 +258,8 @@ class HomeTab extends ConsumerWidget {
             finished,
             MascotExpression.happy,
             l10n.homeStudied,
-            goal == 0 ? ' ' : l10n.homeGoalWas(goal),
+            goal == 0 ? timeLabel(progress) ?? ' ' : l10n.homeGoalWas(goal),
+            onLine: opens(progress),
           ),
         (
           :final goal,
@@ -342,6 +355,7 @@ final class _Face {
     this.invite,
     this.titleStyle = AppType.title,
     this.line,
+    this.onLine,
     this.exam,
     required this.actions,
   });
@@ -356,11 +370,21 @@ final class _Face {
   final TextStyle titleStyle;
   final String? line;
 
+  /// What [line] opens; null where it is words alone.
+  final VoidCallback? onLine;
+
   /// How far off the exam is, under [line], or on it on a short screen; null
   /// with no exam on.
   final String? exam;
   final List<Widget> actions;
 }
+
+/// Whether 홈 on a screen [height] high has to close its gaps to stay one
+/// screen: a button among [face]'s words is taller than the words it stands
+/// for.
+bool _tight(_Face? face, double height) =>
+    height < AppSize.shortScreen &&
+    (face?.onEyebrow != null || face?.onLine != null);
 
 /// The app's name, read as the screen's heading.
 class _AppName extends StatelessWidget {
@@ -420,10 +444,16 @@ class _Home extends StatelessWidget {
     );
     // The tab bar's height, which the ground goes on behind.
     final bar = MediaQuery.paddingOf(context).bottom;
-    // A small screen has no room for the wider gaps.
-    final gap = MediaQuery.sizeOf(context).height <= AppSize.smallScreen
-        ? AppSpace.s8
-        : AppSpace.s16;
+    // A small screen has no room for the wider gaps, and a short one with a
+    // button among the words none for what it would leave otherwise.
+    final height = MediaQuery.sizeOf(context).height;
+    final small = height <= AppSize.smallScreen;
+    final tight = _tight(face, height);
+    final gap = switch ((small, tight)) {
+      (true, true) => AppSpace.s4,
+      (true, false) || (false, true) => AppSpace.s8,
+      (false, false) => AppSpace.s16,
+    };
     final below = HomeGrass(
       days: grass,
       growing: growing,
@@ -431,9 +461,10 @@ class _Home extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           AppSpace.gutter,
-          AppSpace.s4,
+          tight ? 0 : AppSpace.s4,
           AppSpace.gutter,
-          gap,
+          // The action's raised edge keeps its room.
+          max(gap, AppSpace.s8),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -511,9 +542,12 @@ class _SkyState extends State<_Sky> {
     var exam = face?.exam;
     final height = MediaQuery.sizeOf(context).height;
     final small = height <= AppSize.smallScreen;
+    final tight = _tight(face, height);
     final mascotSize = small ? AppSize.mascotSmall : AppSize.mascotHero;
     // A short screen has no room for a line of its own over the button.
-    if (exam != null && height < AppSize.shortScreen) {
+    final short = height < AppSize.shortScreen;
+    final onLine = face?.onLine;
+    if (exam != null && short && onLine == null) {
       line = line == null || line.trim().isEmpty ? exam : '$line · $exam';
       exam = null;
     }
@@ -567,12 +601,16 @@ class _SkyState extends State<_Sky> {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(
-                      top: small ? AppSize.smallScreenWordsTop : AppSpace.s4,
-                      bottom: small ? 0 : AppSpace.s4,
+                      top: switch ((tight, small)) {
+                        (true, _) => 0,
+                        (false, true) => AppSize.smallScreenWordsTop,
+                        (false, false) => AppSpace.s4,
+                      },
+                      bottom: small || tight ? 0 : AppSpace.s4,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: small ? 0 : AppSpace.s4,
+                      spacing: small || tight ? 0 : AppSpace.s4,
                       children: [
                         if (eyebrow != null)
                           switch (face!.onEyebrow) {
@@ -583,8 +621,24 @@ class _SkyState extends State<_Sky> {
                           },
                         if (title != null)
                           words(title, face!.titleStyle, header: true),
-                        if (line != null) words(line, AppType.bodyStrong),
-                        if (exam != null) words(exam, AppType.body),
+                        if (onLine == null) ...[
+                          if (line != null) words(line, AppType.bodyStrong),
+                          if (exam != null) words(exam, AppType.body),
+                        ] else if (short && exam != null)
+                          // The button and the exam share the line.
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: AppSpace.s8,
+                            children: [
+                              _clear(GoalChip(label: line!, onPressed: onLine)),
+                              words(exam, AppType.body),
+                            ],
+                          )
+                        else ...[
+                          _clear(GoalChip(label: line!, onPressed: onLine)),
+                          if (exam != null) words(exam, AppType.body),
+                        ],
                       ],
                     ),
                   ),
