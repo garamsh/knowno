@@ -418,6 +418,46 @@ describe("the study page", () => {
       expect(progress).toHaveAttribute("aria-valuetext", "19장 중 2장");
       expect(await answerAll("{ArrowRight}", 3)).toEqual(["due", ...news.slice(2, 4)]);
     });
+
+    it("counts past the goal the cards known from days before and not due", async () => {
+      const fronts = past(21);
+      seedDeck(postgrest, "d1", fronts);
+      answeredThisMorning(postgrest, 18);
+      // Known and due after today, missed and due after today, and known but due today.
+      const held = [
+        ["kept", "good", 2],
+        ["lost", "again", 2],
+        ["again", "good", 0],
+      ] as const;
+      for (const [id, rating, days] of held) {
+        postgrest.seed("cards", cardRow(id, "d1", id));
+        // The answer before its state, which is then computed from it.
+        postgrest.seed("reviews", {
+          ...reviewRow(`r-${id}`, id, start - 3 * day, 1_000),
+          rating,
+        });
+        postgrest.seed(
+          "card_memories",
+          memoryRow(id, {
+            stability: 3,
+            difficulty: 5,
+            lastReview: start - 3 * day,
+            due: start + days * day,
+          }),
+        );
+      }
+      // The card due today comes first, then the new one that fills the goal of 20.
+      await open("d1");
+      expect(currentFront()).toBe("again");
+      await answerAll("{ArrowRight}", 2);
+
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "이어서 학습하기" }));
+      expect(screen.getByRole("progressbar", { name: "진행" })).toHaveAttribute(
+        "aria-valuetext",
+        "전체 24장 중 21장을 알고 있어요",
+      );
+    });
   });
 
   describe("writing", () => {
@@ -1017,7 +1057,7 @@ describe("the study page", () => {
       expect(currentFront()).toBe(fronts[19]);
       expect(dayCount()).toBe("19 / 21장");
       const progress = screen.getByRole("progressbar", { name: "진행" });
-      expect(progress).toHaveAttribute("aria-valuetext", "전체 21장 중 오늘 19장");
+      expect(progress).toHaveAttribute("aria-valuetext", "전체 21장 중 19장을 알고 있어요");
       expect(progress.firstElementChild).toHaveStyle({ width: `${String((100 * 19) / 21)}%` });
       await user.keyboard("{ArrowRight}");
       expect(currentFront()).toBe(fronts[20]);

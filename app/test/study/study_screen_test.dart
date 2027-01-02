@@ -108,8 +108,10 @@ class _StalledRepository implements StudyRepository {
       throw UnimplementedError();
 
   @override
-  Future<List<CardId>> liveCards(Set<DeckId> decks) =>
-      throw UnimplementedError();
+  Future<List<CardId>> liveCards(Set<DeckId> decks) async => [];
+
+  @override
+  Future<Map<CardId, GivenAnswer>> latestAnswers() async => {};
 
   @override
   Future<void> saveExam(

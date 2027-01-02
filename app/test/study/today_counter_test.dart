@@ -86,6 +86,10 @@ class _UnreadableStates implements StudyRepository {
       throw UnimplementedError();
 
   @override
+  Future<Map<CardId, GivenAnswer>> latestAnswers() =>
+      throw UnimplementedError();
+
+  @override
   Future<void> saveExam(
     String? date,
     Set<DeckId> decks, {

@@ -868,7 +868,7 @@
   "allSeenTomorrow": "Your next review is tomorrow",
   "allSeenLater": "Your next review is {day}",
   "studyOfGoal": "{finished} / {goal}",
-  "studyOfCardsSpoken": "{finished} today of {cards}",
+  "studyOfCardsSpoken": "You know {known} of {cards} cards",
   "homeGoal": "Today's goal",
   "homeStudied": "Studied today",
   "homeAbout": "About {minutes} min",

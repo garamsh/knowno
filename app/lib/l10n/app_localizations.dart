@@ -5217,8 +5217,8 @@ abstract class AppLocalizations {
   /// What a screen reader says for the study screen's count once the goal is reached.
   ///
   /// In ko, this message translates to:
-  /// **'전체 {cards}장 중 오늘 {finished}장'**
-  String studyOfCardsSpoken(int cards, int finished);
+  /// **'전체 {cards}장 중 {known}장을 알고 있어요'**
+  String studyOfCardsSpoken(int cards, int known);
 
   /// Over 홈's count before the goal is reached.
   ///

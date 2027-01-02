@@ -18,6 +18,23 @@ DayCount dayCountOf(Iterable<({CardId card, Answer answer})> answers) {
   return (drawn: drawn, finished: finished);
 }
 
+/// Those of [cards] the user knows in the study day from [start] to [end]
+/// (ADR 0392): the latest answer to each is "Know", given in the day or with
+/// the card [due] after it. A new card has no answer; a card due by [end] and
+/// not answered in the day is to be asked again.
+Set<CardId> knownCardsOf(
+  Iterable<CardId> cards, {
+  required Map<CardId, ({Answer answer, DateTime at})> latest,
+  required Map<CardId, DateTime> due,
+  required DateTime start,
+  required DateTime end,
+}) => {
+  for (final card in cards)
+    if (latest[card] case (answer: Answer.know, :final at)
+        when !at.isBefore(start) || !(due[card]?.isBefore(end) ?? true))
+      card,
+};
+
 /// Whether a session takes only the cards still missed: the day has [drawn] as
 /// many cards as its [goal] holds without finishing it, and was not [filled]
 /// before. A session with no missed card of its own takes its cards as ever.

@@ -136,6 +136,7 @@ function unknownColumn(table: Table, names: Iterable<string>): Response | null {
 function namedColumns(params: URLSearchParams): string[] {
   const selected = (params.get("select") ?? "*")
     .replace(embeddedCard, "*")
+    .replace(embeddedAnswers, "*")
     .split(",")
     .map((name) => name.trim())
     .filter((name) => name !== "*");
@@ -145,8 +146,11 @@ function namedColumns(params: URLSearchParams): string[] {
   return [...filtered, ...selected];
 }
 
-/** The one embedding the app selects: a state's card and deck, whose absence leaves the state out. */
+/** A state's card and deck, as the app embeds them, whose absence leaves the state out. */
 const embeddedCard = "cards!inner(deleted_at,decks!inner(deleted_at))";
+
+/** A state's card and its latest answer, as the app embeds them. */
+const embeddedAnswers = "cards!inner(reviews(rating,reviewed_at))";
 
 function isTable(name: string | readonly string[] | undefined): name is Table {
   return typeof name === "string" && (tables as readonly string[]).includes(name);
@@ -228,7 +232,10 @@ function malformedUuid(params: URLSearchParams): Response | null {
 
 function matching(rows: Row[], params: URLSearchParams): Row[] {
   return rows.filter((row) =>
-    [...params].every(([column, filter]) => reserved.has(column) || passes(row, column, filter)),
+    [...params].every(
+      ([column, filter]) =>
+        reserved.has(column) || column.startsWith("cards.reviews.") || passes(row, column, filter),
+    ),
   );
 }
 
@@ -404,6 +411,17 @@ export class FakePostgrest {
 
   /** The rows of [table], each with its card and deck where [params] selects [embeddedCard]. */
   private embedded(table: Table, params: URLSearchParams): Row[] {
+    if (params.get("select")?.includes(embeddedAnswers)) {
+      // The one order the app asks for: the latest answer first, a tie to the higher id.
+      const time = (row: Row) => Date.parse(String(row.reviewed_at));
+      return this.rows[table].map((row) => {
+        const [latest] = this.rows.reviews
+          .filter((review) => review.card_id === row.card_id && review.user_id === row.user_id)
+          .toSorted((a, b) => time(b) - time(a) || (String(a.id) < String(b.id) ? 1 : -1));
+        const reviews = latest ? [{ rating: latest.rating, reviewed_at: latest.reviewed_at }] : [];
+        return { ...row, cards: { reviews } };
+      });
+    }
     if (!params.get("select")?.includes(embeddedCard)) return this.rows[table];
     return this.rows[table].flatMap((row) => {
       const card = this.rows.cards.find(({ id }) => id === row.card_id);

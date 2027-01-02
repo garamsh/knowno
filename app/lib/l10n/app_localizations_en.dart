@@ -3515,15 +3515,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String studyOfCardsSpoken(int cards, int finished) {
+  String studyOfCardsSpoken(int cards, int known) {
     final intl.NumberFormat cardsNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
     final String cardsString = cardsNumberFormat.format(cards);
-    final intl.NumberFormat finishedNumberFormat =
+    final intl.NumberFormat knownNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
-    final String finishedString = finishedNumberFormat.format(finished);
+    final String knownString = knownNumberFormat.format(known);
 
-    return '$finishedString today of $cardsString';
+    return 'You know $knownString of $cardsString cards';
   }
 
   @override

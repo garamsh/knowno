@@ -9,6 +9,7 @@ import { type LibraryFailure, readDeckList, ReadFailure, readLibrary } from "@/f
 import {
   dayCountOf,
   examOrderOf,
+  knownCardsOf,
   firstGoalDay,
   keepGoals,
   readToday,
@@ -21,6 +22,7 @@ import {
   studyReturn,
   readDayProgress,
   readExamToday,
+  readLatestAnswers,
   upcomingPage,
 } from "@/features/study";
 
@@ -43,14 +45,16 @@ export async function Study({
   const named = studyDecks(decks);
   if (named.length === 0) notFound();
   const back = studyReturn(from, named);
-  const [read, whole, today] = await Promise.all([
+  const [read, whole, today, stored] = await Promise.all([
     readLibrary(named),
     readDeckList(),
     readToday({ streak: true, week: true }),
+    readLatestAnswers(),
   ]);
   if ("failure" in read) return <Failure failure={read.failure} back={back} />;
   if ("failure" in whole) return <Failure failure={whole.failure} back={back} />;
   if ("failure" in today) return <Failure failure={today.failure} back={back} />;
+  if ("failure" in stored) return <Failure failure={stored.failure} back={back} />;
   if (!read.library.decks.some((deck) => named.includes(deck.id))) notFound();
 
   const cards = studyCards(read.library.cards);
@@ -73,6 +77,14 @@ export async function Study({
   const date = studyDateOf(day.start, timeZone);
   const exam = await readExamToday(today.today);
   const progress = readDayProgress(today.today, whole.library.cards, exam);
+  // The day's own answers are read with its states, so they stand over those read beside them.
+  const latest = new Map(stored.latest);
+  for (const { cardId, answer, reviewedAt } of answers) {
+    latest.set(cardId, { answer, at: reviewedAt });
+  }
+  const every = whole.library.cards.map(({ id }) => id);
+  const knowing = knownCardsOf(every, { latest, due: states, start: day.start, end: day.end });
+  const unknownAhead = every.filter((id) => (states[id]?.due ?? 0) >= day.end && !knowing.has(id));
   // A session over notes of the user's choosing keeps its own order, an exam or none.
   const ordering =
     exam && whole.library.decks.every(({ id }) => named.includes(id))
@@ -151,6 +163,7 @@ export async function Study({
         },
         elsewhere: { drawn: elsewhere.drawn.size, finished: elsewhere.finished.size },
         cards: whole.library.cards.length,
+        knowing: { count: knowing.size, unknownAhead },
         ...(noteOnly && { note: named[0] }),
       }}
     />
