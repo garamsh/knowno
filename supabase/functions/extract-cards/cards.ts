@@ -1,6 +1,7 @@
 /** The candidate cards a model returns, their JSON schema, and the parser that proves them. */
 
 import {
+  breakTags,
   clozeNumbers,
   parseMarkup,
   unfinishedClozes,
@@ -542,7 +543,8 @@ export function parseCards(reply: string): Card[] | null {
 }
 
 /** One card of a reply, each text field trimmed, or the rule it breaks. */
-export function parseCard(item: unknown): Card | Refusal {
+export function parseCard(written: unknown): Card | Refusal {
+  const item = breakTags(written);
   if (!isRecord(item) || !hasOnlyKeys(item, MODEL_KEYS)) {
     return new Refusal("fields");
   }

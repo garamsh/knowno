@@ -12,11 +12,14 @@ import {
   shownFirst,
 } from "../_shared/frame.ts";
 import { keptOf, MAX_BLOCKS, readCard } from "../_shared/input.ts";
+import { hasBreakTag } from "../_shared/markup.ts";
 import { isRecord, UUID } from "./answer.ts";
 import { losesLimit, saysMore, tellsAnswer } from "./refine_checks.ts";
+import { explain, type Term } from "./refine_terms.ts";
 import {
   type Ask,
   type CardView,
+  EVERYDAY,
   LEFT,
   type Left,
   MAX_ADDED,
@@ -180,11 +183,15 @@ function around(source: Source, words: readonly unknown[]): {
   return { blocks: [...blocks, ...words.slice(used)], held };
 }
 
-/** A card of words the model wrote, over [source] when it takes its place, or why it is refused. */
+/**
+ * A card of words the model wrote, over [source] when it takes its place, or why it is refused.
+ * [tagged] says that the card it is made from holds a `<br>` of its own.
+ */
 function madeOf(
   value: unknown,
   source: Source | null,
   ids: IdSource,
+  tagged = false,
 ): Made | string {
   // A model often writes a card of one block as the block alone, which says the same.
   const blocks = isRecord(value) && typeof value.type === "string"
@@ -204,7 +211,7 @@ function madeOf(
   const read = readCard(
     { blocks: placed.blocks },
     ids,
-    source === null ? null : keptOf({
+    source === null ? { ids: new Map(), media: new Map(), tagged } : keptOf({
       front: source.blocks,
       back: [],
       template: "free",
@@ -275,8 +282,6 @@ export class Revision {
   readonly #failed = new Set<number>();
   /** The cards a line asks to have in plainer words: a second answer does not take it back. */
   readonly #plainer = new Set<number>();
-  /** The cards with a term the model was not sure of: a second answer does not take it back. */
-  readonly #unsure = new Set<number>();
   /** The cards an answer spoke of, right or wrong. */
   readonly #said = new Set<number>();
   /** Why each card the model left stays as it is, as it last said. */
@@ -301,9 +306,7 @@ export class Revision {
   unsaid(batch: readonly Source[]): number[] {
     return this.kind === "more"
       ? []
-      : batch.flatMap(({ number }) =>
-        this.#said.has(number) || this.#unsure.has(number) ? [] : [number]
-      );
+      : batch.flatMap(({ number }) => this.#said.has(number) ? [] : [number]);
   }
 
   /** How many cards stay as they are, by the reason the model gave. */
@@ -317,15 +320,15 @@ export class Revision {
   }
 
   /**
-   * Whether the user's own line changed or took out no card of [batch], though one of them could
-   * have been. A button may well find every card as it should be.
+   * Whether the answer is no answer about [batch]: the user's own line changed and took out none of
+   * its cards, or a button said nothing of any. A button may well find every card as it should be.
    */
   untouched(batch: readonly Source[]): boolean {
-    return this.kind === "text" &&
-      !batch.some(({ number }) =>
+    return this.kind === "text"
+      ? !batch.some(({ number }) =>
         this.#changed.has(number) || this.#removed.has(number)
-      ) &&
-      batch.some(({ number }) => !this.#unsure.has(number));
+      )
+      : this.kind !== "more" && this.unsaid(batch).length === batch.length;
   }
 
   /** Marks the cards of [numbers] as ones that could not be done, but those that were. */
@@ -354,6 +357,7 @@ export class Revision {
         numbers: everything,
       };
     }
+    if (this.kind === "easier") return this.#takeTerms(cards, batch);
     const reasons: string[] = [];
     const numbers: number[] = [];
     const wrong = (number: number, reason: string) => {
@@ -370,12 +374,6 @@ export class Revision {
     if (this.kind === "text" && args.asks === PLAINER) {
       for (const number of everything) this.#plainer.add(number);
     }
-    for (const term of Array.isArray(args.terms) ? args.terms : []) {
-      if (
-        isRecord(term) && term.known === UNSURE &&
-        typeof term.number === "number"
-      ) this.#unsure.add(term.number);
-    }
     for (const entry of cards) {
       const source = find(isRecord(entry) ? entry.number : null);
       if (source === undefined) continue;
@@ -385,11 +383,9 @@ export class Revision {
         : undefined;
       if (reason !== undefined) {
         this.#left.set(source.number, reason);
-        if (reason === UNSURE) this.#unsure.add(source.number);
         continue;
       }
       if (
-        this.#unsure.has(source.number) ||
         this.#changed.has(source.number) || this.#removed.has(source.number)
       ) continue;
       const refused = this.#change(
@@ -411,6 +407,37 @@ export class Revision {
     return { reasons, numbers };
   }
 
+  /**
+   * Explains the terms of each of [entries] on its card. One of everyday words is left, as is one
+   * with a term the model is unsure of, and a meaning that would show an answer is left out.
+   */
+  #takeTerms(entries: readonly unknown[], batch: readonly Source[]): Faults {
+    for (const entry of entries.filter(isRecord)) {
+      const source = batch.find(({ number }) => number === entry.number);
+      if (source === undefined || this.#said.has(source.number)) continue;
+      this.#said.add(source.number);
+      this.#left.set(source.number, "as_asked");
+      const terms = (Array.isArray(entry.terms) ? entry.terms : [])
+        .filter(isRecord);
+      if (entry.words === EVERYDAY) continue;
+      if (terms.some(({ known }) => known === UNSURE)) {
+        this.#left.set(source.number, UNSURE);
+        continue;
+      }
+      const shown = words(source);
+      const blocks = explain(
+        shown,
+        terms.filter((one): one is Block & Term =>
+          typeof one.term === "string" && typeof one.meaning === "string"
+        ),
+        (after) => tellsAnswer(shown, after) === null && !strays(source, after),
+      );
+      // What the card cannot take, as a text grown too long, leaves it as it was.
+      if (blocks !== shown) this.#change(source, [{ blocks }]);
+    }
+    return { reasons: [], numbers: [] };
+  }
+
   #change(source: Source, becomes: unknown): string | null {
     const plainer = this.#plainer.has(source.number);
     const most = plainer ? 1 : piecesOf(this.kind);
@@ -424,7 +451,12 @@ export class Revision {
     if (this.kind === "split" && becomes.length === 1) return null;
     const made: Made[] = [];
     for (const [index, value] of becomes.entries()) {
-      const read = madeOf(value, index === 0 ? source : null, this.ids);
+      const read = madeOf(
+        value,
+        index === 0 ? source : null,
+        this.ids,
+        hasBreakTag(source.blocks),
+      );
       if (typeof read === "string") return read;
       const owner = this.#fronts.get(read.key);
       if (

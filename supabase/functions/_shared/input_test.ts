@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { blocksOut, cellsOf } from "./frame.ts";
 import { type IdSource } from "./cards.ts";
-import { type ReadCard, readCard } from "./input.ts";
+import { keptOf, type ReadCard, readCard } from "./input.ts";
 
 const ids: IdSource = {
   now: () => 1_700_000_000_000,
@@ -177,4 +177,23 @@ Deno.test("a stored cloze of version 2 is read as the cloze it is, its key the f
     template_version: 2,
   })!;
   assert.equal(none[0]!.kind, "unknown");
+});
+
+Deno.test("a line break written as a tag is one on the card, against a card that already had the tag", () => {
+  const back = (kept: Parameters<typeof readCard>[2]) =>
+    (readCard(
+      { blocks: [{ type: "text", front: "닻", back: "배<br>쇠" }] },
+      ids,
+      kept,
+    ) as ReadCard).blocks[0]!.payload.back;
+  const kept = (text: string) =>
+    keptOf({
+      front: [{ type: "text", v: 3, id: "a", payload: { front: text } }],
+      back: [],
+      template: "free",
+      template_version: 2,
+    });
+  assert.equal(back(null), "배\n쇠");
+  assert.equal(back(kept("닻")), "배\n쇠");
+  assert.equal(back(kept("닻<br>배")), "배<br>쇠");
 });

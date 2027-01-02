@@ -17,7 +17,13 @@ import {
   type StoredSides,
   tableReason,
 } from "./frame.ts";
-import { clozeNumbers, parseMarkup, unfinishedClozes } from "./markup.ts";
+import {
+  breakTags,
+  clozeNumbers,
+  hasBreakTag,
+  parseMarkup,
+  unfinishedClozes,
+} from "./markup.ts";
 
 /** The longest a card's text may be. */
 export const MAX_TEXT = 2000;
@@ -383,10 +389,11 @@ function readPlain(
  * what the card being updated holds: the block ids a block may keep, and its photos and sounds.
  */
 export function readCard(
-  value: unknown,
+  given: unknown,
   ids: IdSource,
   kept: Kept | null = null,
 ): ReadCard | string {
+  const value = kept?.tagged ? given : breakTags(given);
   if (!isRecord(value)) {
     return "the card must be an object with blocks, or with front and back.";
   }
@@ -410,6 +417,8 @@ export type Kept = {
     string,
     { readonly type: string; readonly payload: Args }
   >;
+  /** Whether its texts already hold a `<br>`, which is then the card's own and stays. */
+  readonly tagged: boolean;
 };
 
 /** The ids of a `free` v2 card's 칸, in order; none for a card of two sides, whose 칸 are converted. */
@@ -442,5 +451,5 @@ export function keptOf(stored: StoredSides): Kept {
       media.set(name, { type, payload: { media: name, duration_ms } });
     }
   }
-  return { ids, media };
+  return { ids, media, tagged: hasBreakTag(blocks) };
 }

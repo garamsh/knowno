@@ -4,6 +4,7 @@
  */
 
 import { SupabaseError } from "../_shared/auth.ts";
+import type { Provider } from "../_shared/keys.ts";
 import { type Image, readImage } from "../_shared/pixels.ts";
 import {
   type Answer,
@@ -39,7 +40,6 @@ import {
 } from "./refine_cards.ts";
 import {
   type Ask,
-  ASK_AGAIN,
   askUnsaid,
   REFINE_PROMPT,
   REFINE_TOOL,
@@ -48,6 +48,8 @@ import {
 } from "./refine_prompt.ts";
 import {
   beginRefinement,
+  type Effort,
+  EFFORTS,
   finishRefinement,
   type Outcome,
   type RefinementStart,
@@ -199,6 +201,21 @@ type Failure = {
   readonly provider?: ProviderFailure;
 };
 
+/**
+ * The effort a step above [model]'s. Anthropic's own API refuses an effort by a per-model table the
+ * configuration was saved against, so a model there keeps the one it was saved with.
+ */
+function deeper(
+  { provider, effort }: {
+    readonly provider: Provider;
+    readonly effort: Effort;
+  },
+): Effort {
+  return provider === "anthropic"
+    ? effort
+    : EFFORTS[EFFORTS.indexOf(effort) + 1] ?? effort;
+}
+
 /** Waits for every one of [tasks], then throws the first error among them. */
 async function allDone(tasks: readonly Promise<void>[]): Promise<void> {
   const failed = (await Promise.allSettled(tasks)).find((task) =>
@@ -229,6 +246,7 @@ async function refine(
   /** One model call over [messages], its usage counted however it ends. */
   const call = async (
     messages: readonly unknown[],
+    effort: Effort,
   ): Promise<CallResult | Failure> => {
     const left = REFINE_LIMIT_MS - (deps.now() - started);
     if (left < MIN_CALL_MS) return { outcome: "time_limit" };
@@ -241,7 +259,7 @@ async function refine(
         prompt: REFINE_PROMPT,
         webSearch: false,
         maxSearches: 0,
-        effort: model.effort,
+        effort,
       },
       system: REFINE_PROMPT,
       messages,
@@ -297,15 +315,16 @@ async function refine(
   };
 
   /**
-   * Refines [batch], asking once more for what came back wrong or was not spoken of, or for all of
-   * it when the user's line changed nothing; a cut answer halves it once.
+   * Refines [batch], asking once more for what came back wrong or was not spoken of; a cut answer
+   * halves it once. An answer that is none is not shown to the second call, which would repeat it:
+   * the turn is asked afresh, a step deeper.
    */
   const work = async (
     batch: readonly Source[],
     halves: boolean,
   ): Promise<void> => {
     const inBatch = new Set(batch.map(({ number }) => number));
-    const messages = adapter.history([{
+    const turn = adapter.history([{
       role: "user",
       text: refineTurn(
         ask,
@@ -324,9 +343,12 @@ async function refine(
       ),
       ...(photo === null ? {} : { photo }),
     }]);
+    let messages: readonly unknown[] = turn;
+    // What a student would not know is a judgement, which is steadier when it is thought over.
+    let effort = ask.kind === "easier" ? deeper(model) : model.effort;
     let pending: readonly number[] = [...inBatch];
     for (let round = 0; round < 2; round++) {
-      const result = await call(messages);
+      const result = await call(messages, effort);
       if ("outcome" in result) {
         if (result.outcome === "cut" && halves && batch.length > 1) {
           const middle = Math.ceil(batch.length / 2);
@@ -349,7 +371,15 @@ async function refine(
       const faults = answers.map(({ input }) => revision.take(input, batch));
       const reasons = faults.flatMap((fault) => fault.reasons);
       const wrong = reasons.length > 0;
+      if (round === 0 && !wrong && revision.untouched(batch)) {
+        messages = turn;
+        effort = deeper({ ...model, effort });
+        continue;
+      }
       const unsaid = round === 0 ? revision.unsaid(batch) : [];
+      if (!wrong && unsaid.length === 0) return;
+      pending = [...faults.flatMap((fault) => fault.numbers), ...unsaid];
+      if (round === 1) failures.push({ outcome: "model_error" });
       const again = [
         ...(wrong
           ? [
@@ -360,20 +390,15 @@ async function refine(
           : []),
         ...(unsaid.length > 0 ? [askUnsaid(unsaid)] : []),
       ];
-      if (again.length > 0) {
-        pending = [...faults.flatMap((fault) => fault.numbers), ...unsaid];
-      } else if (round === 0 && revision.untouched(batch)) {
-        again.push(ASK_AGAIN);
-      } else return;
-      if (round === 1) failures.push({ outcome: "model_error" });
-      messages.push(
+      messages = [
+        ...messages,
         ...result.messages,
         ...adapter.toolResults(result.toolCalls.map((toolCall) => ({
           call: toolCall,
           content: again.join("\n"),
           isError: wrong,
         }))),
-      );
+      ];
     }
     revision.fail(pending);
   };
