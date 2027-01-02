@@ -3195,15 +3195,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String homeGoalWas(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '목표 $countString장';
-  }
-
-  @override
   String homeDailyTime(String time) {
     return '하루 $time';
   }

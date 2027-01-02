@@ -146,7 +146,7 @@ describe("홈 and the 노트 page", () => {
     expect(todayLine()).toBe("오늘의 목표 2장 · 1장 공부했어요");
   });
 
-  it("at the goal states the cards studied over it, under the happy mascot", async () => {
+  it("at the goal states it over the cards studied, under the happy mascot", async () => {
     postgrest.seed("decks", deckRow("d-fr", "French"));
     postgrest.seed("cards", cardRow("a", "d-fr", "a"));
     postgrest.seed("card_memories", memoryRow("a", notDue));
@@ -154,8 +154,8 @@ describe("홈 and the 노트 page", () => {
 
     await render(Today, {});
 
-    const hero = screen.getByRole("region", { name: "오늘 공부한 카드 1장" });
-    expect(within(hero).getByText("목표 1장")).toBeInTheDocument();
+    const hero = screen.getByRole("region", { name: "오늘의 목표 1장" });
+    expect(within(hero).getByText("1장 공부했어요")).toBeInTheDocument();
     expect(hero.querySelector('img[src*="knowno-happy"]')).not.toBeNull();
     expect(screen.getByRole("link", { name: "공부하기" })).toHaveClass("bg-primary");
   });

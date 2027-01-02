@@ -188,7 +188,6 @@ class HomeTab extends ConsumerWidget {
       String over,
       String line, {
       VoidCallback? onOver,
-      VoidCallback? onLine,
     }) => _Face(
       mascot: mascot,
       eyebrow: over,
@@ -197,7 +196,6 @@ class HomeTab extends ConsumerWidget {
       invite: l10n.assistantInviteCards,
       titleStyle: AppType.heroFigure,
       line: line,
-      onLine: onLine,
       exam: exam,
       actions: actions,
     );
@@ -254,13 +252,23 @@ class HomeTab extends ConsumerWidget {
           studyMinutes: _,
         )
             when finished >= goal =>
-          count(
-            finished,
-            MascotExpression.happy,
-            l10n.homeStudied,
-            goal == 0 ? timeLabel(progress) ?? ' ' : l10n.homeGoalWas(goal),
-            onLine: opens(progress),
-          ),
+          // With no goal the cards studied are the count, and the line under
+          // it names them unless the words over it have to.
+          goal == 0
+              ? count(
+                  finished,
+                  MascotExpression.happy,
+                  timeLabel(progress) ?? l10n.homeStudied,
+                  progress.studyMinutes == null ? ' ' : l10n.homeStudied,
+                  onOver: opens(progress),
+                )
+              : count(
+                  goal,
+                  MascotExpression.happy,
+                  l10n.homeGoal,
+                  l10n.homeFinished(finished),
+                  onOver: opens(progress),
+                ),
         (
           :final goal,
           finished: 0,
@@ -355,7 +363,6 @@ final class _Face {
     this.invite,
     this.titleStyle = AppType.title,
     this.line,
-    this.onLine,
     this.exam,
     required this.actions,
   });
@@ -370,9 +377,6 @@ final class _Face {
   final TextStyle titleStyle;
   final String? line;
 
-  /// What [line] opens; null where it is words alone.
-  final VoidCallback? onLine;
-
   /// How far off the exam is, under [line], or on it on a short screen; null
   /// with no exam on.
   final String? exam;
@@ -383,8 +387,7 @@ final class _Face {
 /// screen: a button among [face]'s words is taller than the words it stands
 /// for.
 bool _tight(_Face? face, double height) =>
-    height < AppSize.shortScreen &&
-    (face?.onEyebrow != null || face?.onLine != null);
+    height < AppSize.shortScreen && face?.onEyebrow != null;
 
 /// The app's name, read as the screen's heading.
 class _AppName extends StatelessWidget {
@@ -545,9 +548,7 @@ class _SkyState extends State<_Sky> {
     final tight = _tight(face, height);
     final mascotSize = small ? AppSize.mascotSmall : AppSize.mascotHero;
     // A short screen has no room for a line of its own over the button.
-    final short = height < AppSize.shortScreen;
-    final onLine = face?.onLine;
-    if (exam != null && short && onLine == null) {
+    if (exam != null && height < AppSize.shortScreen) {
       line = line == null || line.trim().isEmpty ? exam : '$line · $exam';
       exam = null;
     }
@@ -615,30 +616,40 @@ class _SkyState extends State<_Sky> {
                         if (eyebrow != null)
                           switch (face!.onEyebrow) {
                             null => words(eyebrow, AppType.label),
+                            // Raised where less would be seen between the
+                            // button and the words under it: over a sentence,
+                            // whose line box holds less of that gap than a
+                            // figure's, and on a short screen.
                             final open => _clear(
-                              GoalChip(label: eyebrow, onPressed: open),
+                              GoalChip(
+                                label: eyebrow,
+                                onPressed: open,
+                                raised:
+                                    tight || face.titleStyle == AppType.title,
+                              ),
                             ),
                           },
                         if (title != null)
-                          words(title, face!.titleStyle, header: true),
-                        if (onLine == null) ...[
-                          if (line != null) words(line, AppType.bodyStrong),
-                          if (exam != null) words(exam, AppType.body),
-                        ] else if (short && exam != null)
-                          // The button and the exam share the line.
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: AppSpace.s8,
-                            children: [
-                              _clear(GoalChip(label: line!, onPressed: onLine)),
-                              words(exam, AppType.body),
-                            ],
-                          )
-                        else ...[
-                          _clear(GoalChip(label: line!, onPressed: onLine)),
-                          if (exam != null) words(exam, AppType.body),
-                        ],
+                          // A count and its unit are one line at every text
+                          // size, drawn smaller where the sky is narrower.
+                          face!.titleStyle == AppType.heroFigure
+                              ? _clear(
+                                  Semantics(
+                                    header: true,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        title,
+                                        style: face.titleStyle.copyWith(
+                                          color: colors.onHero,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : words(title, face.titleStyle, header: true),
+                        if (line != null) words(line, AppType.bodyStrong),
+                        if (exam != null) words(exam, AppType.body),
                       ],
                     ),
                   ),

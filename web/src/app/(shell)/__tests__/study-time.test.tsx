@@ -26,6 +26,7 @@ const counted = vi.hoisted(() => ({
   // The day an exam counts: no time, the picked minutes kept, and the exam to draw.
   exam: null as null | { date: string; deckIds: string[] },
   studyMinutes: null as number | null,
+  goal: null as number | null,
 }));
 vi.mock("@/features/study/day-progress", async (importActual) => {
   const actual = await importActual<{ readDayProgress: (...args: unknown[]) => DayProgress }>();
@@ -37,6 +38,7 @@ vi.mock("@/features/study/day-progress", async (importActual) => {
         time: counted.time,
         studyMinutes: counted.time?.chosen ?? counted.studyMinutes,
         minutes: counted.minutes ?? progress.minutes,
+        goal: counted.goal ?? progress.goal,
       };
     },
   };
@@ -80,6 +82,7 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     counted.minutes = null;
     counted.exam = null;
     counted.studyMinutes = null;
+    counted.goal = null;
     window.localStorage.clear();
     vi.useRealTimers();
   });
@@ -132,7 +135,7 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     expect(screen.getByRole("dialog", { name: "하루 학습 시간" })).toBeInTheDocument();
   };
 
-  it("keeps a button under the cards studied once the goal is reached", async () => {
+  it("keeps the button over the goal once it is reached", async () => {
     counted.time = picked();
     for (const id of ["a", "b"]) {
       postgrest.seed("card_memories", later(id));
@@ -140,8 +143,9 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     }
 
     await render(Today, {});
-    expect(screen.getByRole("heading", { name: "오늘 공부한 카드 2장" })).toBeInTheDocument();
-    await open("목표 2장");
+    expect(screen.getByRole("heading", { name: "오늘의 목표 2장" })).toBeInTheDocument();
+    expect(screen.getByText("2장 공부했어요")).toBeInTheDocument();
+    await open("오늘의 목표");
   });
 
   it("offers the picked time on a day with no card to review", async () => {
@@ -159,6 +163,22 @@ describe("하루 학습 시간 on 홈 and in 설정", () => {
     postgrest.seed("card_memories", later("a"), later("b"));
 
     await render(Today, {});
+    await open("시험 모드");
+  });
+
+  it("names the count in the line under it on a day studied with no goal", async () => {
+    counted.studyMinutes = 30;
+    counted.exam = { date: "2026-02-14", deckIds: ["d-a"] };
+    counted.goal = 0;
+    answerOne();
+
+    await render(Today, {});
+    // The heading says it to a screen reader, and the line under the count shows it once.
+    expect(screen.getByRole("heading", { name: "오늘 공부한 카드 1장" })).toBeInTheDocument();
+    expect(screen.getByText("오늘 공부한 카드", { selector: "p" })).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     await open("시험 모드");
   });
 

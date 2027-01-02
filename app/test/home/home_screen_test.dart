@@ -595,8 +595,9 @@ void main() {
       (tester) async {
         final list = await _open(tester, answeredToday: {'Alpha': 2});
         final colors = AppColors.of(tester.element(find.byType(HomeTab)));
-        expect(shownText('Studied today'), findsOneWidget);
+        expect(shownText("Today's goal"), findsOneWidget);
         expect(shownText('2 cards'), findsOneWidget);
+        expect(shownText('2 studied'), findsOneWidget);
         expect(find.textContaining('Next review'), findsNothing);
         expect(
           tester.widget<Mascot>(find.byType(Mascot).first).expression,

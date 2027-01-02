@@ -1360,8 +1360,8 @@ void main() {
         'the day on 홈',
         () => shownText(ko.homeStudy).evaluate().isNotEmpty,
       );
-      expect(shownText(ko.homeStudied), findsOneWidget);
-      expect(shownText(ko.homeCards(35)), findsOneWidget);
+      expect(shownText(ko.homeGoal), findsOneWidget);
+      expect(shownText(ko.homeFinished(35)), findsOneWidget);
       expect(shownText(ko.homeStudy), findsOneWidget);
       await shot(tester, '16i-today-done-extra');
       await tester.scrollUntilVisible(
