@@ -15,7 +15,12 @@ import {
   REFINE_LIMIT_MS,
 } from "./refine.ts";
 import { readCard } from "../_shared/input.ts";
-import { ASK_AGAIN, MAX_ADDED, REFINE_PROMPT } from "./refine_prompt.ts";
+import {
+  ASK_AGAIN,
+  askUnsaid,
+  MAX_ADDED,
+  REFINE_PROMPT,
+} from "./refine_prompt.ts";
 
 type Row = Record<string, unknown>;
 
@@ -276,15 +281,23 @@ const more = (material: unknown, ...cards: unknown[]) => ({
 });
 const answer = (call: unknown): Fake["reply"] => () => ({ call });
 const change = (number: number, ...becomes: unknown[]) => ({ number, becomes });
+const leave = (number: number, reason = "as_asked") => ({
+  number,
+  leave: reason,
+});
 
 /** The payloads of [blocks], whose ids a change makes anew. */
 const payloads = (blocks: Row[]) => blocks.map((block) => block.payload);
 
 const EASY = "틸라코이드 막 (엽록체 속 납작한 주머니의 막)";
 
-Deno.test("a changed card keeps its id, and the cards the model leaves out are in no list", async () => {
+Deno.test("a changed card keeps its id, and the cards the model leaves are in no list", async () => {
   const fake = fakeOf(answer({
-    cards: [change(2, made("명반응이 일어나는 곳", EASY))],
+    cards: [
+      leave(1),
+      change(2, made("명반응이 일어나는 곳", EASY)),
+      leave(3, "unsure"),
+    ],
   }));
   const { status, json, logs } = await refine(
     fake,
@@ -321,6 +334,7 @@ Deno.test("a changed card keeps its id, and the cards the model leaves out are i
   assert.deepEqual(logs.map((log) => [log.route, log.outcome, log.plan]), [
     ["refine", "ok", "free"],
   ]);
+  assert.deepEqual(logs[0]!.left_cards, { as_asked: 1, unsure: 1 });
   assert.equal(fake.asked[0]!.request.instructions, REFINE_PROMPT);
 });
 
@@ -451,36 +465,81 @@ Deno.test("nothing changed is no error of the model's and is not counted", async
   }
 });
 
-Deno.test("a first answer that changes no card is asked for once more, against one that changes a card", async () => {
+Deno.test("a card the first answer says nothing of is asked about once more, against one left for a reason", async () => {
   const good = change(1, made("광합성이 일어나는 곳", EASY));
   const same = change(1, made("광합성이 일어나는 곳", "엽록체"));
   for (
-    const [first, second, asked, status] of [
-      [[], [good], 2, 200],
-      [[same], [good], 2, 200],
-      [[], [], 2, 422],
-      [[good], [], 1, 200],
+    const [first, second, told, status] of [
+      [[], [good, leave(2)], [1, 2], 200],
+      [[good], [leave(2)], [2], 200],
+      [[leave(1)], [], [2], 422],
+      [[], [], [1, 2], 422],
+      [[good, leave(2)], null, null, 200],
+      [[leave(1), leave(2, "not_meant")], null, null, 422],
+      [[same, leave(2)], null, null, 422],
     ] as const
   ) {
-    for (const body of [easier(LIGHT, MEMBRANE), asks("쉽게", LIGHT)]) {
-      const fake = fakeOf(({ told }) => ({
-        call: { cards: told === null ? first : second },
-      }));
-      const result = await refine(fake, body);
-      assert.equal(result.status, status);
-      assert.equal(fake.asked.length, asked);
-      assert.equal(fake.finished[0]!.changed, status === 200);
-      // Every call is charged, one that changed nothing too.
-      assert.deepEqual(
-        [fake.finished[0]!.model_calls, fake.finished[0]!.input_tokens],
-        [asked, 1000 * asked],
-      );
-      if (asked === 2) assert.equal(fake.asked[1]!.told, ASK_AGAIN);
-    }
+    const fake = fakeOf((asked) => ({
+      call: { cards: asked.told === null ? first : second },
+    }));
+    const { status: answered, json } = await refine(
+      fake,
+      easier(LIGHT, MEMBRANE),
+    );
+    const what = JSON.stringify([first, second]);
+    assert.equal(answered, status, what);
+    assert.deepEqual(
+      fake.asked.slice(1).map((asked) => asked.told),
+      told === null ? [] : [askUnsaid(told)],
+      what,
+    );
+    // A card never spoken of stays as it was, and is no failure.
+    if (status === 200) assert.deepEqual(json.not_done, [], what);
+    // Every call is charged, one that changed nothing too.
+    const calls = told === null ? 1 : 2;
+    assert.deepEqual(
+      [fake.finished[0]!.model_calls, fake.finished[0]!.input_tokens],
+      [calls, 1000 * calls],
+      what,
+    );
   }
 });
 
-Deno.test("of several calls, the one that changed no card alone is asked again", async () => {
+Deno.test("a line whose every card is left is asked for once more, against a button and a line that changed one", async () => {
+  const good = change(1, made("광합성이 일어나는 곳", EASY));
+  const all = [leave(1), leave(2)];
+  for (
+    const [request, first, second, asked, status] of [
+      [asks("쉽게", LIGHT, MEMBRANE), all, [good, leave(2)], 2, 200],
+      [asks("쉽게", LIGHT, MEMBRANE), all, all, 2, 422],
+      [asks("쉽게", LIGHT, MEMBRANE), [good, leave(2)], all, 1, 200],
+      [easier(LIGHT, MEMBRANE), all, [good], 1, 422],
+    ] as const
+  ) {
+    const fake = fakeOf(({ told }) => ({
+      call: { cards: told === null ? first : second },
+    }));
+    const { status: answered, logs } = await refine(fake, request);
+    assert.equal(answered, status);
+    assert.equal(fake.asked.length, asked);
+    if (asked === 2) assert.equal(fake.asked[1]!.told, ASK_AGAIN);
+    assert.deepEqual(
+      logs[0]!.left_cards,
+      { as_asked: status === 200 ? 1 : 2 },
+    );
+  }
+});
+
+Deno.test("a card left for no reason of the list is refused, against one left for one", async () => {
+  const send = async (reason: string) => {
+    const fake = fakeOf(answer({ cards: [leave(1, reason)] }));
+    return [(await refine(fake, easier(LIGHT))).status, fake.asked.length];
+  };
+  assert.deepEqual(await send("too hard"), [502, 2]);
+  assert.deepEqual(await send("not_meant"), [422, 1]);
+});
+
+Deno.test("of several calls, the one that said nothing of its cards alone is asked again", async () => {
   const fake = fakeOf((asked) =>
     asked.turn.cards[0]!.number === 1 && asked.told === null
       ? { call: { cards: [] } }
@@ -496,29 +555,43 @@ Deno.test("of several calls, the one that changed no card alone is asked again",
   assert.equal(fake.finished[0]!.model_calls, 3);
 });
 
-Deno.test("no card is asked about again when a term of each is unsure, or to add more", async () => {
+Deno.test("no card is asked about again when the model is unsure of each, or to add more", async () => {
   const unsure = (number: number) => ({
     number,
     term: "말",
     meaning: "",
     known: "unsure",
   });
-  const all = fakeOf(answer({ terms: [unsure(1), unsure(2)], cards: [] }));
-  assert.equal((await refine(all, easier(LIGHT, MEMBRANE))).status, 422);
-  assert.equal(all.asked.length, 1);
+  const all: [unknown, unknown][] = [
+    [easier(LIGHT, MEMBRANE), { terms: [unsure(1), unsure(2)], cards: [] }],
+    [asks("영어로", LIGHT, MEMBRANE), {
+      cards: [leave(1, "unsure"), leave(2, "unsure")],
+    }],
+  ];
+  for (const [request, call] of all) {
+    const fake = fakeOf(answer(call));
+    assert.equal((await refine(fake, request)).status, 422);
+    assert.equal(fake.asked.length, 1);
+  }
   // The control: one card of two is unsure, and stays so whatever the second answer says.
-  const one = fakeOf(({ told }) => ({
-    call: told === null ? { terms: [unsure(1)], cards: [] } : {
-      terms: [],
-      cards: [
-        change(1, made("광합성이 일어나는 곳", EASY)),
-        change(2, made("명반응이 일어나는 곳", EASY)),
-      ],
-    },
-  }));
-  const { json } = await refine(one, easier(LIGHT, MEMBRANE));
-  assert.equal(one.asked.length, 2);
-  assert.deepEqual(json.changed.map((card: Row) => card.id), [MEMBRANE.id]);
+  const both = [
+    change(1, made("광합성이 일어나는 곳", EASY)),
+    change(2, made("명반응이 일어나는 곳", EASY)),
+  ];
+  const one: [unknown, unknown][] = [
+    [easier(LIGHT, MEMBRANE), { terms: [unsure(1)], cards: [] }],
+    [asks("영어로", LIGHT, MEMBRANE), {
+      cards: [leave(1, "unsure"), leave(2)],
+    }],
+  ];
+  for (const [request, first] of one) {
+    const fake = fakeOf(({ told }) => ({
+      call: told === null ? first : { terms: [], cards: both },
+    }));
+    const { json } = await refine(fake, request);
+    assert.equal(fake.asked.length, 2);
+    assert.deepEqual(json.changed.map((card: Row) => card.id), [MEMBRANE.id]);
+  }
   const more = fakeOf(answer({ facts: [], add: [] }));
   const added = await refine(more, {
     ...easier(LIGHT),
@@ -588,7 +661,7 @@ Deno.test("a card taken out in the first answer is not changed by the second", a
 
 Deno.test("what is begun is kept running to its record, whether or not its caller waits", async () => {
   const fake = fakeOf(answer({
-    cards: [change(2, made("명반응이 일어나는 곳", EASY))],
+    cards: [leave(1), change(2, made("명반응이 일어나는 곳", EASY))],
   }));
   const inner = fetchOf(fake);
   const release = Promise.withResolvers<void>();

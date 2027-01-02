@@ -40,6 +40,7 @@ import {
 import {
   type Ask,
   ASK_AGAIN,
+  askUnsaid,
   REFINE_PROMPT,
   REFINE_TOOL,
   refineTool,
@@ -296,8 +297,8 @@ async function refine(
   };
 
   /**
-   * Refines [batch], asking once more for what came back wrong, or for all of it when nothing
-   * changed; a cut answer halves it once.
+   * Refines [batch], asking once more for what came back wrong or was not spoken of, or for all of
+   * it when the user's line changed nothing; a cut answer halves it once.
    */
   const work = async (
     batch: readonly Source[],
@@ -348,20 +349,28 @@ async function refine(
       const faults = answers.map(({ input }) => revision.take(input, batch));
       const reasons = faults.flatMap((fault) => fault.reasons);
       const wrong = reasons.length > 0;
-      if (!wrong && (round === 1 || !revision.untouched(batch))) return;
-      if (wrong) {
-        pending = faults.flatMap((fault) => fault.numbers);
-        if (round === 1) failures.push({ outcome: "model_error" });
-      }
+      const unsaid = round === 0 ? revision.unsaid(batch) : [];
+      const again = [
+        ...(wrong
+          ? [
+            `Taken, but for what follows. Send that alone again, put right, or leave it: ${
+              reasons.join("; ")
+            }.`,
+          ]
+          : []),
+        ...(unsaid.length > 0 ? [askUnsaid(unsaid)] : []),
+      ];
+      if (again.length > 0) {
+        pending = [...faults.flatMap((fault) => fault.numbers), ...unsaid];
+      } else if (round === 0 && revision.untouched(batch)) {
+        again.push(ASK_AGAIN);
+      } else return;
+      if (round === 1) failures.push({ outcome: "model_error" });
       messages.push(
         ...result.messages,
         ...adapter.toolResults(result.toolCalls.map((toolCall) => ({
           call: toolCall,
-          content: wrong
-            ? `Taken, but for what follows. Send that alone again, put right, or leave it out: ${
-              reasons.join("; ")
-            }.`
-            : ASK_AGAIN,
+          content: again.join("\n"),
           isError: wrong,
         }))),
       );
@@ -490,6 +499,7 @@ async function answerRefinement(
     cache_write_tokens: usage.cacheWriteTokens,
     web_search_requests: 0,
     outcome_recorded: recorded,
+    ...(ran === null ? {} : { left_cards: ran.revision.left }),
     ...failureFields(failure?.provider),
   };
   if (ran === null) return refusal(503, "unavailable", line);
