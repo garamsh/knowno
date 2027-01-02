@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 
-import { mascotDrawings, playingDrawing } from "./mascot-drawings";
+import { mascotDrawings, playingDrawings } from "./mascot-drawings";
 import { useMascotPlay } from "./use-mascot-play";
 
 /** The brand's lockup, 알아몰라 beside or under the mark, in its light-ground and dark-ground files under public/brand/. */
@@ -115,8 +115,8 @@ const ahead: { shut: boolean; glance: [number, number] | null } = { shut: false,
  * only blinks. At 40 px or less, under reduce motion, off screen, and where its expression has
  * nothing to move at its size, it is the still image, as it is wherever a screen keeps it [still].
  *
- * One that [plays], a thinking one at 128 px and more, also looks at the pointer, gives under a
- * press and answers a tap (`useMascotPlay`, ADR 0341).
+ * One that [plays], a thinking, happy or sleepy one above 40 px, also gives under a press and
+ * answers a tap (`useMascotPlay`, ADR 0391), and from 128 px looks at the pointer.
  */
 export function Mascot({
   expression,
@@ -133,9 +133,11 @@ export function Mascot({
   const [element, setElement] = useState<Element | null>(null);
   const [seen, setSeen] = useState({ onScreen: false, width: 0 });
   const [eyes, setEyes] = useState(ahead);
-  const motion = reduced || !seen.onScreen ? null : motionOf(expression, seen.width);
-  const played = plays && motion === "full" && expression === "thinking";
-  const playing = useMascotPlay(element, played);
+  const shown = !reduced && seen.onScreen;
+  const player = shown && plays && seen.width > 40 && expression !== "sad" ? expression : null;
+  // One played with moves even where it has nothing else to move.
+  const motion = shown ? (motionOf(expression, seen.width) ?? (player ? "blink" : null)) : null;
+  const playing = useMascotPlay(element, player, motion === "full");
 
   // One observer tells whether the mascot is on screen, and how wide it is drawn.
   useEffect(() => {
@@ -244,9 +246,10 @@ export function Mascot({
       data-expression={expression}
       data-motion={motion}
       data-eyes={eyes.shut ? "shut" : undefined}
-      data-mood={played ? "still" : undefined}
       style={glance}
-      dangerouslySetInnerHTML={{ __html: played ? playingDrawing : mascotDrawings[expression] }}
+      dangerouslySetInnerHTML={{
+        __html: player ? playingDrawings[player] : mascotDrawings[expression],
+      }}
     />
   );
 }

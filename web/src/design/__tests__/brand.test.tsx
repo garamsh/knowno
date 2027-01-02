@@ -386,17 +386,61 @@ describe("a Mascot that plays", () => {
     dialog.remove();
   });
 
-  it("is not played with where it is not the thinking one, is small, or motion is reduced, and lets go when it goes", () => {
-    const { unmount } = open("sleepy");
+  it.each(
+    (["thinking", "happy", "sleepy"] as const).flatMap((expression) =>
+      [140, 68].map((width) => [expression, width] as const),
+    ),
+  )("the %s one %i px across gives under a press and answers the lift", (expression, width) => {
+    const { drawing, clicked } = open(expression, width);
+    if (!drawing) throw new Error("the mascot moves");
+    expect(drawing.getAttribute("data-mood")).toBe("still");
+    // The drawing is 140 across whatever the width, so its middle is at 70.
+    fireEvent.pointerDown(drawing, { clientX: 70, clientY: 70 });
+    run(200);
+    expect(drawing.getAttribute("data-mood")).toBe("smiling");
+    expect(style("--play-height")).toBeLessThan(0.9);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(drawing);
+    run(100);
+    expect(style("--play-rise")).toBeLessThan(-50);
+    expect(clicked).toHaveBeenCalledOnce();
+    run(6000);
+    expect(drawing.getAttribute("data-mood")).toBe("still");
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(1);
+  });
+
+  it("asks for no frame under a pointer that does not press a small one", () => {
+    open("sleepy", 68);
+    fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
+    fireEvent.pointerDown(document.body, { clientX: 400, clientY: 60 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stands as drawn once the expression it is played with changes", () => {
+    const { drawing, rerender } = open("thinking");
+    if (!drawing) throw new Error("the mascot moves");
+    fireEvent.pointerDown(drawing, { clientX: 70, clientY: 70 });
+    run(200);
+    rerender(
+      <button type="button">
+        <Mascot plays expression="happy" className="size-mascot-hero" />
+      </button>,
+    );
+    expect(moving()?.getAttribute("data-mood")).toBe("still");
+    expect((moving() as SVGElement).style.getPropertyValue("--play-height")).toBe("");
+  });
+
+  it("is not played with where it is the sad one or 40 px or less, and lets go when it goes", () => {
+    const sad = open("sad");
     expect(moving()?.hasAttribute("data-mood")).toBe(false);
     fireEvent.pointerMove(document.body, { clientX: 400, clientY: 60 });
     expect(vi.getTimerCount()).toBe(0);
-    unmount();
+    sad.unmount();
 
     observers.length = 0;
-    const small = open("thinking", 100);
-    expect(moving()?.hasAttribute("data-mood")).toBe(false);
-    small.unmount();
+    const tiny = open("thinking", 40);
+    expect(moving()).toBeNull();
+    tiny.unmount();
 
     observers.length = 0;
     const played = open();
@@ -404,5 +448,12 @@ describe("a Mascot that plays", () => {
     expect(vi.getTimerCount()).toBe(1);
     played.unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not move under reduce motion", () => {
+    reduce.on = true;
+    const { container } = render(<Mascot plays expression="happy" className="size-mascot-hero" />);
+    expect(container.querySelector("svg.mascot")).toBeNull();
+    expect(observers).toHaveLength(0);
   });
 });

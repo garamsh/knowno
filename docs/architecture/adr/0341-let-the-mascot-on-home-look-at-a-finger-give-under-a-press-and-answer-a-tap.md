@@ -1,6 +1,6 @@
 # ADR 0341: Let the mascot on 홈 look at a finger, give under a press and answer a tap
 
-> Status: accepted
+> Status: superseded by ADR-0391
 > Date: 2026-12-27
 
 Append-only: once merged, the body below is not rewritten. A fact later found wrong is corrected in an appended note, not edited out; a revised decision is a new ADR that supersedes this one.

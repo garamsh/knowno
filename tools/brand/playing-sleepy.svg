@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><title>knowno, sleepy, played with</title>
+<g data-moods="still">
+<g class="zz" fill="none" stroke="#E8513F" stroke-linecap="round" stroke-linejoin="round">
+<path stroke-width="20" d="M804 102H850L804 150H850"/>
+<path stroke-width="24" d="M886 22H956L886 92H956"/>
+</g>
+</g>
+<g data-part="body">
+<g transform="translate(16 118) scale(.88)">
+<g fill="none" stroke="#E8513F" stroke-width="20" stroke-linecap="round">
+<path d="M825 656C860 700 868 790 820 855"/>
+</g>
+</g>
+</g>
+<g data-part="face">
+<g transform="translate(16 118) scale(.88)">
+<g fill="#F65A50">
+<ellipse cx="232" cy="566" rx="40" ry="31"/>
+<ellipse cx="792" cy="566" rx="40" ry="31"/>
+</g>
+<g data-moods="still" fill="none" stroke="#3B2118" stroke-width="20" stroke-linecap="round">
+<path d="M278 466Q350 530 422 466"/>
+<path d="M602 466Q674 530 746 466"/>
+</g>
+<g data-moods="smiling">
+<g transform="translate(-8 74)">
+<g class="eye">
+<circle cx="358" cy="400" r="94" fill="#FFFFFF"/>
+<g class="pupil">
+<circle cx="372" cy="402" r="58" fill="#3B2118"/>
+<circle cx="352" cy="376" r="20" fill="#FFFFFF"/>
+</g>
+</g>
+</g>
+<g transform="translate(16 74)">
+<g class="eye">
+<circle cx="658" cy="400" r="94" fill="#FFFFFF"/>
+<g class="pupil">
+<circle cx="644" cy="402" r="58" fill="#3B2118"/>
+<circle cx="624" cy="376" r="20" fill="#FFFFFF"/>
+</g>
+</g>
+</g>
+</g>
+<g fill="none" stroke="#E8513F" stroke-width="20" stroke-linecap="round">
+<path d="M292 346Q344 300 402 334"/>
+<path d="M622 334Q680 300 732 346"/>
+</g>
+<circle cx="512" cy="600" r="26" fill="#3B2118"/>
+</g>
+</g>
+</svg>

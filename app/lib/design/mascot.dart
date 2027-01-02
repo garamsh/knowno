@@ -60,10 +60,11 @@ enum _Motion {
 /// or less, under reduce motion, and where its expression has nothing to move
 /// at its size, it is the still image.
 ///
-/// One that [plays], a thinking one at 128 and more, also looks at a finger
-/// anywhere on the screen, gives under one that presses it, and answers a tap
-/// ([MascotPlay], ADR 0341). It only watches the pointers, so a tap or a drag
-/// goes to whatever is under it all the same.
+/// One that [plays], a thinking, happy or sleepy one above 40, also gives
+/// under a finger that presses it and answers a tap ([MascotPlay], ADR 0391);
+/// at 128 and more it looks at a finger anywhere on the screen too. It only
+/// watches the pointers, so a tap or a drag goes to whatever is under it all
+/// the same.
 class Mascot extends StatelessWidget {
   const Mascot({
     super.key,
@@ -82,7 +83,17 @@ class Mascot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final motion = _Motion.of(expression, size);
+    final player = plays && size > 40
+        ? switch (expression) {
+            MascotExpression.thinking => MascotPlayer.thinking,
+            MascotExpression.happy => MascotPlayer.happy,
+            MascotExpression.sleepy => MascotPlayer.sleepy,
+            MascotExpression.sad => null,
+          }
+        : null;
+    // One played with moves even where it has nothing else to move.
+    final motion =
+        _Motion.of(expression, size) ?? (player == null ? null : _Motion.blink);
     return ExcludeSemantics(
       child:
           still ||
@@ -95,14 +106,11 @@ class Mascot extends StatelessWidget {
               height: size,
             )
           : _MovingMascot(
-              key: ValueKey((expression, motion, plays)),
+              key: ValueKey((expression, motion, player)),
               expression: expression,
               size: size,
               motion: motion,
-              plays:
-                  plays &&
-                  motion == _Motion.full &&
-                  expression == MascotExpression.thinking,
+              player: player,
             ),
     );
   }
@@ -347,8 +355,9 @@ const _feet = Offset(512, 960);
   }
 }
 
-/// A mascot that moves: one ticker, running throughout at full motion and
-/// only through a gesture at blink, repainting its own layer alone. It stops
+/// A mascot that moves: one ticker, running throughout at full motion and,
+/// at blink, only through a gesture or while it is played with, repainting its
+/// own layer alone. It stops
 /// while the app is not in the foreground or a [TickerMode] above it is off,
 /// and its gestures with it.
 class _MovingMascot extends StatefulWidget {
@@ -357,13 +366,13 @@ class _MovingMascot extends StatefulWidget {
     required this.expression,
     required this.size,
     required this.motion,
-    required this.plays,
+    required this.player,
   });
 
   final MascotExpression expression;
   final double size;
   final _Motion motion;
-  final bool plays;
+  final MascotPlayer? player;
 
   @override
   State<_MovingMascot> createState() => _MovingMascotState();
@@ -374,7 +383,13 @@ class _MovingMascotState extends State<_MovingMascot>
   late final Ticker _ticker = createTicker(_tick);
   final _pose = ValueNotifier(MascotPose.still);
   final _random = math.Random();
-  late final MascotPlay? _play = widget.plays ? MascotPlay() : null;
+  late final MascotPlay? _play = switch (widget.player) {
+    final player? => MascotPlay(player),
+    null => null,
+  };
+
+  /// Whether the page took the press to scroll by.
+  var _scrolled = false;
   Timer? _next;
   MascotGesture? _gesture;
   Duration _gestureAt = Duration.zero;
@@ -419,21 +434,48 @@ class _MovingMascotState extends State<_MovingMascot>
     return box.globalToLocal(event.position) * (1024 / widget.size);
   }
 
+  /// Whether it may move: on screen, in the foreground, nothing over it.
+  bool get _playable => _foreground && _enabled && _current;
+
   /// Follows a finger wherever it is, and lets go when the one that pressed
-  /// lifts, wherever that is.
+  /// lifts, wherever that is. A small one, too small to show where it looks,
+  /// follows only a finger that presses it.
   void _watch(PointerEvent event) {
-    if (!_ticker.isActive || !_current) return;
+    final play = _play!;
+    if (!_playable || !(_full || play.pressed)) return;
     switch (event) {
       case PointerDownEvent() || PointerMoveEvent() || PointerHoverEvent():
-        _play!.follow(_onDrawing(event));
+        // A finger the page scrolls by does not lift on the mascot.
+        if (play.pressed &&
+            (Scrollable.maybeOf(context)?.position.isScrollingNotifier.value ??
+                false)) {
+          _scrolled = true;
+        }
+        play.follow(_onDrawing(event));
       case PointerUpEvent():
-        _play!.release();
+        play.release(tap: !_scrolled);
       case PointerCancelEvent():
-        _play!.release(tap: false);
+        play.release(tap: false);
+      default:
+        return;
     }
+    if (!play.settled) _wake();
   }
 
-  void _press(PointerDownEvent event) => _play!.press(_onDrawing(event));
+  void _press(PointerDownEvent event) {
+    if (!_playable) return;
+    _scrolled = false;
+    _play!.press(_onDrawing(event));
+    _wake();
+  }
+
+  /// Starts the ticker, if it is not running.
+  void _wake() {
+    if (_ticker.isActive) return;
+    _now = Duration.zero;
+    _gestureAt = Duration.zero;
+    _ticker.start();
+  }
 
   /// Runs the loop and schedules the gestures, or stops both and stands still.
   void _run() {
@@ -446,7 +488,7 @@ class _MovingMascotState extends State<_MovingMascot>
       _pose.value = MascotPose.still;
       return;
     }
-    if (_full && !_ticker.isActive) _ticker.start();
+    if (_full) _wake();
     if (widget.expression.blinks && _next == null) _schedule();
   }
 
@@ -465,8 +507,7 @@ class _MovingMascotState extends State<_MovingMascot>
     if (_ticker.isActive) {
       _gestureAt = _now;
     } else {
-      _gestureAt = Duration.zero;
-      _ticker.start();
+      _wake();
     }
   }
 
@@ -476,11 +517,11 @@ class _MovingMascotState extends State<_MovingMascot>
     final since = elapsed - _gestureAt;
     if (_gesture case final gesture? when since >= gesture.length) {
       _gesture = null;
-      if (!_full) {
-        _ticker.stop();
-        _pose.value = MascotPose.still;
-        return;
-      }
+    }
+    if (!_full && _gesture == null && (_play?.settled ?? true)) {
+      _ticker.stop();
+      _pose.value = MascotPose.still;
+      return;
     }
     _pose.value = MascotPose.at(
       widget.expression,
@@ -510,12 +551,12 @@ class _MovingMascotState extends State<_MovingMascot>
       child: CustomPaint(
         size: Size.square(widget.size),
         painter: _MascotPainter(
-          widget.plays ? _playing : _drawings[widget.expression]!,
+          (widget.player == null ? _drawings : _playing)[widget.expression]!,
           _pose,
         ),
       ),
     );
-    return widget.plays
+    return widget.player != null
         ? Listener(
             behavior: HitTestBehavior.opaque,
             onPointerDown: _press,

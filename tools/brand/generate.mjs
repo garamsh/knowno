@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes every brand file from the drawings in tools/brand/, the mark and the mascot's expressions, and playing.svg, what 홈 plays with,
+// Writes every brand file from the drawings in tools/brand/, the mark and the mascot's expressions, and playing*.svg, what 홈 plays with,
 // over the one body.svg, and wordmarks.json, the outlines of 알아몰라 and knowno in Pretendard
 // ExtraBold (app/assets/fonts/), and intro-words.json, the intro page's words in the same: the SVGs of web/public/, the PNGs of app/assets/brand/ and
 // web/public/, and the parts each client's Mascot moves, as Dart for the app and SVG markup for the
@@ -255,17 +255,32 @@ const parts = Object.fromEntries(
   ]),
 );
 
+/** The body's feet and shape, each under its part, drawn under [transform] where one is given. */
+const bodyParts = (transform) =>
+  parse(inner("body")).map((node, i) => ({
+    tag: "g",
+    attrs: { "data-part": i === 0 ? "feet" : "body" },
+    children: transform ? [{ tag: "g", attrs: { transform }, children: [node] }] : [node],
+  }));
+
+/** The transform sleepy.svg draws its body under. */
+const dozing = /<g transform="([^"]+)">/.exec(inner("sleepy"))[1];
+
 /**
- * The thinking mascot as 홈 plays with it: the body's feet and shape, then playing.svg. A data-part
- * names what a shape moves with, and data-moods the moods it is drawn in where that is not all.
+ * The mascots as 홈 plays with them: the body's feet and shape, then playing.svg for the thinking
+ * one, playing-happy.svg and playing-sleepy.svg. A data-part names what a shape moves with, and
+ * data-moods the moods it is drawn in where that is not all.
  */
-const playing = [
-  ...parse(inner("body")).map((node, i) => ({
-    ...node,
-    attrs: { ...node.attrs, "data-part": i === 0 ? "feet" : "body" },
-  })),
-  ...withLids(parse(inner("playing"))),
-];
+const playing = Object.fromEntries(
+  [
+    ["thinking", "playing"],
+    ["happy", "playing-happy"],
+    ["sleepy", "playing-sleepy", dozing],
+  ].map(([name, file, transform]) => [
+    name,
+    [...bodyParts(transform), ...withLids(parse(inner(file)))],
+  ]),
+);
 
 const markup = (nodes) =>
   nodes
@@ -289,9 +304,12 @@ ${Object.entries(parts)
 /** Each expression's drawing on a 1024 square, inside the group that breathes, its moving parts named by class. */
 export const mascotDrawings = { ${Object.keys(parts).join(", ")} };
 
-/** The thinking mascot as 홈 plays with it, its shapes under the moods and parts data-moods and data-part name. */
-export const playingDrawing =
-  '<g class="hop"><g class="breath">${markup(playing)}</g></g>';
+/** The mascots 홈 plays with, their shapes under the moods and parts data-moods and data-part name. */
+export const playingDrawings = {
+${Object.entries(playing)
+  .map(([name, nodes]) => `  ${name}:\n    '<g class="hop"><g class="breath">${markup(nodes)}</g></g>',`)
+  .join("\n")}
+};
 `;
 
 /** The shapes of [nodes], back to front, each with the style, transform, moving part and moods it takes from its groups. */
@@ -363,10 +381,14 @@ ${Object.entries(parts)
   .join("\n")}
 };
 
-/// The thinking mascot as 홈 plays with it.
-const _playing = [
-${[...shapes(playing)].map((shape) => dartShape(shape, 2)).join("\n")}
-];
+/// The mascots 홈 plays with.
+const _playing = {
+${Object.entries(playing)
+  .map(
+    ([name, nodes]) => `  MascotExpression.${name}: [\n${[...shapes(nodes)].map((shape) => dartShape(shape, 4)).join("\n")}\n  ],`,
+  )
+  .join("\n")}
+};
 `;
 
 /**
