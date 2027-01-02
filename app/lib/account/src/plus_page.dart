@@ -49,6 +49,20 @@ class _PlusPageState extends ConsumerState<PlusPage> {
 
   bool get _busy => _buying || _restoring;
 
+  @override
+  void initState() {
+    super.initState();
+    // A photo may have been used, or the plan changed, since the last read.
+    Future.microtask(() {
+      // A first read still under way is as fresh as a read gets.
+      if (mounted &&
+          ref.read(planProvider.exists) &&
+          ref.read(planProvider) is! PlanLoading) {
+        ref.read(planProvider.notifier).refreshOnOpen(keep: true);
+      }
+    });
+  }
+
   Future<List<PlusPackage>> _askOffer() =>
       ref.read(purchaseStoreProvider).offer();
 

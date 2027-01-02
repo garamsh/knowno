@@ -173,7 +173,7 @@ void main() {
       expect(shownText('사진 2/5장 사용'), findsOneWidget);
       expect(shownText('구독 관리'), findsNothing);
       expect(shownText('구매 복원'), findsOneWidget, reason: 'restores there');
-      expect(plans.reads, [_ada], reason: 'asked for the signed-in user');
+      expect(plans.reads, [_ada, _ada], reason: 'at sign-in and as it opens');
       expect(store.signedInAs, [_ada], reason: 'the app user id is theirs');
     },
   );
@@ -419,7 +419,7 @@ void main() {
       await tapAndSettle(tester, shownText('Start Plus'));
 
       expect(store.bought.single.period, PlusPeriod.month);
-      expect(plans.reads, hasLength(2), reason: 'refreshed after the purchase');
+      expect(plans.reads, hasLength(3), reason: 'refreshed after the purchase');
       expect(find.byType(PlusPage), findsNothing);
       expect(shownText('Plus started'), findsOneWidget);
       expect(shownText('Plus'), findsOneWidget);
@@ -605,12 +605,21 @@ void main() {
 
       store.purchase = const Purchased();
       await tapAndSettle(tester, shownText('Start Plus'));
-      expect(plans.calls, ['read', 'sync', 'read']);
+      // The second read is the page's own, as it opened.
+      expect(plans.calls, ['read', 'read', 'sync', 'read']);
 
       await tester.pump(const Duration(seconds: 5));
       await openPlan(tester);
       await tapAndSettle(tester, shownText('Restore purchases'));
-      expect(plans.calls, ['read', 'sync', 'read', 'sync', 'read']);
+      expect(plans.calls, [
+        'read',
+        'read',
+        'sync',
+        'read',
+        'read',
+        'sync',
+        'read',
+      ]);
     },
   );
 
@@ -763,6 +772,52 @@ void main() {
       expect(find.byType(PlusPage), findsOneWidget);
       expect(shownText('Start Plus'), findsNothing);
       expect(shownText('Next payment'), findsOneWidget);
+    },
+  );
+
+  /// Opens [PlusPage] by itself, as a photo past the limit does.
+  Future<void> openPlus(WidgetTester tester) async {
+    unawaited(showPlusPage(tester.element(find.byType(AccountScreen))));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'the Plus page reads the plan as it opens, so a photo used since the last read is counted',
+    (tester) async {
+      await pumpScreen(tester);
+      plans.standing = const PlanStanding(
+        plan: Plan.free,
+        source: PlanSource.none,
+        photosUsed: 5,
+        photoLimit: 5,
+      );
+
+      await openPlus(tester);
+
+      expect(shownText('5/5 photos used'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'the Plus page keeps the plan shown where the read as it opens fails',
+    (tester) async {
+      for (final (standing, shown) in [
+        (_free, '2/5 photos used'),
+        (_plus, 'Next payment'),
+      ]) {
+        await pumpScreen(tester, standing: standing);
+        plans.standing = null;
+
+        await openPlus(tester);
+
+        // A store plan is read on each side of a sync.
+        expect(plans.reads, hasLength(standing.canBuy ? 2 : 3));
+        expect(shownText(shown), findsOneWidget);
+        expect(
+          shownText('Start Plus'),
+          standing.canBuy ? findsOneWidget : findsNothing,
+        );
+      }
     },
   );
 
@@ -939,7 +994,11 @@ void main() {
         findsOneWidget,
       );
       expect(shownText('Start Plus'), findsOneWidget);
-      expect(plans.reads, hasLength(1), reason: 'nothing bought, nothing read');
+      expect(
+        plans.reads,
+        hasLength(2),
+        reason: 'nothing bought, nothing read again',
+      );
       expect(store.bought, hasLength(3));
     },
   );
